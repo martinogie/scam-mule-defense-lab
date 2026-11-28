@@ -34,6 +34,9 @@ CHUNK_BYTES = 1024 * 1024
 TIMEOUT_SECONDS = 120
 # A plain, generic name: requests to public sites carry nothing that identifies the project owner.
 USER_AGENT = "public-data-downloader/1.0"
+# "Accept: */*" is a standard header every browser and curl sends. Some public file servers
+# (files.consumerfinance.gov, found 28 Nov 2026) refuse requests without it (HTTP 403).
+REQUEST_HEADERS = {"User-Agent": USER_AGENT, "Accept": "*/*"}
 RECEIPT_SUFFIX = ".source.json"
 
 # Source names become folder names, so only simple names are allowed ("cfpb", "fed-payments").
@@ -69,7 +72,7 @@ def https_chunks(url: str, allowed_schemes: tuple[str, ...] = ("https",)) -> Ite
     scheme = urlparse(url).scheme
     if scheme not in allowed_schemes:
         raise ValueError(f"refusing {scheme or 'no'} scheme in {url!r}; only {allowed_schemes}")
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})  # noqa: S310 - scheme checked above
+    request = urllib.request.Request(url, headers=REQUEST_HEADERS)  # noqa: S310 - scheme checked above
     with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310
         while chunk := response.read(CHUNK_BYTES):
             yield chunk
