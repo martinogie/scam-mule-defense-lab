@@ -200,3 +200,19 @@ def test_https_chunks_streams_a_real_file(tmp_path: Path) -> None:
     chunks = list(https_chunks(source.as_uri(), allowed_schemes=("file",)))
     assert len(chunks) == 3
     assert b"".join(chunks) == body
+
+
+def test_https_chunks_sends_generic_headers(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A generic user-agent (nothing about the owner) plus Accept, which some servers require."""
+    import io
+    import urllib.request
+
+    seen: dict[str, str] = {}
+
+    def fake_urlopen(request: urllib.request.Request, timeout: int) -> io.BytesIO:
+        seen.update({k.lower(): v for k, v in request.header_items()})
+        return io.BytesIO(b"ok")
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    assert b"".join(https_chunks("https://example.org/file.csv")) == b"ok"
+    assert seen == {"user-agent": "public-data-downloader/1.0", "accept": "*/*"}
