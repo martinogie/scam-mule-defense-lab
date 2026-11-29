@@ -10,17 +10,18 @@
 #   part  = their category is broader (ours is a slice of it) or narrower (it covers part of ours)
 #   none  = they have no matching category; the note says what to do instead
 #
-# Every mapping records the report and pages its name was checked against ("source"). IC3 names
-# were checked against the FBI IC3 2025 report on 28 Nov 2026 ("Tech Support" is now
-# "Tech/Customer Support"). FTC names are checked once the FTC files are in (ftc.gov refuses
-# scripted downloads, so they are saved by hand); verified_against_reports turns true only when
-# every mapping has a source.
+# Every mapping records the report and pages its name was checked against ("source"), and
+# intel/tests/test_taxonomy.py checks every name against the reports' official lists in
+# intel/reference/. IC3 names: FBI IC3 2025 report, checked 28 Nov 2026 ("Tech Support" is now
+# "Tech/Customer Support"). FTC names: Consumer Sentinel Data Book 2024 (released March 2025; no
+# 2025 edition exists yet), checked 29 Nov 2026 (identity theft types are "Credit Card" and
+# "Bank Account", not "Credit Card Fraud" and "Bank Fraud").
 #
 # Tie-breaks (when a story fits more than one type) are listed at the bottom.
 
 version: 1
 date: 2026-11-27
-verified_against_reports: false
+verified_against_reports: true   # FTC names from the 2024 Data Book (no 2025 edition yet)
 
 types:
   - id: investment
@@ -32,7 +33,7 @@ types:
     authorised_payment: true   # the genuine customer sends the money themselves
     in_simulator: true
     ftc:
-      - {category: Investment Related, match: exact}
+      - {category: Investment Related, match: exact, source: "FTC Data Book 2024 (Mar 2025), App. B2, p. 85"}
     ic3:
       - {crime_type: Investment, match: exact, source: "FBI IC3 2025 report, pp. 25-26"}
 
@@ -45,7 +46,7 @@ types:
     authorised_payment: true
     in_simulator: true
     ftc:
-      - {category: Imposter Scams, subcategory: Romance Scams, match: exact}
+      - {category: Imposter Scams, subcategory: Romance Scams, match: exact, source: "FTC Data Book 2024 (Mar 2025), App. B3, p. 87"}
     ic3:
       - {crime_type: Confidence/Romance, match: exact, source: "FBI IC3 2025 report, pp. 25-26"}
 
@@ -57,7 +58,7 @@ types:
     authorised_payment: true
     in_simulator: true
     ftc:
-      - {category: Imposter Scams, subcategory: Government Imposters, match: exact}
+      - {category: Imposter Scams, subcategory: Government Imposters, match: exact, source: "FTC Data Book 2024 (Mar 2025), App. B3, p. 87"}
     ic3:
       - {crime_type: Government Impersonation, match: exact, source: "FBI IC3 2025 report, pp. 25-26"}
 
@@ -69,14 +70,14 @@ types:
     authorised_payment: true
     in_simulator: true
     ftc:
-      - {category: Imposter Scams, subcategory: Business Imposters, match: part}
+      - {category: Imposter Scams, subcategory: Business Imposters, match: part, source: "FTC Data Book 2024 (Mar 2025), App. B3, p. 87"}
     ic3:
       - {crime_type: Phishing/Spoofing, match: part, source: "FBI IC3 2025 report, pp. 25-26"}
     note: >-
       Neither report has a bank-only category. FTC counts bank impersonation inside Business
       Imposters; IC3 spreads it across Phishing/Spoofing and others. Use CFPB stories for its share.
-      Step 5 also looks for a published FTC figure on bank impersonation (for example an FTC Data
-      Spotlight) to use as an outside check.
+      Outside check: largest share of ~$1bn business impersonation (FTC, June 2026). The FTC
+      release gives no bank-only figure, so this is a ranking to respect, not a number to match.
 
   - id: impersonation_business
     name: Business impersonation
@@ -86,10 +87,14 @@ types:
     authorised_payment: true
     in_simulator: true
     ftc:
-      - {category: Imposter Scams, subcategory: Business Imposters, match: part}
+      - {category: Imposter Scams, subcategory: Business Imposters, match: part, source: "FTC Data Book 2024 (Mar 2025), App. B3, p. 87"}
     ic3:
       - {crime_type: Phishing/Spoofing, match: part, source: "FBI IC3 2025 report, pp. 25-26"}
-    note: FTC's Business Imposters also contains bank impersonation (see impersonation_bank).
+      - {crime_type: Tech/Customer Support, match: part, source: "FBI IC3 2025 report, pp. 25-26"}
+    note: >-
+      FTC's Business Imposters also contains bank impersonation (see impersonation_bank). IC3's
+      Tech/Customer Support includes fake customer support for companies, so it overlaps
+      tech_support: part for both.
 
   - id: purchase_non_delivery
     name: Purchase scam (paid, never received)
@@ -99,7 +104,7 @@ types:
     authorised_payment: true
     in_simulator: true
     ftc:
-      - {category: Online Shopping and Negative Reviews, match: part}
+      - {category: Online Shopping and Negative Reviews, subcategory: Online Shopping, match: part, source: "FTC Data Book 2024 (Mar 2025), App. B3, p. 88"}
     ic3:
       - {crime_type: Non-Payment/Non-Delivery, match: part, source: "FBI IC3 2025 report, pp. 25-26"}
     note: >-
@@ -113,7 +118,7 @@ types:
     authorised_payment: true
     in_simulator: true
     ftc:
-      - {category: Business and Job Opportunities, subcategory: Job Scams & Employment Agencies, match: exact}
+      - {category: Business and Job Opportunities, subcategory: Job Scams & Employment Agencies, match: exact, source: "FTC Data Book 2024 (Mar 2025), App. B3, p. 86"}
     ic3:
       - {crime_type: Employment, match: exact, source: "FBI IC3 2025 report, pp. 25-26"}
 
@@ -125,9 +130,12 @@ types:
     authorised_payment: true
     in_simulator: true
     ftc:
-      - {category: Imposter Scams, subcategory: Tech Support Scams, match: exact}
+      - {category: Imposter Scams, subcategory: Tech Support Scams, match: exact, source: "FTC Data Book 2024 (Mar 2025), App. B3, p. 87"}
     ic3:
-      - {crime_type: Tech/Customer Support, match: exact, source: "FBI IC3 2025 report, pp. 25-26"}
+      - {crime_type: Tech/Customer Support, match: part, source: "FBI IC3 2025 report, pp. 25-26"}
+    note: >-
+      IC3's Tech/Customer Support covers both fake tech support and fake customer support for
+      well-known companies, so it overlaps impersonation_business: part for both.
 
   - id: invoice_redirection_bec
     name: Invoice redirection / business email compromise
@@ -137,7 +145,7 @@ types:
     authorised_payment: true
     in_simulator: true   # targets the simulator's 10k small businesses
     ftc:
-      - {category: Imposter Scams, subcategory: Business Imposters, match: part}
+      - {category: Imposter Scams, subcategory: Business Imposters, match: part, source: "FTC Data Book 2024 (Mar 2025), App. B3, p. 87"}
     ic3:
       - {crime_type: BEC, match: exact, source: "FBI IC3 2025 report, pp. 25-26"}
       - {crime_type: Real Estate, match: part, source: "FBI IC3 2025 report, pp. 25-26"}
@@ -153,8 +161,8 @@ types:
     authorised_payment: true
     in_simulator: false   # too varied to model one by one; counts toward the "other" share
     ftc:
-      - {category: "Prizes, Sweepstakes and Lotteries", match: part}
-      - {category: Imposter Scams, subcategory: Family & Friend Imposters, match: part}
+      - {category: "Prizes, Sweepstakes and Lotteries", match: part, source: "FTC Data Book 2024 (Mar 2025), App. B2, p. 85"}
+      - {category: Imposter Scams, subcategory: Family & Friend Imposters, match: part, source: "FTC Data Book 2024 (Mar 2025), App. B3, p. 87"}
     ic3:
       - {crime_type: Lottery/Sweepstakes/Inheritance, match: part, source: "FBI IC3 2025 report, pp. 25-26"}
       - {crime_type: Extortion, match: part, source: "FBI IC3 2025 report, pp. 25-26"}
@@ -171,8 +179,8 @@ types:
     authorised_payment: false   # the contrast case: here the customer did not authorise it
     in_simulator: true          # kept so models learn the difference from scams
     ftc:
-      - {category: Identity Theft, subcategory: Credit Card Fraud, match: part}
-      - {category: Identity Theft, subcategory: Bank Fraud, match: part}
+      - {category: Identity Theft, subcategory: Credit Card, match: part, source: "FTC Data Book 2024 (Mar 2025), identity theft types, p. 14"}
+      - {category: Identity Theft, subcategory: Bank Account, match: part, source: "FTC Data Book 2024 (Mar 2025), identity theft types, p. 14"}
     ic3:
       - {crime_type: Credit Card/Check Fraud, match: part, source: "FBI IC3 2025 report, pp. 25-26"}
       - {crime_type: Identity Theft, match: part, source: "FBI IC3 2025 report, pp. 25-26"}
