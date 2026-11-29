@@ -20,6 +20,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import urllib.request
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import asdict, dataclass
@@ -58,6 +59,8 @@ class SourceRecord:
     size_bytes: int
     licence: str
     retrieved_at: str  # ISO 8601, UTC
+    # "script" = fetched by download(); "by hand" = a person saved it (sites that block scripts).
+    method: str = "script"
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), indent=2, sort_keys=True) + "\n"
@@ -164,4 +167,59 @@ def download(
     receipt_tmp = receipt.with_name(receipt.name + ".part")
     receipt_tmp.write_text(record.to_json(), encoding="utf-8")
     os.replace(receipt_tmp, receipt)
+    return record
+
+
+HAND_DIR = Path("hand")
+
+
+def register_by_hand(
+    source: str,
+    file_path: Path,
+    original_url: str,
+    licence: str,
+    *,
+    data_dir: Path = DATA_DIR,
+    now: datetime | None = None,
+) -> SourceRecord:
+    """Take in a file a person downloaded by hand (for sites that refuse scripts).
+
+    The file is copied to data/raw/<source>/<date>/ and gets the same receipt as a scripted
+    download, marked method "by hand", so every figure stays traceable to its original. If an
+    identical copy (same SHA-256) was already registered, that receipt is returned instead.
+    """
+    if not _SAFE_NAME.fullmatch(source):
+        raise ValueError(f"source name {source!r} must be lower-case letters, digits, - or _")
+    filename = file_path.name
+    if not _SAFE_FILE.fullmatch(filename) or ".." in filename:
+        raise ValueError(f"file name {filename!r} must be a plain name with no folders or spaces")
+    if not licence.strip():
+        raise ValueError("every file needs its licence written down")
+    if not file_path.is_file():
+        raise FileNotFoundError(file_path)
+
+    fingerprint = sha256_of(file_path)
+    for receipt in sorted((data_dir / "raw" / source).glob(f"*/{filename}{RECEIPT_SUFFIX}")):
+        earlier = SourceRecord.from_json(receipt.read_text(encoding="utf-8"))
+        if earlier.sha256 == fingerprint and (data_dir / earlier.file).is_file():
+            return earlier
+
+    now = now or datetime.now(UTC)
+    folder = data_dir / "raw" / source / now.astimezone(UTC).strftime("%Y-%m-%d")
+    folder.mkdir(parents=True, exist_ok=True)
+    final = folder / filename
+    partial = final.with_name(final.name + ".part")
+    shutil.copyfile(file_path, partial)
+    os.replace(partial, final)
+    record = SourceRecord(
+        source=source,
+        url=original_url,
+        file=final.relative_to(data_dir).as_posix(),
+        sha256=fingerprint,
+        size_bytes=final.stat().st_size,
+        licence=licence.strip(),
+        retrieved_at=now.astimezone(UTC).isoformat(timespec="seconds"),
+        method="by hand",
+    )
+    receipt_path(final).write_text(record.to_json(), encoding="utf-8")
     return record

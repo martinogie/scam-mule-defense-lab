@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
@@ -216,3 +217,77 @@ def test_https_chunks_sends_generic_headers(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
     assert b"".join(https_chunks("https://example.org/file.csv")) == b"ok"
     assert seen == {"user-agent": "public-data-downloader/1.0", "accept": "*/*"}
+
+
+# --- Files downloaded by hand ------------------------------------------------------------------
+
+
+def test_register_by_hand_files_the_copy_with_a_receipt(tmp_path: Path) -> None:
+    from intel.download import register_by_hand
+
+    saved = tmp_path / "Downloads" / "data-book-2025.pdf"
+    saved.parent.mkdir()
+    saved.write_bytes(b"%PDF-1.4 fake")
+    data = tmp_path / "data"
+    record = register_by_hand(
+        "ftc", saved, "https://www.ftc.gov/x.pdf", LICENCE, data_dir=data, now=TUESDAY
+    )
+    assert record.method == "by hand"
+    assert record.file == "raw/ftc/2026-12-01/data-book-2025.pdf"
+    assert (data / record.file).read_bytes() == b"%PDF-1.4 fake"
+    assert record.sha256 == hashlib.sha256(b"%PDF-1.4 fake").hexdigest()
+    assert (
+        SourceRecord.from_json(receipt_path(data / record.file).read_text(encoding="utf-8"))
+        == record
+    )
+    # Registering the same file again returns the same receipt, without a second copy.
+    thursday = datetime(2026, 12, 3, 9, 0, tzinfo=CHICAGO)
+    assert (
+        register_by_hand(
+            "ftc", saved, "https://www.ftc.gov/x.pdf", LICENCE, data_dir=data, now=thursday
+        )
+        == record
+    )
+
+
+def test_register_by_hand_refuses_bad_input(tmp_path: Path) -> None:
+    from intel.download import register_by_hand
+
+    good = tmp_path / "file.pdf"
+    good.write_bytes(b"x")
+    spaced = tmp_path / "my file.pdf"
+    spaced.write_bytes(b"x")
+    with pytest.raises(ValueError, match="source name"):
+        register_by_hand("FTC", good, "https://x", LICENCE, data_dir=tmp_path)
+    with pytest.raises(ValueError, match="file name"):
+        register_by_hand("ftc", spaced, "https://x", LICENCE, data_dir=tmp_path)
+    with pytest.raises(ValueError, match="licence"):
+        register_by_hand("ftc", good, "https://x", " ", data_dir=tmp_path)
+    with pytest.raises(FileNotFoundError):
+        register_by_hand("ftc", tmp_path / "missing.pdf", "https://x", LICENCE, data_dir=tmp_path)
+
+
+def test_old_receipts_without_a_method_still_load() -> None:
+    fields = {"file": "a", "licence": "l", "retrieved_at": "t", "sha256": "s", "size_bytes": 1}
+    old = json.dumps({**fields, "source": "x", "url": "u"})  # written before "method" existed
+    assert SourceRecord.from_json(old).method == "script"
+
+
+def test_a_changed_hand_file_gets_a_new_copy_and_keeps_the_old(tmp_path: Path) -> None:
+    """E.g. the FTC republishes a corrected PDF under the same name."""
+    from intel.download import register_by_hand
+
+    saved = tmp_path / "data-book.pdf"
+    data = tmp_path / "data"
+    saved.write_bytes(b"first version")
+    first = register_by_hand(
+        "ftc", saved, "https://www.ftc.gov/x.pdf", LICENCE, data_dir=data, now=TUESDAY
+    )
+    saved.write_bytes(b"corrected version")
+    thursday = datetime(2026, 12, 3, 9, 0, tzinfo=CHICAGO)
+    second = register_by_hand(
+        "ftc", saved, "https://www.ftc.gov/x.pdf", LICENCE, data_dir=data, now=thursday
+    )
+    assert second.sha256 != first.sha256
+    assert (data / first.file).read_bytes() == b"first version"  # the old copy is kept
+    assert (data / second.file).read_bytes() == b"corrected version"
