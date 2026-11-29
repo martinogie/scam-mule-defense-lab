@@ -1,0 +1,141 @@
+# FTC Consumer Sentinel report categories and subcategories, as printed in the Data Book
+# 2024 (released March 2025; no 2025 edition yet): Appendix B2 (p. 85), Appendix B3
+# (pp. 86-89) and identity theft types (p. 14). 'Category' or 'Category | Subcategory'.
+# Used by intel/tests/test_taxonomy.py to check every FTC name in intel/taxonomy.yaml.
+Advance Payments for Credit Services
+Advance Payments for Credit Services | Advance-Fee Credit
+Advance Payments for Credit Services | Credit Repair
+Auto Related
+Auto Related | Auto Financing
+Auto Related | Auto Parts & Repairs
+Auto Related | Auto Renting & Leasing
+Auto Related | Auto Service & Warranties
+Auto Related | Gasoline
+Auto Related | New Auto Sales
+Auto Related | Used Auto Sales
+Banks and Lenders
+Banks and Lenders | Auto Title Lending
+Banks and Lenders | Bank & Credit Union Lending
+Banks and Lenders | Banks, Credit Unions & S&Ls
+Banks and Lenders | Finance Company Lending
+Banks and Lenders | Misc. Institution Lending
+Banks and Lenders | Mortgage Lending
+Banks and Lenders | Payday Loans
+Banks and Lenders | Student Loans
+Business and Job Opportunities
+Business and Job Opportunities | Business & Work-at-Home Opportunities
+Business and Job Opportunities | Franchises & Distributorships
+Business and Job Opportunities | Invention Promotion
+Business and Job Opportunities | Job Scams & Employment Agencies
+Business and Job Opportunities | Pyramids & Multi-Level Marketing
+Charitable Solicitations
+Charitable Solicitations | Charitable Solicitations
+Computer Equipment and Software
+Computer Equipment and Software | Computer Equipment & Software
+Credit Bureaus and Information Furnishers
+Credit Bureaus and Information Furnishers | Credit Bureaus
+Credit Bureaus and Information Furnishers | Credit Information Furnishers
+Credit Cards
+Credit Cards | Credit Cards
+Debt Collection
+Debt Collection | Creditor Debt Collection
+Debt Collection | Third Party Debt Collection
+Education
+Education | Colleges & Universities
+Education | Trade & Vocational Schools
+Foreign Money Offers and Fake Check Scams
+Foreign Money Offers and Fake Check Scams | Fake Check Scams
+Foreign Money Offers and Fake Check Scams | Foreign Money & Inheritance Scams
+Funeral Services
+Funeral Services | Funeral Services
+Grants
+Grants | Non-Educational Grants
+Grants | Scholarships & Educational Grants
+Health Care
+Health Care | Diet Products, Plans & Centers
+Health Care | Eye Care
+Health Care | Health Care Billing
+Health Care | Medical Insurance & Discount Plans
+Health Care | Medical Treatments & Cures
+Health Care | Misc. Medical
+Home Improvement, Repair, and Solar
+Home Improvement, Repair, and Solar | Home Appliances and Connected Devices
+Home Improvement, Repair, and Solar | Home Furnishings
+Home Improvement, Repair, and Solar | Home Improvement, Repair, and Solar
+Home Improvement, Repair, and Solar | Home Protection Devices
+Home Improvement, Repair, and Solar | Home Warranties
+Home Improvement, Repair, and Solar | Housing
+Identity Theft
+Identity Theft | Bank Account
+Identity Theft | Credit Card
+Identity Theft | Employment or Tax-Related
+Identity Theft | Government Documents or Benefits
+Identity Theft | Identity Theft
+Identity Theft | Loan or Lease
+Identity Theft | Other Identity Theft
+Identity Theft | Phone or Utilities
+Imposter Scams
+Imposter Scams | Business Imposters
+Imposter Scams | Family & Friend Imposters
+Imposter Scams | Government Imposters
+Imposter Scams | Romance Scams
+Imposter Scams | Tech Support Scams
+Internet Services
+Internet Services | Broadband Internet Access
+Internet Services | Broadband Internet Cost
+Internet Services | Broadband Internet Speed
+Internet Services | Gaming & Virtual Reality
+Internet Services | Online Payment Services
+Internet Services | Social Networking Services
+Internet Services | Website Content
+Internet Services | Website Design & Promotion
+Investment Related
+Investment Related | Miscellaneous Investments & Investment Advice
+Investment Related | Stocks & Commodity Futures Trading
+Magazines and Books
+Magazines and Books | Books & Magazines
+Miscellaneous Reports
+Miscellaneous Reports | Business Equipment & Facilities Leasing
+Miscellaneous Reports | Children's Products
+Miscellaneous Reports | Food
+Miscellaneous Reports | Garments, Wool, Leather Goods & Textiles
+Miscellaneous Reports | Immigration Services
+Miscellaneous Reports | Insurance (excl. Medical)
+Miscellaneous Reports | Jewelry & Watches
+Miscellaneous Reports | Personal Care Products
+Miscellaneous Reports | Property & Inheritance Tracers
+Miscellaneous Reports | Real Estate
+Miscellaneous Reports | Tobacco Products
+Miscellaneous Reports | Utilities
+Mortgage Foreclosure Relief and Debt Management
+Mortgage Foreclosure Relief and Debt Management | Credit & Debt Counseling
+Mortgage Foreclosure Relief and Debt Management | Mortgage Modification & Foreclosure Relief
+Office Supplies and Services
+Office Supplies and Services | Office Directory Listings & Ad Space
+Office Supplies and Services | Office Supplies & Services
+Online Shopping and Negative Reviews
+Online Shopping and Negative Reviews | Negative Online Reviews
+Online Shopping and Negative Reviews | Online Shopping
+Privacy, Data Security, and Cyber Threats
+Privacy, Data Security, and Cyber Threats | Malware & Computer Exploits
+Privacy, Data Security, and Cyber Threats | Privacy & Data Security
+Prizes, Sweepstakes and Lotteries
+Prizes, Sweepstakes and Lotteries | Prizes, Sweepstakes & Lotteries
+Tax Preparers
+Tax Preparers | Tax Preparers
+Telephone and Mobile Services
+Telephone and Mobile Services | Phone Billing
+Telephone and Mobile Services | Phone Devices, Accessories & Services
+Telephone and Mobile Services | Prepaid Phone Cards
+Television and Electronic Media
+Television and Electronic Media | Cable & Satellite TV
+Television and Electronic Media | Streaming, Digital Media, & Television
+Travel, Vacations and Timeshare Plans
+Travel, Vacations and Timeshare Plans | Timeshare Resales
+Travel, Vacations and Timeshare Plans | Timeshare Sales
+Travel, Vacations and Timeshare Plans | Vacation & Travel
+Unspecified Reports
+Unspecified Reports | Other Misc.
+Unspecified Reports | Unsolicited Email
+Unspecified Reports | Unsolicited Text Messages
+Unspecified Reports | Unwanted Telemarketing Calls
