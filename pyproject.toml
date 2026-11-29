@@ -13,6 +13,8 @@ authors = [{ name = "Martins Ogiekpolor" }]
 requires-python = ">=3.12,<3.13"
 # Each phase adds only what it uses.
 dependencies = [
+    # Writes the labelling spreadsheet (with dropdown lists) and reads the labels back.
+    "openpyxl>=3.1",
     # Reads the project's YAML files at run time: the scam-type list (intel/taxonomy.yaml) and,
     # from step 6, the calibration targets.
     "pyyaml>=6.0.3",
@@ -29,6 +31,7 @@ dev = [
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
+    "types-openpyxl>=3.1.5.20261122",
     "types-pyyaml>=6.0.12.20261113",
 ]
 
