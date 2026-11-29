@@ -11,15 +11,17 @@ size, licence, and whether it was fetched by script or saved by hand). Raw and c
 | Federal Reserve Payments Study, July 2026 data release (Excel) | script | US government work | Table 1: noncash payments by type, 2015 / 2018 / 2021 / 2024 | `uv run python -m intel.fed` |
 | FedNow Service volume and value statistics (web page) | script | US government work | annual 2023-2025 and quarterly to 2026 Q3 | `uv run python -m intel.fed` |
 | RTP (The Clearing House) | **cited only** | private: figures cited, files never copied | annual totals 2023-2026 in `intel/reference/rtp_totals.yaml` | (part of `intel.fed`) |
-| FTC Consumer Sentinel (Data Book, press releases, category definitions) | **by hand** | US government work | pending: files not in yet | `uv run python -m intel.by_hand` |
-| FinCEN SAR Stats | **by hand** | US government work | pending: file not in yet | `uv run python -m intel.by_hand` |
+| FTC Consumer Sentinel Data Book 2024 (released March 2025; no 2025 edition yet) | **by hand** (PDF) | US government work | Top 10 fraud categories with losses (p. 8); all categories and subcategories 2022-2024 (App. B2 p. 85, B3 pp. 86-89); identity theft types (p. 14) | `uv run python -m intel.by_hand` then `uv run python -m intel.ftc` |
+| FTC press release, 15 June 2026: imposter scams in 2025 | **by hand** (saved web page) | US government work | 2025 imposter, business and government impersonation and total fraud losses, with "nearly" / "about" kept; bank impersonation as a statement (largest share, no bank-only figure) | `uv run python -m intel.ftc` |
+| FinCEN SAR Stats, Filing Trend Data workbook, depository institutions 2014-2024 | **by hand** (Excel, from fincen.gov) | US government work | filings per year (Exhibit 1); by suspicious activity category and type (Exhibit 5); by product type (Exhibit 8) | `uv run python -m intel.fincen` |
 
 ## Why some sources are by hand
 
-On 29 Nov 2026 `ftc.gov` refused every scripted request (even its home page), the FTC's Tableau
-dashboards have data download switched off, and `sarstats.fincen.gov` refused the connection. This
-project does not disguise its requests to get around a site's rules. A person saves those files
-in a browser into `data/hand/<source>/`; `intel.by_hand` registers them with "by hand" receipts.
+On 29 Nov 2026 `ftc.gov` refused every scripted request (even its home page) and the FTC's
+Tableau dashboards have data download switched off; `sarstats.fincen.gov` refused the connection,
+so FinCEN's official workbook was saved from fincen.gov instead. This project does not disguise
+its requests to get around a site's rules. A person saves those files in a browser into
+`data/hand/<source>/`; `intel.by_hand` registers them with "by hand" receipts.
 
 ## Spot-check list (compare with the originals)
 
@@ -39,5 +41,17 @@ Tick each one after checking it against the original document.
 | 10 | Fed Payments Study, ACH, 2024 | 39.68 billion payments, $104.06 trillion | `FRPS_CY2024_IDR_data.xlsx`, sheet "Table 1", row 23 | |
 | 11 | FedNow settled payments, 2025 | 8,413,402 payments, $853,411,108,511 | frbservices.org FedNow statistics page, annual table | |
 | 12 | RTP settled payments, 2025 (cited) | 447,207,091 payments, $1,454,393,393,360 | theclearinghouse.org RTP Annual Statistics | |
+| 13 | FTC Investment Related, 2024 | 118,960 reports, $5,697M lost, median $9,196 | FTC Data Book 2024, p. 8 (Top 10 Fraud Categories) | |
+| 14 | FTC Imposter Scams, 2024 | 845,806 reports, $2,952M lost, median $800 | FTC Data Book 2024, p. 8 | |
+| 15 | FTC Business Imposters, 2024 | 450,104 reports | FTC Data Book 2024, App. B3, p. 87 | |
+| 16 | FTC Romance Scams, 2024 | 59,490 reports | FTC Data Book 2024, App. B3, p. 87 | |
+| 17 | FTC identity theft, Credit Card / Existing Accounts, 2024 | 52,428 reports | FTC Data Book 2024, p. 14 | |
+| 18 | FTC imposter-scam losses, 2025 | $3.5 billion | FTC release, 15 June 2026, 2nd paragraph | |
+| 19 | FTC business / government impersonation losses, 2025 | nearly $1 billion / about $920 million (2024: $866M / $789M) | FTC release, 15 June 2026 | |
+| 20 | FTC bank impersonation, 2025 | largest share of ~$1bn business impersonation (no bank-only figure) | FTC release, 15 June 2026 | |
+| 21 | FinCEN SAR filings, depository institutions, 2024 | 2,037,214 | FinCEN workbook, sheet "Exhibit 1", row 27 | |
+| 22 | FinCEN elder financial exploitation, 2024 | 108,172 filings | FinCEN workbook, sheet "Exhibit 5", row 84 | |
+| 23 | FinCEN account takeover, 2024 | 82,807 filings | FinCEN workbook, sheet "Exhibit 5", row 81 | |
+| 24 | FinCEN structuring: transactions below CTR threshold, 2024 | 453,645 filings | FinCEN workbook, sheet "Exhibit 5", row 118 | |
 
-FTC and FinCEN figures are added to this list once their files are in.
+FTC page numbers are the printed page numbers (one less than the PDF viewer's page count).
