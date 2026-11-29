@@ -79,6 +79,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the dev / prod set-up and how changes
 - [ADR 0002: Streaming stack: Apache Kafka and Redis](docs/adr/0002-streaming-stack-kafka-and-redis.md)
 - [ADR 0003: PostgreSQL versus Snowflake](docs/adr/0003-postgresql-vs-snowflake.md)
 - [ADR 0004: Oracle VM memory budget alongside Bank Health](docs/adr/0004-oracle-vm-memory-budget.md)
+- [ADR 0005: CFPB stories come from the frozen Narratives Archive](docs/adr/0005-cfpb-stories-from-the-narratives-archive.md)
 
 ## Licence and credits
 
