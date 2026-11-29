@@ -17,6 +17,8 @@ dependencies = [
     "openpyxl>=3.1",
     # Reads the project's YAML files at run time: the scam-type list (intel/taxonomy.yaml) and,
     # from step 6, the calibration targets.
+    # Reads text and tables (with page numbers) from report PDFs: FBI IC3, FTC.
+    "pdfplumber>=0.11",
     "pyyaml>=6.0.3",
     # Time-zone rules for zoneinfo. Linux has them built in; Windows doesn't, so without this
     # the quiet-window guard (scamsim/schedule_guard.py) can't find America/Chicago on the PC.

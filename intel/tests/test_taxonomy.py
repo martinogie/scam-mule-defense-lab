@@ -172,3 +172,89 @@ def test_a_file_that_is_not_a_mapping_is_refused(tmp_path: Path) -> None:
     path.write_text("- just\n- a list\n", encoding="utf-8")
     with pytest.raises(TaxonomyError, match="must be a YAML mapping"):
         load_taxonomy(path)
+
+
+# --- Checked against the 2025 reports ---------------------------------------------------------
+
+REFERENCE = Path(__file__).resolve().parents[1] / "reference"
+
+
+def _names(file: str) -> set[str]:
+    lines = (REFERENCE / file).read_text(encoding="utf-8").splitlines()
+    return {line.strip() for line in lines if line.strip() and not line.startswith("#")}
+
+
+def test_every_ic3_name_is_in_the_2025_report_and_cites_its_pages() -> None:
+    ic3_2025 = _names("ic3_2025_crime_types.txt")
+    for t in TAX.types:
+        for m in t.ic3:
+            if m.match == "none":
+                continue
+            assert m.category in ic3_2025, f"{t.id}: {m.category!r} is not an IC3 2025 crime type"
+            assert m.source, f"{t.id}: IC3 mapping has no source"
+            assert "IC3 2025" in m.source
+
+
+def test_tech_support_uses_the_2025_ic3_name() -> None:
+    assert [m.category for m in TAX.get("tech_support").ic3] == ["Tech/Customer Support"]
+
+
+def test_ic3_tech_customer_support_is_part_of_both_overlapping_types() -> None:
+    """IC3's Tech/Customer Support also covers fake customer support for companies."""
+    for type_id in ("tech_support", "impersonation_business"):
+        match = next(m for m in TAX.get(type_id).ic3 if m.category == "Tech/Customer Support")
+        assert match.match == "part"
+        assert "overlap" in (TAX.get(type_id).note or "")
+
+
+def test_every_ftc_name_is_in_the_2024_data_book_and_cites_its_page() -> None:
+    ftc_2024 = _names("ftc_2024_names.txt")
+    for t in TAX.types:
+        for m in t.ftc:
+            if m.match == "none":
+                continue
+            name = f"{m.category} | {m.subcategory}" if m.subcategory else m.category
+            assert name in ftc_2024, f"{t.id}: {name!r} is not in the FTC Data Book 2024"
+            assert m.source, f"{t.id}: FTC mapping has no source"
+            assert "Data Book 2024" in m.source
+
+
+def test_the_taxonomy_is_verified_against_the_reports() -> None:
+    assert TAX.verified_against_reports is True
+
+
+def test_bank_impersonation_has_the_ftc_outside_check_as_a_ranking() -> None:
+    note = TAX.get("impersonation_bank").note or ""
+    assert "largest share of ~$1bn business impersonation (FTC, June 2026)" in note
+
+
+def test_verified_needs_a_source_on_every_mapping(tmp_path: Path) -> None:
+    def drop_one_source(d: dict) -> None:  # type: ignore[type-arg]
+        del d["types"][0]["ftc"][0]["source"]
+
+    with pytest.raises(TaxonomyError, match="have no source"):
+        load_taxonomy(_write_variant(tmp_path, drop_one_source))
+
+
+def test_verified_true_loads_when_every_mapping_has_a_source(tmp_path: Path) -> None:
+    def add_sources(d: dict) -> None:  # type: ignore[type-arg]
+        d["verified_against_reports"] = True
+        for t in d["types"]:
+            for m in (*t["ftc"], *t["ic3"]):
+                if m["match"] != "none":
+                    m["source"] = "some report, p. 1"
+
+    assert load_taxonomy(_write_variant(tmp_path, add_sources)).verified_against_reports is True
+
+
+def test_an_unverified_taxonomy_may_have_mappings_without_sources(tmp_path: Path) -> None:
+    def unverified_without_sources(d: dict) -> None:  # type: ignore[type-arg]
+        d["verified_against_reports"] = False
+        for t in d["types"]:
+            for m in (*t["ftc"], *t["ic3"]):
+                m.pop("source", None)
+
+    assert (
+        load_taxonomy(_write_variant(tmp_path, unverified_without_sources)).verified_against_reports
+        is False
+    )

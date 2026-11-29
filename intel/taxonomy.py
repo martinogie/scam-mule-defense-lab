@@ -31,6 +31,7 @@ class ReportMapping:
     category: str
     subcategory: str | None
     match: str
+    source: str | None = None  # report and pages the name was checked against
 
 
 @dataclass(frozen=True)
@@ -122,7 +123,7 @@ def load_taxonomy(path: Path = TAXONOMY_FILE) -> Taxonomy:
     return Taxonomy(
         version=_require(data, "version", int, "file"),
         date=_require(data, "date", date, "file"),
-        verified_against_reports=_require(data, "verified_against_reports", bool, "file"),
+        verified_against_reports=_verified(data, types),
         types=types,
         tie_breaks=tie_breaks,
         flags=flags,
@@ -215,8 +216,15 @@ def _mappings(
             )
         if (match == "none") != (category == "none"):
             raise TaxonomyError(f"{where}: use category 'none' exactly when match is 'none'")
-        sub = entry.get("subcategory")
-        result.append(ReportMapping(category, str(sub).strip() if sub else None, match))
+        sub, source = entry.get("subcategory"), entry.get("source")
+        result.append(
+            ReportMapping(
+                category,
+                str(sub).strip() if sub else None,
+                match,
+                str(source).strip() if source else None,
+            )
+        )
     return tuple(result)
 
 
@@ -228,3 +236,20 @@ def _require(raw: dict[str, Any], key: str, kind: type, where: str) -> Any:
     if not isinstance(value, kind) or (kind is int and isinstance(value, bool)):
         raise TaxonomyError(f"{where}: {key!r} must be {kind.__name__}, not {type(value).__name__}")
     return value
+
+
+def _verified(data: dict[str, Any], types: tuple[ScamType, ...]) -> bool:
+    """`verified_against_reports: true` is only allowed when every real mapping names its source."""
+    verified: bool = _require(data, "verified_against_reports", bool, "file")
+    if verified:
+        missing = [
+            f"{t.id} ({m.category})"
+            for t in types
+            for m in (*t.ftc, *t.ic3)
+            if m.match != "none" and not m.source
+        ]
+        if missing:
+            raise TaxonomyError(
+                f"verified_against_reports is true but these have no source: {missing}"
+            )
+    return verified

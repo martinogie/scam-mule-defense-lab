@@ -1,0 +1,15 @@
+# RTP network (The Clearing House) annual totals: CITED, not copied.
+#
+# The Clearing House is a private company, so this project never downloads or redistributes its
+# files. These figures were read from its public statistics page and are cited with the address
+# and the date they were read. Check them against the page before publishing.
+source: The Clearing House, "RTP Annual Statistics"
+url: https://www.theclearinghouse.org/payment-systems/rtp/RTP-Annual-Statistics
+read_on: 2026-11-29
+note: >-
+  2026 is year to date as shown on the page on the date read (marked * there), not a full year.
+years:
+  - {year: 2023, settled_payments: 247622972, value_usd: 127344694487, average_usd: 514}
+  - {year: 2024, settled_payments: 342638985, value_usd: 246442492718, average_usd: 719}
+  - {year: 2025, settled_payments: 447207091, value_usd: 1454393393360, average_usd: 3252}
+  - {year: 2026, settled_payments: 476136275, value_usd: 1896690581103, average_usd: 3984, partial_year: true}
