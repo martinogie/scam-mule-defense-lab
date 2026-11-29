@@ -1,9 +1,10 @@
 """Take in the files that must be downloaded by hand (FTC, FinCEN), with receipts.
 
-Why by hand: on 29 Nov 2026 ftc.gov refused every scripted request (even its home page), the
-FTC's Tableau dashboards have data download switched off, and sarstats.fincen.gov refused the
-connection. The project does not disguise its requests to get around a site's rules, so a person
-saves these files in a browser and puts them in data/hand/<source>/ under the names below.
+Why by hand: on 29 Nov 2026 ftc.gov refused every scripted request (even its home page) and the
+FTC's Tableau dashboards have data download switched off; sarstats.fincen.gov refused the
+connection (FinCEN's workbook was saved from fincen.gov instead). The project does not disguise
+its requests to get around a site's rules, so a person saves these files in a browser and puts
+them in data/hand/<source>/ under the names below.
 
 This module registers each file through `intel.download.register_by_hand` (copied into data/raw/,
 SHA-256 fingerprint, licence, method "by hand") and reports what is still missing. Reading the
@@ -33,41 +34,26 @@ class HandFile:
     name: str  # the exact file name to save it as
     what: str
     url: str  # where to get it (the page a person opens)
-    required: bool = True
-    or_instead: str | None = None  # another expected file that also satisfies this one
 
 
 HAND_FILES: tuple[HandFile, ...] = (
     HandFile(
-        "ftc", "ftc_csn_data_book_2025.pdf",
-        "FTC Consumer Sentinel Network Data Book 2025 (PDF). If no 2025 edition exists yet, save "
-        "the 2024 Data Book instead as ftc_csn_data_book_2024.pdf.",
-        "https://www.ftc.gov/enforcement/consumer-sentinel-network/reports",
-        or_instead="ftc_csn_data_book_2024.pdf",
-    ),
-    HandFile(
         "ftc", "ftc_csn_data_book_2024.pdf",
-        "FTC Consumer Sentinel Network Data Book 2024 (PDF): only needed if there is no 2025 one.",
-        "https://www.ftc.gov/reports/consumer-sentinel-network-data-book-2024", required=False,
+        "FTC Consumer Sentinel Network Data Book 2024 (released March 2025; no 2025 edition yet). "
+        "Appendices B1-B2 hold the official report category and subcategory names.",
+        "https://www.ftc.gov/reports/consumer-sentinel-network-data-book-2024",
     ),
     HandFile(
-        "ftc", "ftc_imposter_scams_2025_release.pdf",
+        "ftc", "ftc_imposter_scams_2025_release.html",
         "FTC press release (June 2026), 'FTC Data Show People Reported Losing $3.5 Billion to "
-        "Imposter Scams in 2025', saved as PDF: the outside check for bank impersonation.",
+        "Imposter Scams in 2025', saved as HTML (there is no PDF version).",
         "https://www.ftc.gov/news-events/news/press-releases/2026/06/"
         "ftc-data-show-people-reported-losing-3-point-5-billion-imposter-scams-2025",
     ),
     HandFile(
-        "ftc", "ftc_category_definitions.pdf",
-        "FTC Tableau 'Category & Subcategory Definitions', downloaded as PDF: the official "
-        "category and subcategory names used to check intel/taxonomy.yaml.",
-        "https://public.tableau.com/app/profile/federal.trade.commission/viz/"
-        "CategorySubcategoryDefinitions/ByCategory",
-    ),
-    HandFile(
-        "fincen", "fincen_sar_stats_depository_institutions.csv",
-        "FinCEN SAR Stats, Filing Trend Data for Depository Institutions, exported as CSV.",
-        "https://sarstats.fincen.gov/SARStats/",
+        "fincen", "fincen_sar_stats_depository_institutions.xlsx",
+        "FinCEN SAR Stats Filing Trend Data workbook for Depository Institutions (2014-2024).",
+        "https://www.fincen.gov/reports/sar-stats/sar-filings-industry",
     ),
 )  # fmt: skip
 
@@ -87,9 +73,7 @@ def status(data_dir: Path = DATA_DIR, now: datetime | None = None) -> HandStatus
         if path.is_file():
             record = register_by_hand(f.source, path, f.url, US_GOV, data_dir=data_dir, now=now)
             registered.append({"file": record.file, "sha256": record.sha256, "source": f.source})
-        elif f.required and not (
-            f.or_instead and (data_dir / HAND_DIR / f.source / f.or_instead).is_file()
-        ):
+        else:
             missing.append(
                 {"source": f.source, "save_as": str(path), "what": f.what, "from": f.url}
             )
