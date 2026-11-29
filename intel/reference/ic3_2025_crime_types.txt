@@ -1,0 +1,30 @@
+# IC3 crime types, as printed in the FBI IC3 2025 Internet Crime Report (April 2026),
+# three-year comparison tables, pages 25-26. One name per line.
+# Used by intel/tests/test_taxonomy.py to check every IC3 name in intel/taxonomy.yaml.
+Advanced Fee
+BEC
+Botnet
+Charity
+Confidence/Romance
+Credit Card/Check Fraud
+Crimes Against Children
+Data Breach
+Employment
+Extortion
+Government Impersonation
+Harassment/Stalking
+IPR/Copyright and Counterfeit
+Identity Theft
+Investment
+Lottery/Sweepstakes/Inheritance
+Malware
+Non-Payment/Non-Delivery
+Other
+Overpayment
+Personal Data Breach
+Phishing/Spoofing
+Ransomware
+Real Estate
+SIM Swap
+Tech/Customer Support
+Threats of Violence

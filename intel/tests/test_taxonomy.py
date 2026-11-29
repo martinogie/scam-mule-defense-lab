@@ -172,3 +172,45 @@ def test_a_file_that_is_not_a_mapping_is_refused(tmp_path: Path) -> None:
     path.write_text("- just\n- a list\n", encoding="utf-8")
     with pytest.raises(TaxonomyError, match="must be a YAML mapping"):
         load_taxonomy(path)
+
+
+# --- Checked against the 2025 reports ---------------------------------------------------------
+
+REFERENCE = Path(__file__).resolve().parents[1] / "reference"
+
+
+def _names(file: str) -> set[str]:
+    lines = (REFERENCE / file).read_text(encoding="utf-8").splitlines()
+    return {line.strip() for line in lines if line.strip() and not line.startswith("#")}
+
+
+def test_every_ic3_name_is_in_the_2025_report_and_cites_its_pages() -> None:
+    ic3_2025 = _names("ic3_2025_crime_types.txt")
+    for t in TAX.types:
+        for m in t.ic3:
+            if m.match == "none":
+                continue
+            assert m.category in ic3_2025, f"{t.id}: {m.category!r} is not an IC3 2025 crime type"
+            assert m.source, f"{t.id}: IC3 mapping has no source"
+            assert "IC3 2025" in m.source
+
+
+def test_tech_support_uses_the_2025_ic3_name() -> None:
+    assert [m.category for m in TAX.get("tech_support").ic3] == ["Tech/Customer Support"]
+
+
+def test_verified_needs_a_source_on_every_mapping(tmp_path: Path) -> None:
+    path = _write_variant(tmp_path, lambda d: d.update(verified_against_reports=True))
+    with pytest.raises(TaxonomyError, match="have no source"):
+        load_taxonomy(path)  # FTC mappings have no source yet
+
+
+def test_verified_true_loads_when_every_mapping_has_a_source(tmp_path: Path) -> None:
+    def add_sources(d: dict) -> None:  # type: ignore[type-arg]
+        d["verified_against_reports"] = True
+        for t in d["types"]:
+            for m in (*t["ftc"], *t["ic3"]):
+                if m["match"] != "none":
+                    m["source"] = "some report, p. 1"
+
+    assert load_taxonomy(_write_variant(tmp_path, add_sources)).verified_against_reports is True

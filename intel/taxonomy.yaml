@@ -10,9 +10,11 @@
 #   part  = their category is broader (ours is a slice of it) or narrower (it covers part of ours)
 #   none  = they have no matching category; the note says what to do instead
 #
-# Category names come from the FTC Consumer Sentinel Data Book and the IC3 Internet Crime Report
-# as published up to 2025. Step 5 checks each name against the downloaded 2025 reports
-# (verified: false until then) and fixes any that changed.
+# Every mapping records the report and pages its name was checked against ("source"). IC3 names
+# were checked against the FBI IC3 2025 report on 28 Nov 2026 ("Tech Support" is now
+# "Tech/Customer Support"). FTC names are checked once the FTC files are in (ftc.gov refuses
+# scripted downloads, so they are saved by hand); verified_against_reports turns true only when
+# every mapping has a source.
 #
 # Tie-breaks (when a story fits more than one type) are listed at the bottom.
 
@@ -32,7 +34,7 @@ types:
     ftc:
       - {category: Investment Related, match: exact}
     ic3:
-      - {crime_type: Investment, match: exact}
+      - {crime_type: Investment, match: exact, source: "FBI IC3 2025 report, pp. 25-26"}
 
   - id: romance
     name: Romance scam
@@ -45,7 +47,7 @@ types:
     ftc:
       - {category: Imposter Scams, subcategory: Romance Scams, match: exact}
     ic3:
-      - {crime_type: Confidence/Romance, match: exact}
+      - {crime_type: Confidence/Romance, match: exact, source: "FBI IC3 2025 report, pp. 25-26"}
 
   - id: impersonation_government
     name: Government impersonation
@@ -57,7 +59,7 @@ types:
     ftc:
       - {category: Imposter Scams, subcategory: Government Imposters, match: exact}
     ic3:
-      - {crime_type: Government Impersonation, match: exact}
+      - {crime_type: Government Impersonation, match: exact, source: "FBI IC3 2025 report, pp. 25-26"}
 
   - id: impersonation_bank
     name: Bank impersonation
@@ -69,7 +71,7 @@ types:
     ftc:
       - {category: Imposter Scams, subcategory: Business Imposters, match: part}
     ic3:
-      - {crime_type: Phishing/Spoofing, match: part}
+      - {crime_type: Phishing/Spoofing, match: part, source: "FBI IC3 2025 report, pp. 25-26"}
     note: >-
       Neither report has a bank-only category. FTC counts bank impersonation inside Business
       Imposters; IC3 spreads it across Phishing/Spoofing and others. Use CFPB stories for its share.
@@ -86,7 +88,7 @@ types:
     ftc:
       - {category: Imposter Scams, subcategory: Business Imposters, match: part}
     ic3:
-      - {crime_type: Phishing/Spoofing, match: part}
+      - {crime_type: Phishing/Spoofing, match: part, source: "FBI IC3 2025 report, pp. 25-26"}
     note: FTC's Business Imposters also contains bank impersonation (see impersonation_bank).
 
   - id: purchase_non_delivery
@@ -99,7 +101,7 @@ types:
     ftc:
       - {category: Online Shopping and Negative Reviews, match: part}
     ic3:
-      - {crime_type: Non-Payment/Non-Delivery, match: part}
+      - {crime_type: Non-Payment/Non-Delivery, match: part, source: "FBI IC3 2025 report, pp. 25-26"}
     note: >-
       FTC's category also holds review complaints; IC3's also holds sellers who were never paid.
 
@@ -113,7 +115,7 @@ types:
     ftc:
       - {category: Business and Job Opportunities, subcategory: Job Scams & Employment Agencies, match: exact}
     ic3:
-      - {crime_type: Employment, match: exact}
+      - {crime_type: Employment, match: exact, source: "FBI IC3 2025 report, pp. 25-26"}
 
   - id: tech_support
     name: Tech support scam
@@ -125,7 +127,7 @@ types:
     ftc:
       - {category: Imposter Scams, subcategory: Tech Support Scams, match: exact}
     ic3:
-      - {crime_type: Tech Support, match: exact}
+      - {crime_type: Tech/Customer Support, match: exact, source: "FBI IC3 2025 report, pp. 25-26"}
 
   - id: invoice_redirection_bec
     name: Invoice redirection / business email compromise
@@ -137,8 +139,8 @@ types:
     ftc:
       - {category: Imposter Scams, subcategory: Business Imposters, match: part}
     ic3:
-      - {crime_type: BEC, match: exact}
-      - {crime_type: Real Estate, match: part}
+      - {crime_type: BEC, match: exact, source: "FBI IC3 2025 report, pp. 25-26"}
+      - {crime_type: Real Estate, match: part, source: "FBI IC3 2025 report, pp. 25-26"}
     note: >-
       FTC collects mostly consumer reports, so BEC is undercounted there; use IC3 for its size.
       Home-purchase deposit redirection appears in IC3's Real Estate category.
@@ -154,9 +156,9 @@ types:
       - {category: "Prizes, Sweepstakes and Lotteries", match: part}
       - {category: Imposter Scams, subcategory: Family & Friend Imposters, match: part}
     ic3:
-      - {crime_type: Lottery/Sweepstakes/Inheritance, match: part}
-      - {crime_type: Extortion, match: part}
-      - {crime_type: Advanced Fee, match: part}
+      - {crime_type: Lottery/Sweepstakes/Inheritance, match: part, source: "FBI IC3 2025 report, pp. 25-26"}
+      - {crime_type: Extortion, match: part, source: "FBI IC3 2025 report, pp. 25-26"}
+      - {crime_type: Advanced Fee, match: part, source: "FBI IC3 2025 report, pp. 25-26"}
     note: >-
       A catch-all, so no single report category matches. Its share is whatever scam losses are
       left after the named types are counted, in each report.
@@ -172,8 +174,8 @@ types:
       - {category: Identity Theft, subcategory: Credit Card Fraud, match: part}
       - {category: Identity Theft, subcategory: Bank Fraud, match: part}
     ic3:
-      - {crime_type: Credit Card/Check Fraud, match: part}
-      - {crime_type: Identity Theft, match: part}
+      - {crime_type: Credit Card/Check Fraud, match: part, source: "FBI IC3 2025 report, pp. 25-26"}
+      - {crime_type: Identity Theft, match: part, source: "FBI IC3 2025 report, pp. 25-26"}
     note: >-
       US rules (Regulation E) usually refund unauthorised transfers but not authorised scam
       payments, which is why this must never be mixed up with the scam types.
