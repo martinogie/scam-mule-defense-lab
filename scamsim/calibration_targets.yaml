@@ -1,0 +1,317 @@
+# Calibration targets: the real-world figures the simulator (scamsim) must reproduce.
+#
+# Every target has a value, a tolerance, a source and a date. In Phase 2, a CI test compares the
+# simulator's output with each target and fails if it falls outside the tolerance. In Phase 1, a CI
+# test checks that every target is complete (scamsim/tests/test_calibration.py), and
+# `uv run python -m scamsim.calibration --check-data` recomputes every published value from the
+# clean data in data/ to prove nothing was typed in wrong.
+#
+# Kinds:
+#   published  - computed from a real report; `where` gives the page or sheet, `derivation` the sum
+#   assumption - no published figure exists; a proposed value, range and one-line reason, marked
+#                `status: proposed` until Martins approves it (then `status: approved`)
+#   ranking    - an ordering to respect, not a number (the source gives no exact figure)
+#
+# Tolerances: {abs: x} = value +/- x; {rel: x} = value +/- x * value; {range: [low, high]}.
+# Shares are within the stated group (e.g. "of the six modelled IC3 scam types").
+#
+# Sources: CFPB complaint stories are NOT used for the scam mix (docs/calibration.md, ADR 0005).
+# The scam mix comes from FBI IC3; amounts and loss rates from FTC; rails from the Federal Reserve.
+
+version: 1
+date: 2026-11-28
+
+# The six IC3 crime types that map to a simulated scam type (intel/taxonomy.yaml). Scam-mix
+# shares are taken within these six, so the simulator compares like with like. Bank impersonation
+# has no IC3 category (see the FTC ranking target); Non-Payment/Non-Delivery is left out because
+# it also counts sellers who were never paid.
+modelled_ic3_types:
+  investment: Investment
+  invoice_redirection_bec: BEC
+  tech_support: Tech/Customer Support
+  romance: Confidence/Romance
+  impersonation_government: Government Impersonation
+  job: Employment
+
+targets:
+  # --- Scam mix by dollars (IC3 2025) -----------------------------------------------------------
+  - {id: ic3_loss_share_investment, group: scam_mix_dollars, kind: published, unit: share,
+     value: 0.5433, tolerance: {abs: 0.05},
+     description: "Investment scams' share of losses among the six modelled scam types",
+     source: FBI IC3 2025 Internet Crime Report, source_date: 2026-04-16, where: "p. 26",
+     derivation: "Investment $8,648,617,756 / six modelled types $15,920,057,556"}
+  - {id: ic3_loss_share_bec, group: scam_mix_dollars, kind: published, unit: share,
+     value: 0.1914, tolerance: {abs: 0.05},
+     description: "Business email compromise share of losses among the six modelled scam types",
+     source: FBI IC3 2025 Internet Crime Report, source_date: 2026-04-16, where: "p. 26",
+     derivation: "BEC $3,046,598,558 / $15,920,057,556"}
+  - {id: ic3_loss_share_tech_support, group: scam_mix_dollars, kind: published, unit: share,
+     value: 0.1341, tolerance: {abs: 0.05},
+     description: "Tech/customer support scams' share of losses among the six modelled types",
+     source: FBI IC3 2025 Internet Crime Report, source_date: 2026-04-16, where: "p. 26",
+     derivation: "Tech/Customer Support $2,134,675,818 / $15,920,057,556"}
+  - {id: ic3_loss_share_romance, group: scam_mix_dollars, kind: published, unit: share,
+     value: 0.0584, tolerance: {abs: 0.02},
+     description: "Romance scams' share of losses among the six modelled scam types",
+     source: FBI IC3 2025 Internet Crime Report, source_date: 2026-04-16, where: "p. 26",
+     derivation: "Confidence/Romance $929,287,469 / $15,920,057,556"}
+  - {id: ic3_loss_share_government_impersonation, group: scam_mix_dollars, kind: published, unit: share,
+     value: 0.0501, tolerance: {abs: 0.02},
+     description: "Government impersonation share of losses among the six modelled scam types",
+     source: FBI IC3 2025 Internet Crime Report, source_date: 2026-04-16, where: "p. 26",
+     derivation: "Government Impersonation $797,943,193 / $15,920,057,556"}
+  - {id: ic3_loss_share_job, group: scam_mix_dollars, kind: published, unit: share,
+     value: 0.0228, tolerance: {abs: 0.02},
+     description: "Job scams' share of losses among the six modelled scam types",
+     source: FBI IC3 2025 Internet Crime Report, source_date: 2026-04-16, where: "p. 26",
+     derivation: "Employment $362,934,762 / $15,920,057,556"}
+
+  # --- Scam mix by count (IC3 2025): scams are a far bigger share of dollars than of reports ------
+  - {id: ic3_count_share_investment, group: scam_mix_counts, kind: published, unit: share,
+     value: 0.3232, tolerance: {abs: 0.05},
+     description: "Investment scams' share of complaints among the six modelled scam types",
+     source: FBI IC3 2025 Internet Crime Report, source_date: 2026-04-16, where: "p. 25",
+     derivation: "Investment 72,984 / six modelled types 225,817"}
+  - {id: ic3_count_share_bec, group: scam_mix_counts, kind: published, unit: share,
+     value: 0.1097, tolerance: {abs: 0.05},
+     description: "BEC share of complaints among the six modelled scam types",
+     source: FBI IC3 2025 Internet Crime Report, source_date: 2026-04-16, where: "p. 25",
+     derivation: "BEC 24,768 / 225,817"}
+  - {id: ic3_count_share_tech_support, group: scam_mix_counts, kind: published, unit: share,
+     value: 0.2116, tolerance: {abs: 0.05},
+     description: "Tech/customer support share of complaints among the six modelled scam types",
+     source: FBI IC3 2025 Internet Crime Report, source_date: 2026-04-16, where: "p. 25",
+     derivation: "Tech/Customer Support 47,794 / 225,817"}
+  - {id: ic3_count_share_romance, group: scam_mix_counts, kind: published, unit: share,
+     value: 0.1026, tolerance: {abs: 0.05},
+     description: "Romance share of complaints among the six modelled scam types",
+     source: FBI IC3 2025 Internet Crime Report, source_date: 2026-04-16, where: "p. 25",
+     derivation: "Confidence/Romance 23,159 / 225,817"}
+  - {id: ic3_count_share_government_impersonation, group: scam_mix_counts, kind: published, unit: share,
+     value: 0.1436, tolerance: {abs: 0.05},
+     description: "Government impersonation share of complaints among the six modelled scam types",
+     source: FBI IC3 2025 Internet Crime Report, source_date: 2026-04-16, where: "p. 25",
+     derivation: "Government Impersonation 32,424 / 225,817"}
+  - {id: ic3_count_share_job, group: scam_mix_counts, kind: published, unit: share,
+     value: 0.1093, tolerance: {abs: 0.05},
+     description: "Job scams' share of complaints among the six modelled scam types",
+     source: FBI IC3 2025 Internet Crime Report, source_date: 2026-04-16, where: "p. 25",
+     derivation: "Employment 24,688 / 225,817"}
+
+  # --- Size of losses -------------------------------------------------------------------------------
+  - {id: ic3_average_loss_investment, group: loss_size, kind: published, unit: usd,
+     value: 118500, tolerance: {rel: 0.3},
+     description: "Average loss per investment-scam complaint, 2025",
+     source: FBI IC3 2025 Internet Crime Report, source_date: 2026-04-16, where: "pp. 25-26",
+     derivation: "$8,648,617,756 / 72,984 complaints"}
+  - {id: ic3_average_loss_bec, group: loss_size, kind: published, unit: usd,
+     value: 123005, tolerance: {rel: 0.3},
+     description: "Average loss per BEC complaint, 2025",
+     source: FBI IC3 2025 Internet Crime Report, source_date: 2026-04-16, where: "pp. 25-26",
+     derivation: "$3,046,598,558 / 24,768 complaints"}
+  - {id: ic3_average_loss_tech_support, group: loss_size, kind: published, unit: usd,
+     value: 44664, tolerance: {rel: 0.3},
+     description: "Average loss per tech/customer support complaint, 2025",
+     source: FBI IC3 2025 Internet Crime Report, source_date: 2026-04-16, where: "pp. 25-26",
+     derivation: "$2,134,675,818 / 47,794 complaints"}
+  - {id: ic3_average_loss_romance, group: loss_size, kind: published, unit: usd,
+     value: 40126, tolerance: {rel: 0.3},
+     description: "Average loss per romance-scam complaint, 2025",
+     source: FBI IC3 2025 Internet Crime Report, source_date: 2026-04-16, where: "pp. 25-26",
+     derivation: "$929,287,469 / 23,159 complaints"}
+  - {id: ic3_average_loss_government_impersonation, group: loss_size, kind: published, unit: usd,
+     value: 24610, tolerance: {rel: 0.3},
+     description: "Average loss per government-impersonation complaint, 2025",
+     source: FBI IC3 2025 Internet Crime Report, source_date: 2026-04-16, where: "pp. 25-26",
+     derivation: "$797,943,193 / 32,424 complaints"}
+  - {id: ic3_average_loss_job, group: loss_size, kind: published, unit: usd,
+     value: 14701, tolerance: {rel: 0.3},
+     description: "Average loss per job-scam complaint, 2025",
+     source: FBI IC3 2025 Internet Crime Report, source_date: 2026-04-16, where: "pp. 25-26",
+     derivation: "$362,934,762 / 24,688 complaints"}
+  - {id: ftc_median_loss_investment, group: loss_size, kind: published, unit: usd,
+     value: 9196, tolerance: {rel: 0.3},
+     description: "Median loss on investment-scam reports with a loss, 2024 (long tail: median far below average)",
+     source: FTC Consumer Sentinel Network Data Book 2024, source_date: 2025-03, where: "p. 8",
+     derivation: "Top 10 Fraud Categories, Investment Related, median $ loss"}
+  - {id: ftc_median_loss_imposter, group: loss_size, kind: published, unit: usd,
+     value: 800, tolerance: {rel: 0.3},
+     description: "Median loss on imposter-scam reports with a loss, 2024",
+     source: FTC Consumer Sentinel Network Data Book 2024, source_date: 2025-03, where: "p. 8",
+     derivation: "Top 10 Fraud Categories, Imposter Scams, median $ loss"}
+  - {id: ftc_median_loss_online_shopping, group: loss_size, kind: published, unit: usd,
+     value: 130, tolerance: {rel: 0.3},
+     description: "Median loss on online-shopping fraud reports with a loss, 2024",
+     source: FTC Consumer Sentinel Network Data Book 2024, source_date: 2025-03, where: "p. 8",
+     derivation: "Top 10 Fraud Categories, Online Shopping and Negative Reviews, median $ loss"}
+  - {id: ftc_median_loss_job, group: loss_size, kind: published, unit: usd,
+     value: 2250, tolerance: {rel: 0.3},
+     description: "Median loss on business and job opportunity reports with a loss, 2024",
+     source: FTC Consumer Sentinel Network Data Book 2024, source_date: 2025-03, where: "p. 8",
+     derivation: "Top 10 Fraud Categories, Business and Job Opportunities, median $ loss"}
+  - {id: ftc_share_reporting_loss_imposter, group: loss_size, kind: published, unit: share,
+     value: 0.22, tolerance: {abs: 0.05},
+     description: "Share of imposter-scam reports where money was lost (most contacts fail), 2024",
+     source: FTC Consumer Sentinel Network Data Book 2024, source_date: 2025-03, where: "p. 8",
+     derivation: "Top 10 Fraud Categories, Imposter Scams, % reporting $ loss"}
+  - {id: ftc_share_reporting_loss_investment, group: loss_size, kind: published, unit: share,
+     value: 0.79, tolerance: {abs: 0.05},
+     description: "Share of investment-scam reports where money was lost, 2024",
+     source: FTC Consumer Sentinel Network Data Book 2024, source_date: 2025-03, where: "p. 8",
+     derivation: "Top 10 Fraud Categories, Investment Related, % reporting $ loss"}
+
+  # --- Older victims (IC3 2025) --------------------------------------------------------------------
+  - {id: ic3_60plus_share_of_losses, group: age, kind: published, unit: share,
+     value: 0.3711, tolerance: {abs: 0.05},
+     description: "Share of all reported losses suffered by people aged 60+",
+     source: FBI IC3 2025 Internet Crime Report, source_date: 2026-04-16, where: "pp. 6, 44",
+     derivation: "$7.748bn (60+) / $20.877bn (all)"}
+  - {id: ic3_60plus_share_of_complaints, group: age, kind: published, unit: share,
+     value: 0.1996, tolerance: {abs: 0.05},
+     description: "Share of all complaints filed by people aged 60+",
+     source: FBI IC3 2025 Internet Crime Report, source_date: 2026-04-16, where: "pp. 6, 44",
+     derivation: "201,266 (60+) / 1,008,597 (all)"}
+  - {id: ic3_60plus_share_lost_over_100k, group: age, kind: published, unit: share,
+     value: 0.0618, tolerance: {abs: 0.02},
+     description: "Share of complainants aged 60+ who lost more than $100,000 (the long tail)",
+     source: FBI IC3 2025 Internet Crime Report, source_date: 2026-04-16, where: "p. 44",
+     derivation: "12,444 / 201,266"}
+
+  # --- Impersonation (FTC, June 2026) -----------------------------------------------------------------
+  - {id: ftc_business_to_government_impersonation_ratio, group: impersonation, kind: published, unit: ratio,
+     value: 1.087, tolerance: {rel: 0.2},
+     description: "Business-impersonation losses / government-impersonation losses, 2025",
+     source: "FTC press release: People reported losing $3.5 billion to imposter scams in 2025",
+     source_date: 2026-06-15, where: "3rd paragraph",
+     derivation: "'nearly $1 billion' / 'about $920 million' (both rounded by the FTC)"}
+  - id: ftc_bank_impersonation_largest_business_share
+    group: impersonation
+    kind: ranking
+    statement: >-
+      Bank impersonation must be the largest single slice of business-impersonation losses:
+      largest share of ~$1bn business impersonation (FTC, June 2026). No bank-only figure exists.
+    description: "Bank impersonators cost victims more than any other business impersonators"
+    source: "FTC press release: People reported losing $3.5 billion to imposter scams in 2025"
+    source_date: 2026-06-15
+    where: "3rd paragraph"
+
+  # --- Payment rails (Federal Reserve Payments Study, 2024; RTP cited) ----------------------------
+  - {id: frps_count_share_cards, group: rails, kind: published, unit: share,
+     value: 0.7934, tolerance: {abs: 0.03},
+     description: "Cards' share of noncash payments by number, 2024",
+     source: Federal Reserve Payments Study (data release), source_date: 2026-07, where: "Table 1",
+     derivation: "Cards 187.72bn / Total 236.61bn"}
+  - {id: frps_count_share_ach, group: rails, kind: published, unit: share,
+     value: 0.1677, tolerance: {abs: 0.03},
+     description: "ACH's share of noncash payments by number, 2024",
+     source: Federal Reserve Payments Study (data release), source_date: 2026-07, where: "Table 1",
+     derivation: "ACH 39.68bn / Total 236.61bn"}
+  - {id: frps_count_share_checks, group: rails, kind: published, unit: share,
+     value: 0.0389, tolerance: {abs: 0.03},
+     description: "Checks' share of noncash payments by number, 2024",
+     source: Federal Reserve Payments Study (data release), source_date: 2026-07, where: "Table 1",
+     derivation: "Checks 9.21bn / Total 236.61bn"}
+  - {id: frps_value_share_cards, group: rails, kind: published, unit: share,
+     value: 0.0821, tolerance: {abs: 0.03},
+     description: "Cards' share of noncash payments by value, 2024",
+     source: Federal Reserve Payments Study (data release), source_date: 2026-07, where: "Table 1",
+     derivation: "Cards $11.50tn / Total $140.01tn"}
+  - {id: frps_value_share_ach, group: rails, kind: published, unit: share,
+     value: 0.7433, tolerance: {abs: 0.03},
+     description: "ACH's share of noncash payments by value, 2024",
+     source: Federal Reserve Payments Study (data release), source_date: 2026-07, where: "Table 1",
+     derivation: "ACH $104.06tn / Total $140.01tn"}
+  - {id: frps_value_share_checks, group: rails, kind: published, unit: share,
+     value: 0.1746, tolerance: {abs: 0.03},
+     description: "Checks' share of noncash payments by value, 2024",
+     source: Federal Reserve Payments Study (data release), source_date: 2026-07, where: "Table 1",
+     derivation: "Checks $24.45tn / Total $140.01tn"}
+  - {id: frps_average_credit_card, group: rails, kind: published, unit: usd,
+     value: 97, tolerance: {rel: 0.2},
+     description: "Average credit card payment, 2024",
+     source: Federal Reserve Payments Study (data release), source_date: 2026-07, where: "Table 1",
+     derivation: "Credit cards, average ($)"}
+  - {id: frps_average_debit_card, group: rails, kind: published, unit: usd,
+     value: 41, tolerance: {rel: 0.2},
+     description: "Average debit card payment, 2024",
+     source: Federal Reserve Payments Study (data release), source_date: 2026-07, where: "Table 1",
+     derivation: "Debit cards, average ($)"}
+  - {id: frps_average_ach, group: rails, kind: published, unit: usd,
+     value: 2622, tolerance: {rel: 0.2},
+     description: "Average ACH payment, 2024",
+     source: Federal Reserve Payments Study (data release), source_date: 2026-07, where: "Table 1",
+     derivation: "Automated clearinghouse (ACH), average ($)"}
+  - {id: frps_average_check, group: rails, kind: published, unit: usd,
+     value: 2653, tolerance: {rel: 0.2},
+     description: "Average check payment, 2024",
+     source: Federal Reserve Payments Study (data release), source_date: 2026-07, where: "Table 1",
+     derivation: "Checks, average ($)"}
+  - {id: rtp_average_payment, group: rails, kind: published, unit: usd,
+     value: 3252, tolerance: {rel: 0.3},
+     description: "Average RTP (instant) payment, 2025 (cited; FedNow's $101,435 average is dominated by business payments, so not used)",
+     source: "The Clearing House, RTP Annual Statistics (cited)", source_date: 2026-11-29,
+     where: "intel/reference/rtp_totals.yaml", derivation: "2025 value / settled payments = $3,252"}
+
+  # --- Suspicious activity reports (FinCEN, depository institutions, 2024): used in Phase 7 ------
+  - {id: fincen_share_elder_financial_exploitation, group: aml, kind: published, unit: share,
+     value: 0.0531, tolerance: {abs: 0.02},
+     description: "Share of SAR filings naming elder financial exploitation, 2024",
+     source: FinCEN SAR Stats Filing Trend Data (depository institutions), source_date: 2026-11-29,
+     where: "Exhibit 5 row 84 / Exhibit 1 row 27", derivation: "108,172 / 2,037,214"}
+  - {id: fincen_share_account_takeover, group: aml, kind: published, unit: share,
+     value: 0.0406, tolerance: {abs: 0.02},
+     description: "Share of SAR filings naming account takeover, 2024",
+     source: FinCEN SAR Stats Filing Trend Data (depository institutions), source_date: 2026-11-29,
+     where: "Exhibit 5 row 81 / Exhibit 1 row 27", derivation: "82,807 / 2,037,214"}
+  - {id: fincen_share_below_ctr_structuring, group: aml, kind: published, unit: share,
+     value: 0.2227, tolerance: {abs: 0.05},
+     description: "Share of SAR filings naming transactions just below the $10,000 CTR threshold, 2024",
+     source: FinCEN SAR Stats Filing Trend Data (depository institutions), source_date: 2026-11-29,
+     where: "Exhibit 5 row 118 / Exhibit 1 row 27", derivation: "453,645 / 2,037,214"}
+  - {id: fincen_share_funnel_account, group: aml, kind: published, unit: share,
+     value: 0.0135, tolerance: {abs: 0.01},
+     description: "Share of SAR filings naming a funnel account (many deposits, fast withdrawals), 2024",
+     source: FinCEN SAR Stats Filing Trend Data (depository institutions), source_date: 2026-11-29,
+     where: "Exhibit 5 / Exhibit 1 row 27", derivation: "27,563 / 2,037,214"}
+
+  # --- Assumptions: no published figure. PROPOSED, awaiting Martins' approval ----------------------
+  - {id: annual_scam_victim_rate, group: prevalence, kind: assumption, unit: share,
+     value: 0.015, tolerance: {range: [0.005, 0.03]}, status: proposed,
+     description: "Share of retail customers who lose money to a scam in a year",
+     reason: "About 0.6-0.8% of US adults report a fraud loss to the FTC or IC3 each year and many victims never report, so the true rate is likely higher.",
+     source: Assumption (proposed), source_date: 2026-11-28}
+  - {id: scam_reporting_rate_to_bank, group: labels, kind: assumption, unit: share,
+     value: 0.5, tolerance: {range: [0.3, 0.7]}, status: proposed,
+     description: "Share of scam victims who ever tell their bank",
+     reason: "No published US figure; victims seeking money back usually contact their bank, but shame and late discovery stop many.",
+     source: Assumption (proposed), source_date: 2026-11-28}
+  - {id: median_reporting_delay_days, group: labels, kind: assumption, unit: days,
+     value: 2, tolerance: {range: [1, 14]}, status: proposed,
+     description: "Median days from the scam payment to the victim reporting it",
+     reason: "No published figure; most victims realise within days, when the payee vanishes or a promised withdrawal fails.",
+     source: Assumption (proposed), source_date: 2026-11-28}
+  - {id: share_reported_after_30_days, group: labels, kind: assumption, unit: share,
+     value: 0.15, tolerance: {range: [0.05, 0.3]}, status: proposed,
+     description: "Share of reported scams reported more than 30 days after the payment",
+     reason: "Long cons (investment, romance) run for weeks before victims see the truth, giving a long tail of late reports.",
+     source: Assumption (proposed), source_date: 2026-11-28}
+  - {id: mislabelled_as_unauthorised_rate, group: labels, kind: assumption, unit: share,
+     value: 0.1, tolerance: {range: [0.05, 0.2]}, status: proposed,
+     description: "Share of reported scams the bank records as unauthorised fraud instead",
+     reason: "Some victims describe authorised payments as unauthorised to fit Regulation E refund rules; no published rate.",
+     source: Assumption (proposed), source_date: 2026-11-28}
+  - {id: mule_account_share, group: mules, kind: assumption, unit: share,
+     value: 0.002, tolerance: {range: [0.0005, 0.005]}, status: proposed,
+     description: "Share of the bank's accounts used as money mules in a year",
+     reason: "No public US figure; FinCEN's 27,563 funnel-account SARs in 2024 show mule activity is real but a tiny share of accounts.",
+     source: Assumption (proposed), source_date: 2026-11-28}
+  - {id: mule_median_forwarding_hours, group: mules, kind: assumption, unit: hours,
+     value: 6, tolerance: {range: [1, 48]}, status: proposed,
+     description: "Median hours a mule holds scam money before passing it on",
+     reason: "Mules move money fast to beat recalls and freezes, which is why IC3 urges reporting within hours; no published median.",
+     source: Assumption (proposed), source_date: 2026-11-28}
+  - {id: mule_young_account_share, group: mules, kind: assumption, unit: share,
+     value: 0.5, tolerance: {range: [0.3, 0.7]}, status: proposed,
+     description: "Share of mule accounts opened less than 90 days before their first scam payment",
+     reason: "The blueprint's stylised fact that most mules are young accounts; no public US figure, so the middle of a wide range.",
+     source: Assumption (proposed), source_date: 2026-11-28}
