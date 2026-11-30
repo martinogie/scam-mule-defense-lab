@@ -2,6 +2,10 @@
 
 Threat intelligence report from real CFPB, FTC, FBI IC3 and FinCEN data (Phase 1, step 8).
 
+**Current draft: [threat_report_draft.md](threat_report_draft.md).** Every figure in it is computed
+from the clean data by `uv run python -m intel.threat_report`, so it can be rebuilt and checked
+after any data refresh. It is a draft for Martins' review, not yet published.
+
 ## What each source is used for
 
 - **CFPB complaint stories** are complaints people filed after a dispute with a financial company,
