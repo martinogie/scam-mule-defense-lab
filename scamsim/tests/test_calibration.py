@@ -29,7 +29,7 @@ def test_every_target_has_a_source_and_a_date() -> None:
 def test_the_file_covers_mix_amounts_ages_rails_aml_and_assumptions() -> None:
     groups = {t.group for t in TARGETS.targets}
     assert groups >= {"scam_mix_dollars", "scam_mix_counts", "loss_size", "age", "rails", "aml"}
-    assert len(TARGETS.of_kind("assumption")) == 8
+    assert len(TARGETS.of_kind("assumption")) == 18
     assert len(TARGETS.of_kind("ranking")) == 1
 
 
@@ -93,7 +93,7 @@ def test_scams_are_a_bigger_share_of_dollars_than_of_complaints_for_investment()
     [
         ("ic3_loss_share_investment", 0.50, 0.60),  # abs 0.05 around 0.5433
         ("ic3_average_loss_investment", 90_000, 160_000),  # rel 0.3 around 118,500
-        ("median_reporting_delay_days", 7, 20),  # range [1, 14]
+        ("median_reporting_delay_days_job", 20, 40),  # range [7, 30]
     ],
 )
 def test_within_uses_the_tolerance(target_id: str, inside: float, outside: float) -> None:
@@ -324,7 +324,7 @@ def test_command_line(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert cal.main([]) == 0
-    assert "52 targets OK" in capsys.readouterr().out
+    assert "62 targets OK" in capsys.readouterr().out
     fake_clean_data(tmp_path / "data")
     matching = _targets_matching(tmp_path / "data", tmp_path)
     off = _targets_matching(tmp_path / "data", tmp_path, nudge="fincen_share_funnel_account")
@@ -334,3 +334,50 @@ def test_command_line(
     monkeypatch.setattr(cal, "load_targets", lambda: off)
     assert cal.main(["--check-data", "--data-dir", str(tmp_path / "data")]) == 1
     assert "MISMATCH fincen_share_funnel_account" in capsys.readouterr().out
+
+
+# --- Martins' decisions (29 Nov 2026) ----------------------------------------------------------
+
+
+def test_every_assumption_is_approved() -> None:
+    """Martins approved all of them on 29-30 Nov 2026."""
+    assert {t.status for t in TARGETS.of_kind("assumption")} == {"approved"}
+    assert "share_reported_after_30_days" not in {t.id for t in TARGETS.targets}  # dropped
+
+
+def test_young_mule_accounts_use_the_12_month_definition() -> None:
+    target = TARGETS.get("mule_young_account_share")
+    assert cal.YOUNG_ACCOUNT_MONTHS == 12
+    assert f"{cal.YOUNG_ACCOUNT_MONTHS} months" in target.description
+    assert (target.value or 0) > 0.5  # the stylised fact: MOST mule accounts are young
+    assert target.tolerance is not None
+    assert target.tolerance.low >= 0.4
+    assert cal.is_young_account(11.9)
+    assert not cal.is_young_account(12)
+
+
+def test_reporting_delay_has_a_median_for_every_type_that_gets_reported() -> None:
+    taxonomy = load_taxonomy()
+    expected = {f"median_reporting_delay_days_{i}" for i in taxonomy.ids if i != "not_a_scam"}
+    found = {t.id for t in TARGETS.targets if t.id.startswith("median_reporting_delay_days_")}
+    assert found == expected
+    assert "median_reporting_delay_days" not in {t.id for t in TARGETS.targets}  # replaced
+
+
+def test_long_cons_send_a_meaningful_share_of_labels_past_the_60_day_window() -> None:
+    spread = TARGETS.get("reporting_delay_spread").value or 0
+    late = {
+        type_id: cal.share_reported_after(
+            60, TARGETS.get(f"median_reporting_delay_days_{type_id}").value or 0, spread
+        )
+        for type_id in ("romance", "investment", "impersonation_bank")
+    }
+    assert late["romance"] > 0.3
+    assert late["investment"] > 0.3
+    assert late["impersonation_bank"] < 0.01  # fast scams mature quickly
+
+
+def test_share_reported_after() -> None:
+    assert cal.share_reported_after(60, 60, 1.0) == pytest.approx(0.5)
+    assert cal.share_reported_after(60, 45, 1.0) == pytest.approx(0.387, abs=0.001)
+    assert cal.share_reported_after(1, 60, 1.0) > 0.99
