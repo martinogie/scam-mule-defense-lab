@@ -1,7 +1,7 @@
 # Calibration: which real figures the simulator must match
 
 The targets live in [`scamsim/calibration_targets.yaml`](../scamsim/calibration_targets.yaml):
-63 of them (43 published, 1 ranking, 19 assumptions). Each has a value, a tolerance, a source and
+62 of them (43 published, 1 ranking, 18 assumptions). Each has a value, a tolerance, a source and
 a date. In Phase 2 every target becomes a CI test of the simulator's output; in Phase 1 a CI test
 checks that every target is complete (`scamsim/tests/test_calibration.py`).
 
@@ -44,9 +44,9 @@ can tighten them once the simulator runs.
 ## Assumptions
 
 No published figure exists for these. Each has a value, a range the simulator is tested across, and
-a one-line reason. `status: proposed` until Martins approves it.
+a one-line reason. All 18 were approved by Martins on 29-30 Nov 2026.
 
-### Approved (29 Nov 2026)
+### Prevalence and labels
 
 | Target | Value | Range | Reason |
 |---|---|---|---|
@@ -59,12 +59,12 @@ needs about 275 scams per arm (about 14,000 flagged payments in total). How many
 simulated bank produces, and so how long the experiment must run, follows from this rate: at the
 low end of its range (0.5%) the experiment needs about three times as long as at 1.5%.
 
-### Proposed: reporting delay by scam type (replaces one overall median)
+### Reporting delay by scam type (replaces one overall median)
 
 Delays within a type follow a log-normal shape with the median below and spread
-`reporting_delay_spread` (proposed 1.0, range 0.7-1.3: most victims report near the median, a few
+`reporting_delay_spread` (1.0, range 0.7-1.3: most victims report near the median, a few
 months later). The last column is the share of that type's labels arriving after the 60-day label
-maturity window, at the proposed median and spread.
+maturity window, at that median and spread. (`share_reported_after_30_days` was dropped: these delays imply it.)
 
 | Scam type | Median days | Range | After 60 days | Reason |
 |---|---|---|---|---|
@@ -80,11 +80,14 @@ maturity window, at the proposed median and spread.
 | `investment` | 60 | 30-90 | **50.0%** | Fake platforms show gains until withdrawal is blocked; pig-butchering schemes run for months. |
 | `unauthorised_fraud` | 3 | 1-14 | 0.1% | Not a scam: alerts and statements reveal stolen-card or takeover payments within days to weeks. |
 
-### Proposed: still to decide
+### Money mules
 
-| Target | Proposed | Range | Reason |
+| Target | Value | Range | Reason |
 |---|---|---|---|
-| `share_reported_after_30_days` | 15% | 5%-30% | Long cons run for weeks before victims see the truth. (The per-type delays above now imply this figure, so it may be dropped.) |
-| `mule_account_share` | 0.2% of accounts | 0.05%-0.5% | No public US figure; FinCEN's 27,563 funnel-account SARs in 2024 show mule activity is real but rare. |
+| `mule_account_share` | 0.2% of accounts | 0.1%-0.5% | No public US figure; FinCEN's 27,563 funnel-account SARs in 2024 show mule activity is real but rare. |
 | `mule_median_forwarding_hours` | 6 hours | 1-48 | Mules move money fast to beat recalls and freezes; no published median. |
-| `mule_young_account_share` | 50% | 30%-70% | The blueprint's stylised fact that most mules are young accounts; no public US figure. |
+| `mule_young_account_share` | 60% | 40%-80% | The blueprint's stylised fact says MOST mule accounts are young, so above half; no public US figure. |
+
+**"Young" means opened within the 12 months before the account's first scam payment.** The
+definition lives in one place, `scamsim.calibration.YOUNG_ACCOUNT_MONTHS` (12), which this target
+and the Phase 2 stylised-fact test both use, so they can't drift apart.

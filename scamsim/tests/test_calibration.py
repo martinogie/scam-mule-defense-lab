@@ -29,7 +29,7 @@ def test_every_target_has_a_source_and_a_date() -> None:
 def test_the_file_covers_mix_amounts_ages_rails_aml_and_assumptions() -> None:
     groups = {t.group for t in TARGETS.targets}
     assert groups >= {"scam_mix_dollars", "scam_mix_counts", "loss_size", "age", "rails", "aml"}
-    assert len(TARGETS.of_kind("assumption")) == 19
+    assert len(TARGETS.of_kind("assumption")) == 18
     assert len(TARGETS.of_kind("ranking")) == 1
 
 
@@ -324,7 +324,7 @@ def test_command_line(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert cal.main([]) == 0
-    assert "63 targets OK" in capsys.readouterr().out
+    assert "62 targets OK" in capsys.readouterr().out
     fake_clean_data(tmp_path / "data")
     matching = _targets_matching(tmp_path / "data", tmp_path)
     off = _targets_matching(tmp_path / "data", tmp_path, nudge="fincen_share_funnel_account")
@@ -339,13 +339,21 @@ def test_command_line(
 # --- Martins' decisions (29 Nov 2026) ----------------------------------------------------------
 
 
-def test_approved_assumptions() -> None:
-    approved = {t.id for t in TARGETS.of_kind("assumption") if t.status == "approved"}
-    assert approved == {
-        "annual_scam_victim_rate",
-        "scam_reporting_rate_to_bank",
-        "mislabelled_as_unauthorised_rate",
-    }
+def test_every_assumption_is_approved() -> None:
+    """Martins approved all of them on 29-30 Nov 2026."""
+    assert {t.status for t in TARGETS.of_kind("assumption")} == {"approved"}
+    assert "share_reported_after_30_days" not in {t.id for t in TARGETS.targets}  # dropped
+
+
+def test_young_mule_accounts_use_the_12_month_definition() -> None:
+    target = TARGETS.get("mule_young_account_share")
+    assert cal.YOUNG_ACCOUNT_MONTHS == 12
+    assert f"{cal.YOUNG_ACCOUNT_MONTHS} months" in target.description
+    assert (target.value or 0) > 0.5  # the stylised fact: MOST mule accounts are young
+    assert target.tolerance is not None
+    assert target.tolerance.low >= 0.4
+    assert cal.is_young_account(11.9)
+    assert not cal.is_young_account(12)
 
 
 def test_reporting_delay_has_a_median_for_every_type_that_gets_reported() -> None:

@@ -28,6 +28,9 @@ from typing import Any
 import yaml
 
 TARGETS_FILE = Path(__file__).with_name("calibration_targets.yaml")
+# "Young" mule account = opened within this many months before its first scam payment (Martins,
+# 30 Nov 2026). The mule_young_account_share target and the Phase 2 stylised-fact test both use it.
+YOUNG_ACCOUNT_MONTHS = 12
 KINDS = ("published", "assumption", "ranking")
 STATUSES = ("proposed", "approved")
 _ID = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -187,6 +190,11 @@ def share_reported_after(days: float, median: float, spread: float) -> float:
     """
     z = (math.log(days) - math.log(median)) / spread
     return 0.5 * math.erfc(z / math.sqrt(2))
+
+
+def is_young_account(age_months: float) -> bool:
+    """True if an account counts as young (opened under YOUNG_ACCOUNT_MONTHS ago)."""
+    return age_months < YOUNG_ACCOUNT_MONTHS
 
 
 def within(target: Target, observed: float) -> bool:
