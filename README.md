@@ -3,8 +3,10 @@
 Stopping scam payments before the money leaves, finding the accounts that receive it, and
 screening names against sanctions lists, on instant payments.
 
-> **Status: Phase 0 (foundations).** Repository, tooling, CI, local stack and design decisions.
-> No models or results yet.
+> **Status: Phase 1 (real-data intelligence) built, awaiting sign-off; Phase 2 (scamsim) next.**
+> Done so far: real public data loaded (CFPB, FTC, FBI IC3, FinCEN, Federal Reserve), a scam-type
+> classifier scored on 200 hand labels, calibration targets checked in CI, and a threat report draft.
+> The simulated bank and the fraud models don't exist yet.
 
 ## What it is
 

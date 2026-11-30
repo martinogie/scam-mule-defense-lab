@@ -1,6 +1,6 @@
 # ADR 0005: CFPB stories come from the frozen Narratives Archive
 
-- **Status:** proposed (28 Nov 2026). Accepted once the conclusion below is written.
+- **Status:** accepted (29 Nov 2026). Proposed 28 Nov 2026.
 - **Deciders:** Martins Ogiekpolor
 
 ## Context
@@ -71,4 +71,4 @@ and writes them to `data/clean/cfpb/` (git-ignored: story text is never committe
 
 ## Conclusion
 
-*To be written by Martins, in his own words.*
+The CFPB stopped publishing complaint stories on 14 August 2026, so I use its official Narratives Archive: about 224,000 scam-related stories from September 2023 to August 2026. Because the archive is frozen, anyone can re-download exactly the same files and reproduce my results. The trade-offs are that CFPB trends stop in mid-2026, so later trends come from the FTC and FBI, and that CFPB stories are complaints made after a dispute with a bank, so I use them for wording and trends, never for the scam mix the simulator must match. I would revisit this if the CFPB resumed publishing stories.

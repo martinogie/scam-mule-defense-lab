@@ -1,6 +1,6 @@
 # ADR 0006: Scope boundary with the AML Transaction Monitoring Lab
 
-- **Status:** proposed (29 Nov 2026). Accepted once the conclusion below is written.
+- **Status:** accepted (29 Nov 2026).
 - **Deciders:** Martins Ogiekpolor
 - **Changes:** Phase 7 and Phase 8 of the roadmap; supersedes the AML parts of the blueprint
   (9 Nov 2026), ADR 0001 (outside benchmark) and ADR 0003 (case management).
@@ -65,4 +65,4 @@ before they forward it is part of stopping the scam.
 
 ## Conclusion
 
-*To be written by Martins, in his own words.*
+I split financial crime across two projects so neither repeats the other. This project covers the real-time side: scoring each payment in milliseconds, finding mule accounts before the money leaves, a small fraud-operations queue for held payments, and sanctions screening. My AML Transaction Monitoring Lab covers the overnight side: AML rules, alert tuning, case management and SAR decisions, benchmarked on IBM's AMLworld. The split mirrors how banks organise these teams, since fraud must decide before money moves while laundering patterns build up over days. The two connect through scamsim: the AML Lab will later add laundering agents to it and use it as its nightly data feed, so scamsim is built to accept new agent types without a rewrite. I would revisit this split if the projects started to overlap again.

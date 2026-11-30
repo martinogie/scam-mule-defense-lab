@@ -1,4 +1,5 @@
-"""Heavy work must wait during Bank Health's Monday run and the CECL Lab's Wednesday run."""
+"""Heavy work must wait during Bank Health's Monday run, the CECL Lab's Wednesday run and the
+nightly 01:00-04:00 window (AML Lab release, CECL night slot)."""
 
 from __future__ import annotations
 
@@ -28,7 +29,7 @@ def chicago(year: int, month: int, day: int, hour: int, minute: int) -> datetime
         (chicago(2026, 11, 30, 0, 0), True),  # Monday window starts (start included)
         (chicago(2026, 11, 30, 12, 59), True),  # last blocked minute
         (chicago(2026, 11, 30, 13, 0), False),  # end excluded: allowed again
-        (chicago(2026, 12, 1, 3, 0), False),  # Tuesday: no window
+        (chicago(2026, 12, 1, 4, 0), False),  # Tuesday after the night window: allowed
         (chicago(2026, 12, 1, 12, 0), False),
         (chicago(2026, 12, 2, 0, 0), True),  # Wednesday window starts
         (chicago(2026, 12, 2, 17, 59), True),  # last blocked minute
@@ -38,6 +39,29 @@ def chicago(year: int, month: int, day: int, hour: int, minute: int) -> datetime
 )
 def test_window_edges_in_chicago_time(when: datetime, quiet: bool) -> None:
     assert is_quiet_window(when) is quiet
+
+
+# The nightly window applies every night, weekends included. Monday and Wednesday are left out
+# here because their own all-morning windows already cover 00:59 and 04:00.
+@pytest.mark.parametrize("day", [1, 3, 4, 5, 6])  # Tue 1, Thu 3, Fri 4, Sat 5, Sun 6 Dec 2026
+@pytest.mark.parametrize(
+    ("hour", "minute", "quiet"),
+    [
+        (0, 59, False),  # last minute before the window
+        (1, 0, True),  # window starts (start included)
+        (3, 59, True),  # last blocked minute
+        (4, 0, False),  # end excluded: allowed again
+    ],
+)
+def test_the_nightly_window_runs_every_night(day: int, hour: int, minute: int, quiet: bool) -> None:
+    assert is_quiet_window(chicago(2026, 12, day, hour, minute)) is quiet
+
+
+def test_the_nightly_window_says_what_it_protects() -> None:
+    with pytest.raises(QuietWindowError) as caught:
+        ensure_not_quiet("Simulation run", now=chicago(2026, 12, 5, 2, 0))  # Saturday 02:00
+    assert "AML Lab nightly release" in str(caught.value)
+    assert "Saturday until 04:00 America/Chicago" in str(caught.value)
 
 
 def test_daylight_saving_keeps_the_window_on_chicago_wall_clock() -> None:

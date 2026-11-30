@@ -1,7 +1,7 @@
 # Calibration: which real figures the simulator must match
 
 The targets live in [`scamsim/calibration_targets.yaml`](../scamsim/calibration_targets.yaml):
-62 of them (43 published, 1 ranking, 18 assumptions). Each has a value, a tolerance, a source and
+58 of them (39 published, 1 ranking, 18 assumptions). Each has a value, a tolerance, a source and
 a date. In Phase 2 every target becomes a CI test of the simulator's output; in Phase 1 a CI test
 checks that every target is complete (`scamsim/tests/test_calibration.py`).
 
@@ -12,7 +12,7 @@ uv run python -m scamsim.calibration               # the file is complete and co
 uv run python -m scamsim.calibration --check-data  # every published value recomputed from data/
 ```
 
-On 28 Nov 2026 all 43 published values matched the clean data.
+On 29 Nov 2026 all 39 published values matched the clean data.
 
 ## Which source sets what
 
@@ -29,7 +29,6 @@ On 28 Nov 2026 all 43 published values matched the clean data.
 - **Payment rails**: the **Federal Reserve Payments Study** 2024 (cards are 79% of payments by
   number but 8% by value; ACH is 17% by number and 74% by value) and the cited RTP average.
   FedNow's average ($101,435) is dominated by business payments, so it isn't a retail target.
-- **Suspicious activity reports**: **FinCEN SAR Stats** 2024, for the AML work in Phase 7.
 - **CFPB complaint stories are not used for the scam mix.** They are complaints filed after a
   dispute with a financial company, so they over-represent Zelle, Cash App and banks. CFPB is used
   for wording (the scam-type classifier and the labelling task) and for trends within CFPB data
