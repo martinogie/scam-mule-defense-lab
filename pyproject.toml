@@ -77,6 +77,9 @@ select = [
 [tool.ruff.lint.per-file-ignores]
 # Tests use plain `assert` on purpose.
 "**/tests/**" = ["S101"]
+# The threat report is mostly report sentences; wrapping them at 100 characters makes them harder
+# to read and edit, so long lines are allowed in that one file.
+"intel/threat_report.py" = ["E501"]
 
 # --- mypy: type checks ------------------------------------------------------------------------
 [tool.mypy]
