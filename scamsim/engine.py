@@ -1,11 +1,19 @@
 """The engine: runs the simulated bank one day at a time and hands each day's events to a sink.
 
+Before day 0, every plug-in gets its own account prefix, then runs `setup` (its own agents and
+accounts), then `link` (looking at everyone's accounts).
+
 Each day:
-1. every plug-in, in config order, produces its events using its own random stream for that day;
+1. every plug-in produces its events using its own random stream for that day;
 2. the engine checks each plug-in's events (times, amounts, accounts) and stops with the plug-in's
    name if anything is wrong;
-3. the day's events are merged and sorted by time (ties keep plug-in order, so the result never
-   depends on chance), given ids that keep counting up across the run, and sent to the sink.
+3. the day's events are merged and sorted by time, given ids that keep counting up across the
+   run, and sent to the sink.
+
+The engine always works through plug-ins in alphabetical order of name, whatever order the config
+lists them in, and breaks ties between events at the same second the same way. Together with
+per-plug-in account numbers and random streams, that makes the config's order irrelevant: the
+same seed and the same set of plug-ins always give exactly the same output (ADR 0007).
 
 The engine keeps only one day of events in memory. The sink decides what to do with them: keep
 them (tests), count them (the command line), or write them to Parquet day by day into monthly
@@ -44,6 +52,7 @@ class DayResult:
     month: int
     event_id: npt.NDArray[np.int64]  # unique across the whole run, in time order
     source: npt.NDArray[np.int16]  # which plug-in made each event: index into `plugins`
+    #   (`plugins` is in alphabetical order, so the index never depends on the config order)
     events: EventBatch
     plugins: tuple[str, ...]
 
@@ -106,18 +115,24 @@ class SummarySink:
 class Simulation:
     def __init__(self, config: SimConfig, plugins: Sequence[Plugin] | None = None) -> None:
         self.config = config
-        self.plugins = list(plugins) if plugins is not None else create(config.plugins)
-        names = [p.name for p in self.plugins]
-        if len(set(names)) != len(names):
-            raise PluginError(f"a plug-in is listed twice: {names}")
-        self.plugin_names = tuple(names)
+        chosen = list(plugins) if plugins is not None else create(config.plugins)
+        names = [p.name for p in chosen]
+        prefixes = [p.prefix for p in chosen]
+        if len(set(names)) != len(names) or len(set(prefixes)) != len(prefixes):
+            raise PluginError(f"a plug-in name or account prefix is used twice: {names} {prefixes}")
+        self.plugins = sorted(chosen, key=lambda p: p.name)  # alphabetical: config order is moot
+        self.plugin_names = tuple(p.name for p in self.plugins)
 
     def run(self, sink: Sink, days: int | None = None) -> World:
         """Run the whole config (or only its first `days` days) and return the final world."""
         cfg = self.config
         world = World(cfg)
         for p in self.plugins:
+            world.accounts.add_owner(p.name, p.prefix)
+        for p in self.plugins:
             p.setup(SetupContext(world, stream(cfg.seed, "setup", p.name)))
+        for p in self.plugins:
+            p.link(SetupContext(world, stream(cfg.seed, "link", p.name)))
         next_id = 0
         for day in range(cfg.days if days is None else min(days, cfg.days)):
             result = self._one_day(world, day, next_id)
@@ -148,8 +163,8 @@ class Simulation:
             batches.append(batch)
         merged = EventBatch.concat(batches)
         source = np.repeat(np.arange(len(batches), dtype=np.int16), [len(b) for b in batches])
-        # A stable sort keeps plug-in order (and each plug-in's own order) for events at the same
-        # second, so the same seed always gives exactly the same output.
+        # A stable sort keeps alphabetical plug-in order (and each plug-in's own order) for events
+        # at the same second, so the same seed always gives exactly the same output.
         order = np.argsort(merged.ts, kind="stable")
         return DayResult(
             day=day,
