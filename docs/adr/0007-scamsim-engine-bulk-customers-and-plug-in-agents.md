@@ -1,6 +1,6 @@
 # ADR 0007: scamsim engine: bulk customers, individual rare agents, plug-ins
 
-- **Status:** proposed (29 Nov 2026). Accepted once the conclusion below is written.
+- **Status:** accepted (29 Nov 2026).
 - **Deciders:** Martins Ogiekpolor
 - **Builds on:** ADR 0001 (an agent-based simulated bank) and ADR 0006 (agents as plug-ins, so the
   AML Lab can add laundering agents later).
@@ -57,8 +57,8 @@ moment the scammer drives that customer's scam payments.
 
 **How the engine works** (scamsim/engine.py, scamsim/plugins.py):
 
-- **Day steps.** The engine runs one day at a time. Each day it asks every plug-in, in the order
-  the config lists them, for that day's events (payments, logins, new payees).
+- **Day steps.** The engine runs one day at a time. Each day it asks every plug-in for that day's
+  events (payments, logins, new payees).
 - **One plug-in interface, two styles.** A bulk plug-in (`Plugin`) returns a whole day's events as
   arrays; a rare-agent plug-in (`IndividualAgents`) holds a list of agent objects and asks each in
   turn. The engine treats both the same. A new agent type is a new plug-in class registered by name,
@@ -74,9 +74,17 @@ moment the scammer drives that customer's scam payments.
   for each day, derived from (seed, plug-in name, day) with NumPy's SeedSequence and the PCG64
   generator named explicitly. Adding a plug-in therefore never changes what the others draw, and a
   test pins one drawn number so an accidental change is caught.
-- **Account ids in setup order.** Accounts are numbered as plug-ins open them, so **new plug-ins
-  go at the end of the config's list**; moving one earlier would renumber the accounts of those
-  after it (their behaviour stays the same; a test shows both facts).
+- **Each plug-in numbers its own accounts.** Every plug-in has its own prefix and counter:
+  customers C-000001, businesses B-..., scammers S-..., mules M-..., later launderers L-....
+  Inside the program the number is one whole number (prefix code x 10^12 + counter), so it still
+  fits fast arrays, and `account_label` shows it as "C-000001".
+- **The order of the plug-in list never matters.** Besides per-plug-in numbering and random
+  streams: setup has two phases (`setup` opens a plug-in's own accounts; `link`, after everyone's
+  setup, may look at other plug-ins' accounts, e.g. scammers choosing victims); during a day a
+  plug-in only returns events and never changes what another reads that day (effects on others
+  arrive the next day); and the engine works through plug-ins, and breaks ties between events at
+  the same second, in alphabetical order of name. A test runs the same plug-ins in two orders and
+  gets identical account numbers, events and event ids.
 - **Two run sizes, chosen by config** (scamsim/configs/): `dev` (10,000 customers, 500 businesses,
   2 months) for development and CI, and `full` (200,000 + 10,000, 24 months).
 - **Output written day by day.** The engine keeps one day in memory and hands it to a "sink". From
@@ -97,9 +105,10 @@ slow for the PC, the full run moves to Databricks. It never runs on the Oracle V
   engine and events in step 6, as optional hooks, so existing plug-ins keep working.
 - The bulk style limits how individual an ordinary customer can be. Where a customer needs a story
   (a scam victim), a rare agent takes over that customer's scam behaviour.
-- Plug-in order is part of a run's definition: changing it changes account ids, so it is recorded
-  in the config and new plug-ins are appended.
-- An early check with a toy bulk plug-in at full size (60,000 events a day) took about 0.02 seconds
+- A run is defined by its seed, its size and the SET of plug-ins; their order in the config is
+  irrelevant. Plug-ins must follow the two-phase setup and "only return events during a day"
+  rules; a plug-in that needs another's effect sees it the next day.
+- An early check with a toy bulk plug-in at full size (60,000 events a day) took about 0.03 seconds
   per simulated day including the daily checks, so the engine itself adds little; the real cost will
   come from the agents' behaviour and from writing output, which the timing test measures.
 - NumPy becomes a direct dependency (it was already installed through scikit-learn); pyarrow is
@@ -107,4 +116,4 @@ slow for the PC, the full run moves to Databricks. It never runs on the Oracle V
 
 ## Conclusion
 
-*To be written by Martins, in his own words.*
+I simulate ordinary customers in bulk (one calculation over all 200,000 at once) and model only the rare agents (scammers, mules, and later the AML Lab's launderers) one by one with their own memory. Bulk is what makes a 24-month, 210,000-customer run practical on my PC, and the rare agents are where the interesting behaviour lives, so they get the detail. The trade-off is that ordinary customers follow simpler, shared rules rather than individual personalities. That's acceptable because the hard part of the problem is the scams hidden among them, not each genuine customer's quirks. Each plug-in has its own account numbering, so adding new agent types never changes existing results. Before the full run I time one simulated month and estimate the total. I would revisit this if ordinary behaviour turned out too uniform to pass the calibration tests or my journey review.

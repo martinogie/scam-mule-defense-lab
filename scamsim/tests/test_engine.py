@@ -12,6 +12,7 @@ from scamsim.engine import MemorySink, Simulation, SimulationError, SummarySink
 from scamsim.events import EventBatch, EventType
 from scamsim.plugins import DayContext, Plugin, PluginError
 from scamsim.tests.toy_plugins import ToyLaundering, ToyMules, ToyShoppers
+from scamsim.world import account_id, account_label
 
 # A tiny bank: 300 customers for the dev size's 2 months (January and February 2025, 59 days).
 CONFIG = replace(load_config("dev"), customers=300)
@@ -57,19 +58,27 @@ def test_a_new_agent_type_plugs_in_without_changing_the_others() -> None:
     assert len(events_of(after, "toy_laundering")) > 0
 
 
-def test_reordering_keeps_each_plug_in_s_draws_but_renumbers_accounts() -> None:
-    # Each plug-in's random draws don't depend on the order, but account ids are handed out in
-    # setup order, so moving a plug-in earlier renumbers the accounts of those after it. That is
-    # why new plug-ins go at the END of the config's list (ADR 0007).
-    a = run(ToyShoppers(), ToyMules())
-    b = run(ToyMules(), ToyShoppers())
-    for name in ("toy_shoppers", "toy_mules"):
-        x, y = events_of(a, name), events_of(b, name)
-        for column in ("ts", "event_type", "amount_cents", "rail"):
-            assert np.array_equal(getattr(x, column), getattr(y, column))
-    assert not np.array_equal(
-        events_of(a, "toy_shoppers").account_id, events_of(b, "toy_shoppers").account_id
-    )
+def test_reordering_the_plug_in_list_changes_nothing() -> None:
+    # Account numbers come from each plug-in's own counter, setup has a separate "link" phase,
+    # and the engine works in alphabetical order, so the config's order is irrelevant (ADR 0007).
+    a = run(ToyShoppers(), ToyMules(), ToyLaundering())
+    b = run(ToyLaundering(), ToyMules(), ToyShoppers())
+    for x, y in zip(a.days, b.days, strict=True):
+        assert x.events.same_as(y.events)
+        assert np.array_equal(x.event_id, y.event_id)
+        assert np.array_equal(x.source, y.source)
+        assert x.plugins == y.plugins == ("toy_laundering", "toy_mules", "toy_shoppers")
+
+
+def test_each_plug_in_numbers_its_own_accounts() -> None:
+    sink = run(ToyShoppers(), ToyMules(), days=1)
+    events = sink.days[0].events
+    mule_logins = events.account_id[events.event_type == EventType.LOGIN]
+    assert sorted({account_label(int(a)) for a in mule_logins}) == [
+        f"M-{n:06d}" for n in range(1, 6)
+    ]
+    shoppers = events_of(sink, "toy_shoppers").account_id
+    assert all(account_label(int(a)).startswith("C-") for a in shoppers)
 
 
 def test_each_day_is_in_time_order_with_ids_counting_up_across_the_run() -> None:
@@ -100,11 +109,12 @@ def test_rare_agents_keep_their_own_memory() -> None:
 def test_the_final_world_holds_every_account() -> None:
     world = Simulation(CONFIG, [ToyShoppers(), ToyMules()]).run(MemorySink(), days=1)
     assert len(world.accounts) == 300 + 20 + 5 + 1
-    assert world.accounts.owner_names == ["toy_shoppers", "toy_mules"]
+    assert world.accounts.owner(np.array([account_id("M-000006")])) == ["toy_mules"]
 
 
 class Broken(Plugin):
     name = "broken"
+    prefix = "X"
 
     def __init__(self, batch: EventBatch) -> None:
         self.batch = batch
@@ -136,8 +146,15 @@ def test_a_plug_in_using_an_unknown_account_is_stopped() -> None:
 
 
 def test_a_plug_in_listed_twice_is_refused() -> None:
-    with pytest.raises(PluginError, match="listed twice"):
+    with pytest.raises(PluginError, match="used twice"):
         Simulation(CONFIG, [ToyShoppers(), ToyShoppers()])
+
+    class SamePrefix(ToyMules):
+        name = "other_mules"
+        prefix = "C"  # already the shoppers' prefix
+
+    with pytest.raises(PluginError, match="used twice"):
+        Simulation(CONFIG, [ToyShoppers(), SamePrefix()])
 
 
 def test_with_no_plug_ins_the_run_is_empty_but_complete() -> None:
