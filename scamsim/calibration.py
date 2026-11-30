@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import math
 import re
 import sys
 from collections.abc import Callable, Sequence
@@ -176,6 +177,16 @@ def _target(raw: Any, index: int) -> Target:
     if kind == "assumption" and target.status not in STATUSES:
         raise CalibrationError(f"{where}: status must be one of {STATUSES}")
     return target
+
+
+def share_reported_after(days: float, median: float, spread: float) -> float:
+    """Share of reports arriving after `days`, if delays are log-normal with this median and spread.
+
+    Used to check that long cons (romance, investment) send a meaningful share of their labels
+    past the 60-day maturity window, as Martins asked (29 Nov 2026).
+    """
+    z = (math.log(days) - math.log(median)) / spread
+    return 0.5 * math.erfc(z / math.sqrt(2))
 
 
 def within(target: Target, observed: float) -> bool:

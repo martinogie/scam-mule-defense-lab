@@ -1,7 +1,7 @@
 # Calibration: which real figures the simulator must match
 
 The targets live in [`scamsim/calibration_targets.yaml`](../scamsim/calibration_targets.yaml):
-52 of them (43 published, 1 ranking, 8 assumptions). Each has a value, a tolerance, a source and
+63 of them (43 published, 1 ranking, 19 assumptions). Each has a value, a tolerance, a source and
 a date. In Phase 2 every target becomes a CI test of the simulator's output; in Phase 1 a CI test
 checks that every target is complete (`scamsim/tests/test_calibration.py`).
 
@@ -41,18 +41,50 @@ Shares of 10% or more: within 5 percentage points; smaller shares: within 2 poin
 averages and medians: within 30%; rail averages: within 20%. These are starting points: Phase 2
 can tighten them once the simulator runs.
 
-## Assumptions awaiting approval
+## Assumptions
 
-No published figure exists for these. Each has a proposed value, a range the simulator is tested
-across, and a one-line reason. They stay `status: proposed` until Martins approves them.
+No published figure exists for these. Each has a value, a range the simulator is tested across, and
+a one-line reason. `status: proposed` until Martins approves it.
 
-| Target | Proposed | Range | Reason |
+### Approved (29 Nov 2026)
+
+| Target | Value | Range | Reason |
 |---|---|---|---|
 | `annual_scam_victim_rate` | 1.5% of customers a year | 0.5%-3% | About 0.6-0.8% of US adults report a fraud loss to the FTC or IC3 each year and many victims never report, so the true rate is likely higher. |
 | `scam_reporting_rate_to_bank` | 50% | 30%-70% | No published US figure; victims seeking money back usually contact their bank, but shame and late discovery stop many. |
-| `median_reporting_delay_days` | 2 days | 1-14 | Most victims realise within days, when the payee vanishes or a promised withdrawal fails. |
-| `share_reported_after_30_days` | 15% | 5%-30% | Long cons (investment, romance) run for weeks before victims see the truth. |
 | `mislabelled_as_unauthorised_rate` | 10% | 5%-20% | Some victims describe authorised payments as unauthorised to fit Regulation E refund rules. |
+
+**`annual_scam_victim_rate` drives the Phase 4 experiment's sample size.** The warning A/B test
+needs about 275 scams per arm (about 14,000 flagged payments in total). How many scams the
+simulated bank produces, and so how long the experiment must run, follows from this rate: at the
+low end of its range (0.5%) the experiment needs about three times as long as at 1.5%.
+
+### Proposed: reporting delay by scam type (replaces one overall median)
+
+Delays within a type follow a log-normal shape with the median below and spread
+`reporting_delay_spread` (proposed 1.0, range 0.7-1.3: most victims report near the median, a few
+months later). The last column is the share of that type's labels arriving after the 60-day label
+maturity window, at the proposed median and spread.
+
+| Scam type | Median days | Range | After 60 days | Reason |
+|---|---|---|---|---|
+| `impersonation_bank` | 1 | 0.5-3 | 0.0% | Victims usually learn within a day, when the real bank calls back or the account is found empty. |
+| `impersonation_government` | 2 | 1-5 | 0.0% | Fear-driven and fast; it unravels within days when the victim tells family or the bank. |
+| `impersonation_business` | 2 | 1-5 | 0.0% | The fake order, refund or account problem is checked with the real company within days. |
+| `tech_support` | 2 | 1-7 | 0.0% | Remote access and new charges are noticed quickly; some victims are hit again before reporting. |
+| `other_scam` | 7 | 2-30 | 1.6% | A mix (prizes, family emergencies, extortion); most unravel within a week or two. |
+| `purchase_non_delivery` | 10 | 7-21 | 3.7% | The victim waits for the delivery window to pass before deciding the goods aren't coming. |
+| `job` | 14 | 7-30 | 7.3% | Realised when the fake check bounces or pay never arrives, usually one to four weeks later. |
+| `invoice_redirection_bec` | 21 | 7-45 | 14.7% | Found when the real supplier chases the unpaid invoice, often at the next 30-day payment cycle. |
+| `romance` | 45 | 30-90 | **38.7%** | The relationship continues after each payment; victims often see the truth only after months. |
+| `investment` | 60 | 30-90 | **50.0%** | Fake platforms show gains until withdrawal is blocked; pig-butchering schemes run for months. |
+| `unauthorised_fraud` | 3 | 1-14 | 0.1% | Not a scam: alerts and statements reveal stolen-card or takeover payments within days to weeks. |
+
+### Proposed: still to decide
+
+| Target | Proposed | Range | Reason |
+|---|---|---|---|
+| `share_reported_after_30_days` | 15% | 5%-30% | Long cons run for weeks before victims see the truth. (The per-type delays above now imply this figure, so it may be dropped.) |
 | `mule_account_share` | 0.2% of accounts | 0.05%-0.5% | No public US figure; FinCEN's 27,563 funnel-account SARs in 2024 show mule activity is real but rare. |
 | `mule_median_forwarding_hours` | 6 hours | 1-48 | Mules move money fast to beat recalls and freezes; no published median. |
 | `mule_young_account_share` | 50% | 30%-70% | The blueprint's stylised fact that most mules are young accounts; no public US figure. |
