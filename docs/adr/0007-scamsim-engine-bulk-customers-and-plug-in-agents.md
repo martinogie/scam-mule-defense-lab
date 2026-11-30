@@ -57,21 +57,35 @@ moment the scammer drives that customer's scam payments.
 
 **How the engine works** (scamsim/engine.py, scamsim/plugins.py):
 
-- **Day steps.** The engine runs one day at a time. Each day it asks every plug-in for that day's
-  events (payments, logins, new payees).
-- **One plug-in interface, two styles.** A bulk plug-in (`Plugin`) returns a whole day's events as
-  arrays; a rare-agent plug-in (`IndividualAgents`) holds a list of agent objects and asks each in
-  turn. The engine treats both the same. A new agent type is a new plug-in class registered by name,
+- **Days, split into intra-day steps.** The engine runs one day at a time, and splits each day into
+  steps (hourly by default; `steps_per_day` in the config, e.g. 96 for 15-minute steps). Each day
+  has a bulk pass, then the steps:
+  - **Bulk pass, once a day:** ordinary customers' plug-ins produce the whole day's events at once
+    (`step`), each with its own time of day. They don't react within the day, and don't need to.
+  - **Intra-day steps:** the rare agents (scammers, mules, later launderers) act at every step
+    (`step_at`). At each step every plug-in is shown the same thing: all events from the previous
+    step, from every plug-in (bulk events included, by their times; step 0 sees the last step of
+    the day before). What a plug-in does in a step becomes visible to the others at the next step.
+  - So money that lands in a mule's account at 10:15 is seen at the 11:00 step and can be forwarded
+    that afternoon, which the approved mule assumption needs (median 6 hours, range 1-48 hours)
+    and which Phase 5's time to detect and dollars forwarded before a freeze depend on. The
+    smallest possible reaction time is "by the start of the next step" (up to one hour by default);
+    a finer step shortens it.
+- **One plug-in interface, two styles.** A bulk plug-in fills in `step` and returns a whole day's
+  events as arrays; a rare-agent plug-in (`IndividualAgents`) holds a list of agent objects and
+  asks each one at every step. The engine treats both the same. A new agent type is a new plug-in class registered by name,
   plus one line in the config; nothing in the engine changes. A test proves this with a stand-in
-  "laundering" plug-in: adding it leaves every existing event unchanged.
+  "laundering" plug-in: adding it leaves every existing event unchanged. (That holds while the new
+  agents don't send money to existing ones; once launderers pay mules, the mules react to that
+  money, as they should.)
 - **Events as columns** (scamsim/events.py). A day's events are a few equal-length arrays (time,
   type, account, counterparty, amount in cents, rail), not millions of Python objects. Times are
   seconds since the run started; money is whole cents.
-- **Checked every day.** The engine checks each plug-in's events (inside the day, positive
-  payment amounts, valid rails, accounts that exist) and stops with the plug-in's name if anything
+- **Checked every day and step.** The engine checks each plug-in's events (inside the day, and
+  inside the step for intra-day events; positive payment amounts, valid rails, accounts that exist) and stops with the plug-in's name if anything
   is wrong, so a bug can't quietly corrupt 24 months of output.
 - **Repeatable random numbers** (scamsim/randomness.py). Each plug-in gets its own random stream
-  for each day, derived from (seed, plug-in name, day) with NumPy's SeedSequence and the PCG64
+  for each day and for each intra-day step, derived from (seed, plug-in name, day[, step]) with NumPy's SeedSequence and the PCG64
   generator named explicitly. Adding a plug-in therefore never changes what the others draw, and a
   test pins one drawn number so an accidental change is caught.
 - **Each plug-in numbers its own accounts.** Every plug-in has its own prefix and counter:
@@ -80,11 +94,12 @@ moment the scammer drives that customer's scam payments.
   fits fast arrays, and `account_label` shows it as "C-000001".
 - **The order of the plug-in list never matters.** Besides per-plug-in numbering and random
   streams: setup has two phases (`setup` opens a plug-in's own accounts; `link`, after everyone's
-  setup, may look at other plug-ins' accounts, e.g. scammers choosing victims); during a day a
-  plug-in only returns events and never changes what another reads that day (effects on others
-  arrive the next day); and the engine works through plug-ins, and breaks ties between events at
-  the same second, in alphabetical order of name. A test runs the same plug-ins in two orders and
-  gets identical account numbers, events and event ids.
+  setup, may look at other plug-ins' accounts, e.g. scammers choosing victims); plug-ins affect
+  each other only through events, which every plug-in sees at the same moment (the next step), so
+  none can get ahead by running first; and the engine works through plug-ins, and breaks ties
+  between events at the same second, in alphabetical order of name. Tests run the same plug-ins
+  in two orders, including a stand-in scammer and a mule that forwards money 3 hours after it
+  lands, and get identical account numbers, events and event ids.
 - **Two run sizes, chosen by config** (scamsim/configs/): `dev` (10,000 customers, 500 businesses,
   2 months) for development and CI, and `full` (200,000 + 10,000, 24 months).
 - **Output written day by day.** The engine keeps one day in memory and hands it to a "sink". From
@@ -106,11 +121,15 @@ slow for the PC, the full run moves to Databricks. It never runs on the Oracle V
 - The bulk style limits how individual an ordinary customer can be. Where a customer needs a story
   (a scam victim), a rare agent takes over that customer's scam behaviour.
 - A run is defined by its seed, its size and the SET of plug-ins; their order in the config is
-  irrelevant. Plug-ins must follow the two-phase setup and "only return events during a day"
-  rules; a plug-in that needs another's effect sees it the next day.
-- An early check with a toy bulk plug-in at full size (60,000 events a day) took about 0.03 seconds
-  per simulated day including the daily checks, so the engine itself adds little; the real cost will
-  come from the agents' behaviour and from writing output, which the timing test measures.
+  irrelevant. Plug-ins must follow the two-phase setup rule and affect each other only through
+  events; a plug-in that needs another's effect sees it at the next intra-day step.
+- Rare-agent plug-ins should look up their agents' new events once per step for all their agents
+  together (`StepContext.payments_into`), not agent by agent, to keep 24 steps a day cheap.
+- Engine timing at full size with toy plug-ins (30 Nov 2026): a bulk plug-in making 60,000 events a
+  day took about 0.04 seconds per simulated day with 24 steps; adding 1,005 rare agents acting at
+  every step took about 0.05 seconds (about 40 seconds of engine time for 730 days). The engine
+  itself adds little; the real cost will come from the agents' behaviour and from writing output,
+  which the timing test before the full run measures.
 - NumPy becomes a direct dependency (it was already installed through scikit-learn); pyarrow is
   added in step 7, when output is first written.
 

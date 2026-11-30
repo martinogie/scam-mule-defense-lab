@@ -32,6 +32,7 @@ def test_the_two_sizes() -> None:
     assert (full.customers + full.businesses, full.months, full.days) == (210_000, 24, 730)
     assert dev.seed == full.seed
     assert full.end_date == date(2027, 1, 1)
+    assert (dev.steps_per_day, full.step_seconds) == (24, 3600)  # hourly by default
 
 
 def test_calendar_helpers() -> None:
@@ -53,6 +54,8 @@ def test_calendar_helpers() -> None:
         ({"customers": -1}, "can't be negative"),
         ({"seed": -5}, "seed must be"),
         ({"plugins": ("a", "a")}, "listed twice"),
+        ({"steps_per_day": 7}, "steps_per_day"),  # 86,400 seconds don't split into 7 whole steps
+        ({"steps_per_day": 0}, "steps_per_day"),
     ],
 )
 def test_bad_settings_are_refused(change: dict[str, object], message: str) -> None:
@@ -64,11 +67,12 @@ def test_a_config_file_of_your_own(tmp_path: Path) -> None:
     path = tmp_path / "tiny.yaml"
     path.write_text(
         "name: tiny\nseed: 1\nstart_date: '2026-03-01'\nmonths: 1\ncustomers: 5\n"
-        "businesses: 1\nplugins: [a, b]\n",
+        "businesses: 1\nplugins: [a, b]\nsteps_per_day: 96\n",
         encoding="utf-8",
     )
     cfg = load_config(path)
-    assert cfg == SimConfig("tiny", 1, date(2026, 3, 1), 1, 5, 1, ("a", "b"))
+    assert cfg == SimConfig("tiny", 1, date(2026, 3, 1), 1, 5, 1, ("a", "b"), 96)
+    assert cfg.step_seconds == 900  # 15-minute steps
     assert cfg.days == 31
 
 

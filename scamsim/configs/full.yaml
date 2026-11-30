@@ -8,3 +8,4 @@ months: 24
 customers: 200000
 businesses: 10000
 plugins: []
+steps_per_day: 24       # intra-day steps for scammers and mules: 24 = hourly (ADR 0007)
