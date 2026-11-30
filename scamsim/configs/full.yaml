@@ -1,0 +1,10 @@
+# Full run size (ADR 0007): the 24-month bank the models are trained and tested on.
+# Runs on Martins' PC first (Databricks if the timing test says it's too slow), never on the
+# Oracle VM, and never inside a quiet window. Time one month before running all 24.
+name: full
+seed: 20261129
+start_date: 2025-01-01
+months: 24
+customers: 200000
+businesses: 10000
+plugins: []

@@ -1,0 +1,156 @@
+"""Events: what happens in the simulated bank (payments, logins, new payees), stored as columns.
+
+A full run produces hundreds of millions of events. One Python object per event would be far too
+slow and too big, so a day's events are held as a few NumPy arrays of equal length, one per field
+(ADR 0007). Row i of every array is event i. The rare agents (scammers, mules), who act a few times
+a day, can still build events one at a time with `Event` and turn them into a batch with
+`EventBatch.from_events`.
+
+Times are whole seconds since the start of the run (day 0, 00:00 bank time), so ordering events and
+working out "how long since" is simple arithmetic. Money is in whole cents, never floating point.
+
+Truth labels (which events are part of a scam) are added in Phase 2 step 6.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass, fields
+from enum import IntEnum
+from typing import Any
+
+import numpy as np
+import numpy.typing as npt
+
+SECONDS_PER_DAY = 86_400
+NO_ACCOUNT = -1  # for fields that don't apply, e.g. the counterparty of a login
+NO_RAIL = -1
+
+Int64Array = npt.NDArray[np.int64]
+Int8Array = npt.NDArray[np.int8]
+
+
+class EventType(IntEnum):
+    PAYMENT = 0
+    LOGIN = 1
+    NEW_PAYEE = 2  # a customer adds someone new to pay: a classic early sign of a scam
+
+
+class Rail(IntEnum):
+    """Payment networks. Their speeds and recall rules are added in Phase 2 step 3."""
+
+    CARD = 0
+    ACH = 1
+    WIRE = 2
+    P2P = 3
+    RTP = 4
+    FEDNOW = 5
+    CHECK = 6
+
+
+DTYPES: dict[str, type[np.generic]] = {
+    "ts": np.int64,
+    "event_type": np.int8,
+    "account_id": np.int64,
+    "counterparty_id": np.int64,
+    "amount_cents": np.int64,
+    "rail": np.int8,
+}
+
+
+@dataclass(frozen=True)
+class Event:
+    """One event, for agents that act one at a time."""
+
+    ts: int
+    event_type: EventType
+    account_id: int
+    counterparty_id: int = NO_ACCOUNT
+    amount_cents: int = 0
+    rail: int = NO_RAIL
+
+
+@dataclass(frozen=True, eq=False)
+class EventBatch:
+    """Many events as columns. Build one with `EventBatch.of(...)` or `from_events`."""
+
+    ts: Int64Array
+    event_type: Int8Array
+    account_id: Int64Array
+    counterparty_id: Int64Array
+    amount_cents: Int64Array
+    rail: Int8Array
+
+    def __post_init__(self) -> None:
+        lengths = {len(getattr(self, name)) for name in DTYPES}
+        if len(lengths) > 1:
+            raise ValueError(f"event columns have different lengths: {sorted(lengths)}")
+        for name, dtype in DTYPES.items():
+            if getattr(self, name).dtype != dtype:
+                raise TypeError(f"column {name} must be {np.dtype(dtype)}; use EventBatch.of()")
+
+    @classmethod
+    def of(cls, **columns: Any) -> EventBatch:
+        """Build a batch from any array-likes, converting each column to its proper type."""
+        missing = set(DTYPES) - set(columns)
+        unknown = set(columns) - set(DTYPES)
+        if missing or unknown:
+            raise ValueError(f"missing columns {sorted(missing)}, unknown {sorted(unknown)}")
+        return cls(**{n: np.asarray(columns[n], dtype=d) for n, d in DTYPES.items()})
+
+    @classmethod
+    def empty(cls) -> EventBatch:
+        return cls.of(**{name: [] for name in DTYPES})
+
+    @classmethod
+    def from_events(cls, events: Sequence[Event]) -> EventBatch:
+        return cls.of(**{n: [getattr(e, n) for e in events] for n in DTYPES})
+
+    @staticmethod
+    def concat(batches: Sequence[EventBatch]) -> EventBatch:
+        if not batches:
+            return EventBatch.empty()
+        return EventBatch(**{n: np.concatenate([getattr(b, n) for b in batches]) for n in DTYPES})
+
+    def __len__(self) -> int:
+        return len(self.ts)
+
+    def take(self, rows: npt.NDArray[np.intp]) -> EventBatch:
+        """The events at positions `rows`, in that order."""
+        return EventBatch(**{n: getattr(self, n)[rows] for n in DTYPES})
+
+    def columns(self) -> dict[str, npt.NDArray[Any]]:
+        return {f.name: getattr(self, f.name) for f in fields(self)}
+
+    def same_as(self, other: EventBatch) -> bool:
+        return all(np.array_equal(getattr(self, n), getattr(other, n)) for n in DTYPES)
+
+    def problems(self, day: int) -> list[str]:
+        """Rule breaks in a batch meant for `day`. Empty means the batch is fine.
+
+        The engine checks every plug-in's batch with this, so a bug in one agent type is caught
+        the day it happens, with the plug-in's name, instead of corrupting the output quietly.
+        """
+        out = []
+        start = day * SECONDS_PER_DAY
+        if np.any((self.ts < start) | (self.ts >= start + SECONDS_PER_DAY)):
+            out.append(f"times outside day {day}")
+        if np.any(~np.isin(self.event_type, [int(t) for t in EventType])):
+            out.append("unknown event type")
+        if np.any(self.account_id < 0):
+            out.append("event without an account")
+        pay = self.event_type == EventType.PAYMENT
+        if np.any(pay & (self.amount_cents <= 0)):
+            out.append("payment with no positive amount")
+        if np.any(pay & ~np.isin(self.rail, [int(r) for r in Rail])):
+            out.append("payment without a valid rail")
+        needs_other = pay | (self.event_type == EventType.NEW_PAYEE)
+        if np.any(needs_other & (self.counterparty_id < 0)):
+            out.append("payment or new payee without a counterparty")
+        if np.any(needs_other & (self.counterparty_id == self.account_id)):
+            out.append("account paying itself")
+        if np.any(~pay & ((self.amount_cents != 0) | (self.rail != NO_RAIL))):
+            out.append("amount or rail on an event that isn't a payment")
+        if np.any((self.event_type == EventType.LOGIN) & (self.counterparty_id != NO_ACCOUNT)):
+            out.append("login with a counterparty")
+        return out

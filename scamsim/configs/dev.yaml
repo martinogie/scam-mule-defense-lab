@@ -1,0 +1,9 @@
+# Small run size for development and CI (ADR 0007): quick enough to run on every change.
+# Choose it with `uv run python -m scamsim.run --size dev`.
+name: dev
+seed: 20261129          # the same seed always gives exactly the same run
+start_date: 2025-01-01  # must be the 1st of a month, so output splits cleanly into monthly folders
+months: 2
+customers: 10000        # ordinary retail customers, simulated in bulk
+businesses: 500         # small businesses, simulated in bulk (same 20:1 ratio as the full size)
+plugins: []             # agent plug-ins, run in this order each day (filled in from Phase 2 step 2)

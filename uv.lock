@@ -613,6 +613,7 @@ name = "scam-mule-defense-lab"
 version = "0.0.0"
 source = { editable = "." }
 dependencies = [
+    { name = "numpy" },
     { name = "openpyxl" },
     { name = "pdfplumber" },
     { name = "pyyaml" },
@@ -633,6 +634,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "numpy", specifier = ">=2.2" },
     { name = "openpyxl", specifier = ">=3.1" },
     { name = "pdfplumber", specifier = ">=0.11" },
     { name = "pyyaml", specifier = ">=6.0.3" },
