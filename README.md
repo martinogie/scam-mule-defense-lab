@@ -94,6 +94,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the dev / prod set-up and how changes
 - [ADR 0004: Oracle VM memory budget alongside Bank Health](docs/adr/0004-oracle-vm-memory-budget.md)
 - [ADR 0005: CFPB stories come from the frozen Narratives Archive](docs/adr/0005-cfpb-stories-from-the-narratives-archive.md)
 - [ADR 0006: Scope boundary with the AML Transaction Monitoring Lab](docs/adr/0006-scope-boundary-with-the-aml-lab.md)
+- [ADR 0007: scamsim engine: bulk customers, individual rare agents, plug-ins](docs/adr/0007-scamsim-engine-bulk-customers-and-plug-in-agents.md)
 
 ## Licence and credits
 
