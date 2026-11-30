@@ -2,6 +2,9 @@
 
 - **Status:** accepted (27 Nov 2026). Proposed in Phase 0, 19 Nov 2026.
 - **Deciders:** Martins Ogiekpolor
+- **Scope note (29 Nov 2026):** AML prioritisation and the IBM AMLworld benchmark moved to the AML
+  Transaction Monitoring Lab ([ADR 0006](0006-scope-boundary-with-the-aml-lab.md)). This project's
+  outside checks are now the calibration targets and the 100-journey review.
 
 ## Context
 

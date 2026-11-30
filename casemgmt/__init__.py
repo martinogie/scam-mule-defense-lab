@@ -1,1 +1,4 @@
-"""Case management: PostgreSQL migrations and the analyst case API (Phase 7)."""
+"""Fraud-ops queue: held payments and mule-freeze reviews, with an audit trail.
+
+Phase 7, ADR 0006.
+"""
