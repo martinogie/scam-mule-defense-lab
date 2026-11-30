@@ -11,7 +11,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from scamsim.events import SECONDS_PER_DAY, Event, EventBatch, EventType, Rail
-from scamsim.plugins import DayContext, IndividualAgents, Plugin, SetupContext
+from scamsim.plugins import DayContext, IndividualAgents, Plugin, SetupContext, StepContext
 from scamsim.world import AccountKind
 
 
@@ -43,19 +43,21 @@ class ToyShoppers(Plugin):
 
 @dataclass
 class ToyMule:
-    """One by one: logs in daily and forwards money every third day."""
+    """One by one: logs in daily at 01:00 and sends money out every third day."""
 
     account: int
     out: int
     forwarded: int = 0
 
-    def act(self, ctx: DayContext) -> Iterable[Event]:
-        yield Event(ctx.day_start + 3600, EventType.LOGIN, self.account)
+    def act(self, ctx: StepContext) -> Iterable[Event]:
+        if ctx.step != 1:  # acts in the 01:00-02:00 step only
+            return
+        yield Event(ctx.start, EventType.LOGIN, self.account)
         if ctx.day % 3 == 0:
             amount = int(ctx.rng.integers(50_000, 300_000))
             self.forwarded += amount
             yield Event(
-                ctx.day_start + 3700, EventType.PAYMENT, self.account, self.out, amount, Rail.P2P
+                ctx.start + 100, EventType.PAYMENT, self.account, self.out, amount, Rail.P2P
             )
 
 
@@ -74,9 +76,9 @@ class ToyLaunderer:
     account: int
     out: int
 
-    def act(self, ctx: DayContext) -> Iterable[Event]:
-        if ctx.rng.random() < 0.5:
-            yield Event(ctx.day_start + 7200, EventType.NEW_PAYEE, self.account, self.out)
+    def act(self, ctx: StepContext) -> Iterable[Event]:
+        if ctx.step == 2 and ctx.rng.random() < 0.5:
+            yield Event(ctx.start, EventType.NEW_PAYEE, self.account, self.out)
 
 
 class ToyLaundering(IndividualAgents):
@@ -98,3 +100,76 @@ class ToyLaundering(IndividualAgents):
         self.agents = [
             ToyLaunderer(int(a), int(c)) for a, c in zip(self.accounts, picked, strict=True)
         ]
+
+
+# --- Same-day reactions: a scammer's victim pays a mule, the mule forwards it hours later --------
+
+HOUR = 3600
+
+
+class ToyScammer(IndividualAgents):
+    """Makes its "victim" pay the mule's account once, at `hour`:`minute` on day 0."""
+
+    name = "toy_scammer"
+    prefix = "S"
+
+    def __init__(self, hour: int = 10, minute: int = 15) -> None:
+        super().__init__()
+        self.hour, self.minute = hour, minute
+
+    def setup(self, ctx: SetupContext) -> None:
+        self.victim = int(ctx.world.accounts.open(1, AccountKind.CUSTOMER, -2000, self.name)[0])
+
+    def link(self, ctx: SetupContext) -> None:
+        self.mule_account = int(ctx.world.accounts.ids(owner="toy_forwarding_mule")[0])
+
+    def step_at(self, ctx: StepContext) -> EventBatch:
+        if (ctx.day, ctx.step) != (0, self.hour):
+            return EventBatch.empty()
+        payment = Event(
+            ctx.start + self.minute * 60,
+            EventType.PAYMENT,
+            self.victim,
+            self.mule_account,
+            250_000,
+            Rail.P2P,
+        )
+        return EventBatch.from_events([payment])
+
+
+class ToyForwardingMule(IndividualAgents):
+    """Forwards each payment it receives `delay_hours` after it landed (never before it sees it)."""
+
+    name = "toy_forwarding_mule"
+    prefix = "M"
+
+    def __init__(self, delay_hours: float = 3) -> None:
+        super().__init__()
+        self.delay = int(delay_hours * HOUR)
+        self.pending: list[tuple[int, int]] = []  # (when to forward, amount)
+
+    def setup(self, ctx: SetupContext) -> None:
+        self.account = int(ctx.world.accounts.open(1, AccountKind.CUSTOMER, -30, self.name)[0])
+        self.out = int(ctx.world.accounts.open(1, AccountKind.EXTERNAL, -30, self.name)[0])
+
+    def step_at(self, ctx: StepContext) -> EventBatch:
+        received = ctx.payments_into([self.account])
+        self.pending += [
+            (int(t) + self.delay, int(a))
+            for t, a in zip(received.ts, received.amount_cents, strict=True)
+        ]
+        due = [(when, amount) for when, amount in self.pending if when < ctx.end]
+        self.pending = [p for p in self.pending if p[0] >= ctx.end]
+        return EventBatch.from_events(
+            [
+                Event(
+                    max(when, ctx.start),
+                    EventType.PAYMENT,
+                    self.account,
+                    self.out,
+                    amount,
+                    Rail.P2P,
+                )
+                for when, amount in due
+            ]
+        )

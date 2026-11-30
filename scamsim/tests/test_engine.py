@@ -9,10 +9,17 @@ import pytest
 
 from scamsim.config import load_config
 from scamsim.engine import MemorySink, Simulation, SimulationError, SummarySink
-from scamsim.events import EventBatch, EventType
-from scamsim.plugins import DayContext, Plugin, PluginError
-from scamsim.tests.toy_plugins import ToyLaundering, ToyMules, ToyShoppers
-from scamsim.world import account_id, account_label
+from scamsim.events import Event, EventBatch, EventType
+from scamsim.plugins import DayContext, Plugin, PluginError, SetupContext, StepContext
+from scamsim.tests.toy_plugins import (
+    HOUR,
+    ToyForwardingMule,
+    ToyLaundering,
+    ToyMules,
+    ToyScammer,
+    ToyShoppers,
+)
+from scamsim.world import AccountKind, account_id, account_label
 
 # A tiny bank: 300 customers for the dev size's 2 months (January and February 2025, 59 days).
 CONFIG = replace(load_config("dev"), customers=300)
@@ -171,3 +178,100 @@ def test_the_summary_sink_adds_up_the_payments() -> None:
     january = EventBatch.concat([d.events for d in memory.days if d.month == 0])
     assert summary.months[0].payments == len(january)
     assert summary.months[0].payment_cents == int(january.amount_cents.sum())
+
+
+# --- Same-day reactions through intra-day steps (ADR 0007) -------------------------------------
+
+
+def mule_payments(sink: MemorySink) -> list[tuple[int, str, int]]:
+    """(time, who paid, amount) for every payment, in output order."""
+    out = []
+    for d in sink.days:
+        e = d.events
+        for k in np.flatnonzero(e.event_type == EventType.PAYMENT):
+            out.append((int(e.ts[k]), account_label(int(e.account_id[k])), int(e.amount_cents[k])))
+    return out
+
+
+def test_a_mule_forwards_money_hours_after_it_lands_on_the_same_day() -> None:
+    # The victim pays the mule at 10:15; the mule (a different plug-in) sees it at the 11:00 step
+    # and forwards it 3 hours after it landed, at 13:15 on the same day.
+    sink = run(ToyScammer(hour=10, minute=15), ToyForwardingMule(delay_hours=3), days=1)
+    assert mule_payments(sink) == [
+        (10 * HOUR + 15 * 60, "S-000001", 250_000),
+        (13 * HOUR + 15 * 60, "M-000001", 250_000),
+    ]
+
+
+def test_same_day_reactions_are_identical_in_both_plug_in_orders() -> None:
+    a = run(ToyScammer(), ToyForwardingMule(), ToyShoppers(), days=2)
+    b = run(ToyShoppers(), ToyForwardingMule(), ToyScammer(), days=2)
+    for x, y in zip(a.days, b.days, strict=True):
+        assert x.events.same_as(y.events)
+        assert np.array_equal(x.event_id, y.event_id)
+        assert np.array_equal(x.source, y.source)
+    assert (13 * HOUR + 15 * 60, "M-000001", 250_000) in mule_payments(a)
+
+
+def test_nothing_is_seen_before_the_next_step() -> None:
+    # Even a mule that wants to forward instantly can only act once it has seen the payment:
+    # at the start of the next step (11:00), never inside the step the money arrived in.
+    sink = run(ToyScammer(hour=10, minute=15), ToyForwardingMule(delay_hours=0), days=1)
+    assert [t for t, who, _ in mule_payments(sink) if who.startswith("M-")] == [11 * HOUR]
+
+
+def test_the_last_step_of_a_day_is_seen_at_midnight() -> None:
+    sink = run(ToyScammer(hour=23, minute=30), ToyForwardingMule(delay_hours=0), days=2)
+    assert [t for t, who, _ in mule_payments(sink) if who.startswith("M-")] == [86_400]
+
+
+def test_a_finer_step_shortens_the_wait() -> None:
+    config = replace(CONFIG, steps_per_day=96)  # 15-minute steps
+    sink = MemorySink()
+    Simulation(config, [ToyScammer(hour=10 * 4, minute=5), ToyForwardingMule(0)]).run(sink, days=1)
+    # Paid at 10:05 (step 40 of 96 starts at 10:00), seen and forwarded at 10:15.
+    assert [t for t, who, _ in mule_payments(sink) if who.startswith("M-")] == [10 * HOUR + 15 * 60]
+
+
+class Watcher(Plugin):
+    """Records how many shoppers' payments it is shown at each step."""
+
+    name = "watcher"
+    prefix = "W"
+
+    def __init__(self) -> None:
+        self.seen: list[int] = []
+
+    def step_at(self, ctx: StepContext) -> EventBatch:
+        self.seen.append(int((ctx.new_events.event_type == EventType.PAYMENT).sum()))
+        return EventBatch.empty()
+
+
+def test_rare_agents_see_the_bulk_customers_events_step_by_step() -> None:
+    watcher = Watcher()
+    sink = run(ToyShoppers(), watcher, days=2)
+    day0 = sink.days[0].events.ts
+    per_hour = np.bincount(day0 // HOUR, minlength=24)
+    # Step h shows hour h-1; step 0 of day 1 shows the last hour of day 0.
+    assert watcher.seen[1:25] == list(per_hour)
+    assert watcher.seen[0] == 0  # nothing happened before day 0
+
+
+class LateStep(Plugin):
+    name = "late"
+    prefix = "Z"
+
+    def setup(self, ctx: SetupContext) -> None:
+        self.account = int(ctx.world.accounts.open(1, AccountKind.CUSTOMER, 0, self.name)[0])
+
+    def step_at(self, ctx: StepContext) -> EventBatch:
+        if ctx.step != 3:
+            return EventBatch.empty()
+        return EventBatch.from_events([Event(ctx.end, EventType.LOGIN, self.account)])
+
+
+def test_an_event_outside_its_step_is_named() -> None:
+    with pytest.raises(
+        SimulationError, match=r"plug-in 'late' on day 0: times outside step 03:00-04:00"
+    ):
+        run(LateStep(), days=1)

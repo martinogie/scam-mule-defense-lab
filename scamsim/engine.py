@@ -4,16 +4,21 @@ Before day 0, every plug-in gets its own account prefix, then runs `setup` (its 
 accounts), then `link` (looking at everyone's accounts).
 
 Each day:
-1. every plug-in produces its events using its own random stream for that day;
-2. the engine checks each plug-in's events (times, amounts, accounts) and stops with the plug-in's
-   name if anything is wrong;
-3. the day's events are merged and sorted by time, given ids that keep counting up across the
+1. **Bulk pass.** Every plug-in's `step` produces its whole day at once (ordinary customers).
+2. **Intra-day steps** (hourly by default). At each step every plug-in's `step_at` is shown the
+   same `new_events`: all plug-ins' events from the previous step (bulk events included, by their
+   times; step 0 sees the last step of the day before). What it does now, others see at the next
+   step. So money landing in a mule's account at 10:15 can be forwarded at 13:00 the same day.
+3. Every batch is checked (times inside its day or step, amounts, accounts) and the engine stops
+   with the plug-in's name if anything is wrong.
+4. The day's events are merged and sorted by time, given ids that keep counting up across the
    run, and sent to the sink.
 
 The engine always works through plug-ins in alphabetical order of name, whatever order the config
-lists them in, and breaks ties between events at the same second the same way. Together with
-per-plug-in account numbers and random streams, that makes the config's order irrelevant: the
-same seed and the same set of plug-ins always give exactly the same output (ADR 0007).
+lists them in, and breaks ties between events at the same second the same way. Because every
+plug-in sees the same `new_events` at a step, and account numbers and random streams are per
+plug-in, the config's order is irrelevant: the same seed and the same set of plug-ins always give
+exactly the same output (ADR 0007).
 
 The engine keeps only one day of events in memory. The sink decides what to do with them: keep
 them (tests), count them (the command line), or write them to Parquet day by day into monthly
@@ -33,8 +38,8 @@ import numpy as np
 import numpy.typing as npt
 
 from scamsim.config import SimConfig
-from scamsim.events import EventBatch, EventType
-from scamsim.plugins import DayContext, Plugin, PluginError, SetupContext, create
+from scamsim.events import SECONDS_PER_DAY, EventBatch, EventType
+from scamsim.plugins import DayContext, Plugin, PluginError, SetupContext, StepContext, create
 from scamsim.randomness import stream
 from scamsim.world import World
 
@@ -134,44 +139,84 @@ class Simulation:
         for p in self.plugins:
             p.link(SetupContext(world, stream(cfg.seed, "link", p.name)))
         next_id = 0
+        carry = EventBatch.empty()  # the previous day's last step, shown at step 0
         for day in range(cfg.days if days is None else min(days, cfg.days)):
-            result = self._one_day(world, day, next_id)
+            result = self._one_day(world, day, next_id, carry)
             next_id += len(result.events)
+            last_step = day * SECONDS_PER_DAY + SECONDS_PER_DAY - cfg.step_seconds
+            carry = result.events.take(np.flatnonzero(result.events.ts >= last_step))
             sink.write_day(result)
             if cfg.is_last_day_of_month(day):
                 sink.end_month(result.month)
         sink.close()
         return world
 
-    def _one_day(self, world: World, day: int, first_id: int) -> DayResult:
+    def _check(
+        self, world: World, name: str, batch: EventBatch, day: int, window: tuple[int, int] | None
+    ) -> None:
+        problems = batch.problems(day)
+        if window is not None and np.any((batch.ts < window[0]) | (batch.ts >= window[1])):
+            problems.append(f"times outside step {self._step_label(window[0])}")
+        pay_or_payee = batch.event_type != EventType.LOGIN
+        accounts = world.accounts
+        if (
+            not accounts.exists(batch.account_id).all()
+            or not accounts.exists(batch.counterparty_id[pay_or_payee]).all()
+        ):
+            problems.append("an account that was never opened")
+        if problems:
+            raise SimulationError(f"plug-in {name!r} on day {day}: {'; '.join(problems)}")
+
+    def _step_label(self, start: int) -> str:
+        def clock(seconds: int) -> str:
+            return f"{seconds // 3600:02d}:{seconds % 3600 // 60:02d}"
+
+        seconds = start % SECONDS_PER_DAY
+        return f"{clock(seconds)}-{clock(seconds + self.config.step_seconds)}"
+
+    def _one_day(self, world: World, day: int, first_id: int, carry: EventBatch) -> DayResult:
         cfg = self.config
-        batches = []
-        for p in self.plugins:
+        date_, month = cfg.date_of(day), cfg.month_of(day)
+        # parts: (events, plug-in index), listed plug-in by plug-in in alphabetical order with each
+        # plug-in's bulk events first, then its steps in order. Sorting by (time, plug-in, position)
+        # then gives one fixed order whatever the config said.
+        parts: list[tuple[EventBatch, int]] = []
+        for i, p in enumerate(self.plugins):
             rng = stream(cfg.seed, "day", p.name, day)
-            ctx = DayContext(day, cfg.date_of(day), cfg.month_of(day), world, rng)
-            batch = p.step(ctx)
-            problems = batch.problems(day)
-            pay_or_payee = batch.event_type != EventType.LOGIN
-            accounts = world.accounts
-            if (
-                not accounts.exists(batch.account_id).all()
-                or not accounts.exists(batch.counterparty_id[pay_or_payee]).all()
-            ):
-                problems.append("an account that was never opened")
-            if problems:
-                raise SimulationError(f"plug-in {p.name!r} on day {day}: {'; '.join(problems)}")
-            batches.append(batch)
-        merged = EventBatch.concat(batches)
-        source = np.repeat(np.arange(len(batches), dtype=np.int16), [len(b) for b in batches])
-        # A stable sort keeps alphabetical plug-in order (and each plug-in's own order) for events
-        # at the same second, so the same seed always gives exactly the same output.
-        order = np.argsort(merged.ts, kind="stable")
+            batch = p.step(DayContext(day, date_, month, world, rng))
+            self._check(world, p.name, batch, day, None)
+            parts.append((batch, i))
+        bulk, _ = _merge(parts)  # sorted by time, so each step's slice is a quick lookup
+        seen = carry
+        for step in range(cfg.steps_per_day):
+            start = day * SECONDS_PER_DAY + step * cfg.step_seconds
+            made: list[tuple[EventBatch, int]] = []
+            for i, p in enumerate(self.plugins):
+                rng = stream(cfg.seed, "step", p.name, day, step)
+                ctx = StepContext(day, date_, month, step, cfg.step_seconds, world, rng, seen)
+                batch = p.step_at(ctx)
+                self._check(world, p.name, batch, day, (start, start + cfg.step_seconds))
+                made.append((batch, i))
+            parts.extend(made)
+            # What everyone sees next step: this step's bulk events plus what plug-ins just did.
+            lo, hi = np.searchsorted(bulk.ts, [start, start + cfg.step_seconds])
+            seen, _ = _merge([(bulk.take(np.arange(lo, hi)), -1), *made])
+        parts.sort(key=lambda part: part[1])  # stable: keeps bulk-then-steps within a plug-in
+        merged, source = _merge(parts)
         return DayResult(
             day=day,
-            date=cfg.date_of(day),
-            month=cfg.month_of(day),
+            date=date_,
+            month=month,
             event_id=np.arange(first_id, first_id + len(merged), dtype=np.int64),
-            source=source[order],
-            events=merged.take(order),
+            source=source,
+            events=merged,
             plugins=self.plugin_names,
         )
+
+
+def _merge(parts: Sequence[tuple[EventBatch, int]]) -> tuple[EventBatch, npt.NDArray[np.int16]]:
+    """Join batches and sort by (time, plug-in, position in `parts`): always the same order."""
+    events = EventBatch.concat([b for b, _ in parts])
+    source = np.repeat(np.array([i for _, i in parts], dtype=np.int16), [len(b) for b, _ in parts])
+    order = np.lexsort((np.arange(len(events)), source, events.ts))
+    return events.take(order), source[order]

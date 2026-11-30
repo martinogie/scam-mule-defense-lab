@@ -20,7 +20,17 @@ import yaml
 
 CONFIG_DIR = Path(__file__).with_name("configs")
 SIZES = ("dev", "full")
-KEYS = ("name", "seed", "start_date", "months", "customers", "businesses", "plugins")
+KEYS = (
+    "name",
+    "seed",
+    "start_date",
+    "months",
+    "customers",
+    "businesses",
+    "plugins",
+    "steps_per_day",
+)
+SECONDS_PER_DAY = 86_400
 
 
 class ConfigError(ValueError):
@@ -42,6 +52,9 @@ class SimConfig:
     customers: int
     businesses: int
     plugins: tuple[str, ...] = field(default_factory=tuple)
+    # Intra-day steps for the rare agents (ADR 0007): 24 = hourly. What one plug-in does in a step
+    # is visible to the others at the next step, so a mule can forward money hours after it lands.
+    steps_per_day: int = 24
 
     def __post_init__(self) -> None:
         problems = []
@@ -55,6 +68,8 @@ class SimConfig:
             problems.append("customers and businesses can't be negative")
         if len(set(self.plugins)) != len(self.plugins):
             problems.append("a plug-in is listed twice")
+        if not 1 <= self.steps_per_day <= 1440 or SECONDS_PER_DAY % self.steps_per_day:
+            problems.append("steps_per_day must divide a day into whole seconds, 1 to 1440")
         if problems:
             raise ConfigError(f"config {self.name!r}: " + "; ".join(problems))
 
@@ -66,6 +81,10 @@ class SimConfig:
     @property
     def days(self) -> int:
         return (self.end_date - self.start_date).days
+
+    @property
+    def step_seconds(self) -> int:
+        return SECONDS_PER_DAY // self.steps_per_day
 
     def date_of(self, day: int) -> date:
         return self.start_date + timedelta(days=day)
@@ -100,4 +119,5 @@ def load_config(size_or_path: str | Path) -> SimConfig:
         customers=int(raw["customers"]),
         businesses=int(raw["businesses"]),
         plugins=tuple(str(p) for p in raw["plugins"] or ()),
+        steps_per_day=int(raw["steps_per_day"]),
     )
