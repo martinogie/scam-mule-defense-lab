@@ -22,6 +22,8 @@ dependencies = [
     "pyyaml>=6.0.3",
     # Time-zone rules for zoneinfo. Linux has them built in; Windows doesn't, so without this
     # the quiet-window guard (scamsim/schedule_guard.py) can't find America/Chicago on the PC.
+    # The scam-type text model (TF-IDF + logistic regression) and its scores.
+    "scikit-learn>=1.5",
     "tzdata>=2026.6",
 ]
 
@@ -75,12 +77,20 @@ select = [
 [tool.ruff.lint.per-file-ignores]
 # Tests use plain `assert` on purpose.
 "**/tests/**" = ["S101"]
+# The threat report is mostly report sentences; wrapping them at 100 characters makes them harder
+# to read and edit, so long lines are allowed in that one file.
+"intel/threat_report.py" = ["E501"]
 
 # --- mypy: type checks ------------------------------------------------------------------------
 [tool.mypy]
 python_version = "3.12"
 strict = true
 packages = ["common", "scamsim", "intel", "features", "models", "serving", "streaming", "casemgmt"]
+
+[[tool.mypy.overrides]]
+# scikit-learn ships without type information; check our code, not its internals.
+module = ["sklearn", "sklearn.*", "joblib"]
+ignore_missing_imports = true
 
 # --- pytest and coverage ----------------------------------------------------------------------
 [tool.pytest.ini_options]
