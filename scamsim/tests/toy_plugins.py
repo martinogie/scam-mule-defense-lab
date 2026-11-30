@@ -19,6 +19,7 @@ class ToyShoppers(Plugin):
     """Bulk: every customer has a 30% chance of one card payment a day, drawn all at once."""
 
     name = "toy_shoppers"
+    prefix = "C"
 
     def setup(self, ctx: SetupContext) -> None:
         n = ctx.world.config.customers
@@ -60,6 +61,7 @@ class ToyMule:
 
 class ToyMules(IndividualAgents):
     name = "toy_mules"
+    prefix = "M"
 
     def setup(self, ctx: SetupContext) -> None:
         accounts = ctx.world.accounts.open(5, AccountKind.CUSTOMER, -100, self.name)
@@ -78,11 +80,21 @@ class ToyLaunderer:
 
 
 class ToyLaundering(IndividualAgents):
-    """Stands in for the AML Lab's laundering agents: added without touching the engine."""
+    """Stands in for the AML Lab's laundering agents: added without touching the engine.
+
+    In `link` each launderer picks a customer account (from another plug-in) to send money to,
+    which only works the same in every order because `link` runs after everyone's `setup`.
+    """
 
     name = "toy_laundering"
+    prefix = "L"
 
     def setup(self, ctx: SetupContext) -> None:
-        accounts = ctx.world.accounts.open(3, AccountKind.BUSINESS, -400, self.name)
-        out = ctx.world.accounts.open(1, AccountKind.EXTERNAL, -400, self.name)
-        self.agents = [ToyLaunderer(int(a), int(out[0])) for a in accounts]
+        self.accounts = ctx.world.accounts.open(3, AccountKind.BUSINESS, -400, self.name)
+
+    def link(self, ctx: SetupContext) -> None:
+        customers = ctx.world.accounts.ids(kind=AccountKind.CUSTOMER)
+        picked = ctx.rng.choice(customers, size=len(self.accounts), replace=False)
+        self.agents = [
+            ToyLaunderer(int(a), int(c)) for a, c in zip(self.accounts, picked, strict=True)
+        ]

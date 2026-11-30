@@ -14,7 +14,14 @@ from scamsim.config import ConfigError, SimConfig, add_months, load_config
 from scamsim.events import EventBatch
 from scamsim.plugins import DayContext, Plugin, PluginError, create, register
 from scamsim.randomness import stream
-from scamsim.world import AccountKind, Accounts
+from scamsim.world import (
+    NAMESPACE_SIZE,
+    AccountKind,
+    Accounts,
+    account_id,
+    account_label,
+    prefix_code,
+)
 
 # --- Config: the two sizes -------------------------------------------------------------------
 
@@ -100,20 +107,64 @@ def test_stream_keys_must_not_be_negative() -> None:
 # --- Accounts --------------------------------------------------------------------------------
 
 
-def test_accounts_get_ids_in_order_and_remember_their_details() -> None:
+def test_account_numbers_and_labels() -> None:
+    assert prefix_code("A") == 1
+    assert prefix_code("C") == 3
+    assert prefix_code("AA") == 28
+    assert account_label(3 * NAMESPACE_SIZE + 1) == "C-000001"
+    assert account_id("C-000001") == 3_000_000_000_001
+    for label in ("B-000042", "M-123456", "LA-1234567", "ZZZ-000001"):
+        assert account_label(account_id(label)) == label
+    for bad in ("", "c", "ABCD", "C1"):
+        with pytest.raises(ValueError, match="1-3 capital letters"):
+            prefix_code(bad)
+
+
+def test_each_owner_counts_its_own_accounts() -> None:
     accounts = Accounts(capacity=2)  # small, so opening more forces the arrays to grow
-    a = accounts.open(3, AccountKind.CUSTOMER, np.array([-400, -10, 0]), "people")
-    b = accounts.open(2, AccountKind.EXTERNAL, -50, "shops")
-    assert list(a) == [0, 1, 2]
-    assert list(b) == [3, 4]
-    assert len(accounts) == 5
-    assert list(accounts.kind(np.array([0, 4]))) == [AccountKind.CUSTOMER, AccountKind.EXTERNAL]
-    assert list(accounts.age_days(a, day=30)) == [430, 40, 30]
-    assert accounts.owner(np.array([2, 3])) == ["people", "shops"]
-    assert list(accounts.exists(np.array([-1, 0, 4, 5]))) == [False, True, True, False]
+    accounts.add_owner("people", "C")
+    accounts.add_owner("shops", "B")
+    shops = accounts.open(2, AccountKind.EXTERNAL, -50, "shops")
+    people = accounts.open(3, AccountKind.CUSTOMER, np.array([-400, -10, 0]), "people")
+    more = accounts.open(1, AccountKind.CUSTOMER, 5, "people")
+    assert [account_label(int(a)) for a in shops] == ["B-000001", "B-000002"]
+    assert [account_label(int(a)) for a in people] == ["C-000001", "C-000002", "C-000003"]
+    assert account_label(int(more[0])) == "C-000004"
+    assert len(accounts) == 6
+    assert list(accounts.kind(np.array([people[0], shops[1]]))) == [
+        AccountKind.CUSTOMER,
+        AccountKind.EXTERNAL,
+    ]
+    assert list(accounts.age_days(people, day=30)) == [430, 40, 30]
+    assert accounts.owner(np.array([people[2], shops[0]])) == ["people", "shops"]
+    # Listing is by number (B before C), never by the order the accounts were opened.
+    assert list(accounts.ids()) == [*shops, *people, *more]
+    assert list(accounts.ids(kind=AccountKind.CUSTOMER)) == [*people, *more]
+    assert list(accounts.ids(owner="shops")) == list(shops)
     assert len(accounts.open(0, AccountKind.BUSINESS, 0, "people")) == 0
+
+
+def test_unknown_accounts_owners_and_clashes_are_refused() -> None:
+    accounts = Accounts()
+    assert not accounts.exists(np.array([1])).any()  # nothing opened yet
+    accounts.add_owner("people", "C")
+    ids = accounts.open(2, AccountKind.CUSTOMER, 0, "people")
+    assert list(accounts.exists(np.array([-1, ids[0], ids[1] + 1, 10**15]))) == [
+        False,
+        True,
+        False,
+        False,
+    ]
+    with pytest.raises(KeyError, match="never opened"):
+        accounts.kind(np.array([ids[1] + 1]))
+    with pytest.raises(KeyError, match="no account prefix"):
+        accounts.open(1, AccountKind.CUSTOMER, 0, "strangers")
+    with pytest.raises(ValueError, match="already taken"):
+        accounts.add_owner("others", "C")
+    with pytest.raises(ValueError, match="already taken"):
+        accounts.add_owner("people", "D")
     with pytest.raises(ValueError, match="negative number"):
-        accounts.open(-1, AccountKind.BUSINESS, 0, "people")
+        accounts.open(-1, AccountKind.CUSTOMER, 0, "people")
 
 
 # --- Plug-in registry ------------------------------------------------------------------------
@@ -121,6 +172,7 @@ def test_accounts_get_ids_in_order_and_remember_their_details() -> None:
 
 class Quiet(Plugin):
     name = "quiet"
+    prefix = "Q"
 
     def step(self, ctx: DayContext) -> EventBatch:
         return EventBatch.empty()
@@ -151,3 +203,10 @@ def test_name_clashes_and_missing_names_are_refused(monkeypatch: pytest.MonkeyPa
 
     with pytest.raises(PluginError, match="non-empty"):
         register(Nameless)
+
+    class NoPrefix(Quiet):
+        name = "no_prefix"
+        prefix = "q1"
+
+    with pytest.raises(PluginError, match="1-3 capital letters"):
+        register(NoPrefix)
