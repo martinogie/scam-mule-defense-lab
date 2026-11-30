@@ -26,9 +26,10 @@ def test_every_target_has_a_source_and_a_date() -> None:
         assert t.source_date, t.id
 
 
-def test_the_file_covers_mix_amounts_ages_rails_aml_and_assumptions() -> None:
+def test_the_file_covers_mix_amounts_ages_rails_and_assumptions() -> None:
     groups = {t.group for t in TARGETS.targets}
-    assert groups >= {"scam_mix_dollars", "scam_mix_counts", "loss_size", "age", "rails", "aml"}
+    assert groups >= {"scam_mix_dollars", "scam_mix_counts", "loss_size", "age", "rails"}
+    assert "aml" not in groups  # AML belongs to the AML Lab (ADR 0006)
     assert len(TARGETS.of_kind("assumption")) == 18
     assert len(TARGETS.of_kind("ranking")) == 1
 
@@ -264,19 +265,6 @@ def fake_clean_data(data_dir: Path) -> None:
         clean / "fed/rtp_totals.csv",
         [{"year": "2025", "settled_payments": 1000, "value_usd": 3_000_000}],
     )
-    _write(
-        clean / "fincen/sar_filings_by_activity.csv",
-        [
-            {"activity_type": a, "year": "2024", "filings": f}
-            for a, f in (
-                ("Elder financial exploitation", 50),
-                ("Account takeover", 40),
-                ("Transaction(s) below CTR threshold", 220),
-                ("Funnel account", 10),
-            )
-        ],
-    )
-    _write(clean / "fincen/sar_filings_by_year.csv", [{"year": "2024", "filings": 1000}])
 
 
 def _targets_matching(data_dir: Path, tmp_path: Path, nudge: str | None = None) -> cal.Targets:
@@ -324,16 +312,16 @@ def test_command_line(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert cal.main([]) == 0
-    assert "62 targets OK" in capsys.readouterr().out
+    assert "58 targets OK" in capsys.readouterr().out
     fake_clean_data(tmp_path / "data")
     matching = _targets_matching(tmp_path / "data", tmp_path)
-    off = _targets_matching(tmp_path / "data", tmp_path, nudge="fincen_share_funnel_account")
+    off = _targets_matching(tmp_path / "data", tmp_path, nudge="frps_average_check")
     monkeypatch.setattr(cal, "load_targets", lambda: matching)
     assert cal.main(["--check-data", "--data-dir", str(tmp_path / "data")]) == 0
-    assert "43 of 43 published targets match" in capsys.readouterr().out
+    assert "39 of 39 published targets match" in capsys.readouterr().out
     monkeypatch.setattr(cal, "load_targets", lambda: off)
     assert cal.main(["--check-data", "--data-dir", str(tmp_path / "data")]) == 1
-    assert "MISMATCH fincen_share_funnel_account" in capsys.readouterr().out
+    assert "MISMATCH frps_average_check" in capsys.readouterr().out
 
 
 # --- Martins' decisions (29 Nov 2026) ----------------------------------------------------------

@@ -256,21 +256,6 @@ class CleanData:
     def rtp(self, column: str, year: str = "2025") -> float:
         return float(next(r[column] for r in self.rows("fed/rtp_totals.csv") if r["year"] == year))
 
-    def fincen_activity(self, activity: str, year: str = "2024") -> float:
-        rows = self.rows("fincen/sar_filings_by_activity.csv")
-        return float(
-            next(r["filings"] for r in rows if (r["activity_type"], r["year"]) == (activity, year))
-        )
-
-    def fincen_total(self, year: str = "2024") -> float:
-        return float(
-            next(
-                r["filings"]
-                for r in self.rows("fincen/sar_filings_by_year.csv")
-                if r["year"] == year
-            )
-        )
-
 
 Recipe = Callable[[CleanData], float]
 
@@ -305,10 +290,6 @@ def _headline_share(top: str, bottom: str) -> Recipe:
 
 def _ftc(category: str, column: str, scale: float = 1.0) -> Recipe:
     return lambda d: d.ftc_top10(category, column) * scale
-
-
-def _fincen_share(activity: str) -> Recipe:
-    return lambda d: d.fincen_activity(activity) / d.fincen_total()
 
 
 RECIPES: dict[str, Recipe] = {
@@ -346,10 +327,6 @@ RECIPES: dict[str, Recipe] = {
     "frps_average_ach": lambda d: d.frps("Automated clearinghouse (ACH)", "average_usd"),
     "frps_average_check": lambda d: d.frps("Checks", "average_usd"),
     "rtp_average_payment": lambda d: d.rtp("value_usd") / d.rtp("settled_payments"),
-    "fincen_share_elder_financial_exploitation": _fincen_share("Elder financial exploitation"),
-    "fincen_share_account_takeover": _fincen_share("Account takeover"),
-    "fincen_share_below_ctr_structuring": _fincen_share("Transaction(s) below CTR threshold"),
-    "fincen_share_funnel_account": _fincen_share("Funnel account"),
 }
 
 

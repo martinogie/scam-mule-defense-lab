@@ -32,8 +32,8 @@ process, and it might pick Bank Health's. Heavy swapping would slow everything d
 
 ## What matters
 
-1. Bank Health's Monday run and the CECL Lab's Wednesday run are never slowed or stopped by this
-   project.
+1. Bank Health's Monday run, the CECL Lab's Wednesday run and the nightly runs of the AML Lab
+   and the CECL Lab are never slowed or stopped by this project.
 2. This project's memory use has a **hard ceiling**, enforced by Docker, not just intended.
 3. If memory does run short anyway, **this project's containers die first**.
 4. The demo still works the rest of the week, within its 100 ms p99 target.
@@ -111,11 +111,12 @@ training on Databricks, where the project plan already puts them.
    |---|---|
    | Monday 00:00 to 13:00 | Bank Health's weekly run (starts 06:00; data promised by 12:00) |
    | Wednesday 00:00 to 18:00 | the CECL Lifetime Loss Lab's run |
+   | Every night 01:00 to 04:00 | the AML Transaction Monitoring Lab's nightly release (01:00-02:30) and the CECL Lab's night slot (02:30-04:00); added 29 Nov 2026 |
 
    "Heavy work" means simulation runs, feature builds, training, graph jobs and big downloads.
    Databricks is included because the Free Edition's daily compute quota is shared between the
    projects: a heavy job here could leave another project's run without compute. The live demo
-   endpoint is not heavy work and stays up during both windows, inside its memory cap.
+   endpoint is not heavy work and stays up during every window, inside its memory cap.
 5. **Images built elsewhere** (in CI) and pulled, not built on the VM. Bank Health's runbook notes
    that image builds cause memory peaks.
 6. **A one-line stop switch:** `docker compose -p scam-mule stop` frees all of this project's
