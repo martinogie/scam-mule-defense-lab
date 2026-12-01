@@ -85,6 +85,8 @@ select = [
 # The threat report is mostly report sentences; wrapping them at 100 characters makes them harder
 # to read and edit, so long lines are allowed in that one file.
 "intel/threat_report.py" = ["E501"]
+# The step 4 scam review is mostly report sentences too.
+"scamsim/scam_report.py" = ["E501"]
 
 # --- mypy: type checks ------------------------------------------------------------------------
 [tool.mypy]
