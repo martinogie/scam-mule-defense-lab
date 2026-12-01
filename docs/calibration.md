@@ -1,7 +1,7 @@
 # Calibration: which real figures the simulator must match
 
 The targets live in [`scamsim/calibration_targets.yaml`](../scamsim/calibration_targets.yaml):
-58 of them (39 published, 1 ranking, 18 assumptions). Each has a value, a tolerance, a source and
+68 of them (46 published, 1 ranking, 21 assumptions, 3 of them still proposed). Each has a value, a tolerance, a source and
 a date. In Phase 2 every target becomes a CI test of the simulator's output; in Phase 1 a CI test
 checks that every target is complete (`scamsim/tests/test_calibration.py`).
 
@@ -12,7 +12,7 @@ uv run python -m scamsim.calibration               # the file is complete and co
 uv run python -m scamsim.calibration --check-data  # every published value recomputed from data/
 ```
 
-On 29 Nov 2026 all 39 published values matched the clean data.
+On 30 Nov 2026 all 46 published values matched the clean data.
 
 ## Which source sets what
 
@@ -26,6 +26,11 @@ On 29 Nov 2026 all 39 published values matched the clean data.
   median is the long tail.
 - **Older victims**: IC3 2025 (people 60+ file 20% of complaints but suffer 37% of losses; 6% of
   them lost over $100,000).
+- **Who the customers are**: the **US Census Bureau** adult population by age (1 July 2025):
+  18-29 20.5%, 30-39 17.2%, 40-49 15.8%, 50-59 14.8%, 60-69 15.2%, 70-79 11.0%, 80+ 5.5%. The
+  bands line up with IC3 (60+) and the FTC Data Book (60-69, 70-79, 80+), so Phase 4 can check
+  friction by age. Customers are 31.7% aged 60+, yet IC3 says people 60+ file 20% of complaints:
+  scams pick victims unevenly by age, which step 4 builds in.
 - **Payment rails**: the **Federal Reserve Payments Study** 2024 (cards are 79% of payments by
   number but 8% by value; ACH is 17% by number and 74% by value) and the cited RTP average.
   FedNow's average ($101,435) is dominated by business payments, so it isn't a retail target.
@@ -90,3 +95,11 @@ maturity window, at that median and spread. (`share_reported_after_30_days` was 
 **"Young" means opened within the 12 months before the account's first scam payment.** The
 definition lives in one place, `scamsim.calibration.YOUNG_ACCOUNT_MONTHS` (12), which this target
 and the Phase 2 stylised-fact test both use, so they can't drift apart.
+
+### Population assumptions (Phase 2 step 2): PROPOSED, waiting for Martins
+
+| Target | Value | Range | Reason |
+|---|---|---|---|
+| `customer_young_account_share` | 10% of customer accounts opened within the last 12 months | 5%-15% | No public figure for a mid-sized US bank; a working guess of about one account in ten turning over a year, kept well below the 60% of mule accounts so "young" is a real but imperfect signal. As many customers leave as join, so the share stays steady for all 24 months. |
+| `digital_primary_share` | 70% bank mainly by app or online | 60%-80% | FDIC household surveys show most US households now bank mainly by mobile app or online; that survey isn't loaded as data here. Lower for older customers. |
+| `business_share_under_5_staff` | 60% of small-business customers have 1-4 staff | 50%-70% | Census business statistics show most US employer firms have fewer than 5 employees; those tables aren't loaded as data here. |

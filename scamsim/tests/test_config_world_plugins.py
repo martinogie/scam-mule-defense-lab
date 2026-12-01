@@ -16,8 +16,10 @@ from scamsim.plugins import DayContext, Plugin, PluginError, create, register
 from scamsim.randomness import stream
 from scamsim.world import (
     NAMESPACE_SIZE,
+    NEVER,
     AccountKind,
     Accounts,
+    World,
     account_id,
     account_label,
     prefix_code,
@@ -214,3 +216,31 @@ def test_name_clashes_and_missing_names_are_refused(monkeypatch: pytest.MonkeyPa
 
     with pytest.raises(PluginError, match="1-3 capital letters"):
         register(NoPrefix)
+
+
+def test_closing_days_and_is_open() -> None:
+    accounts = Accounts()
+    accounts.add_owner("people", "C")
+    ids = accounts.open(
+        3, AccountKind.CUSTOMER, np.array([-10, 5, -10]), "people", np.array([NEVER, NEVER, 20])
+    )
+    assert list(accounts.is_open(ids, 0)) == [True, False, True]
+    assert list(accounts.is_open(ids, 5)) == [True, True, True]
+    assert list(accounts.is_open(ids, 20)) == [True, True, False]
+    assert accounts.closed_day(ids)[2] == 20
+    assert AccountKind.CUSTOMER.at_this_bank
+    assert not AccountKind.BILLER.at_this_bank
+
+
+def test_tables_are_published_in_setup_and_read_from_link_on() -> None:
+    world = World(load_config("dev"))
+    world.publish("people", [1, 2])
+    with pytest.raises(RuntimeError, match="from the link phase on"):
+        world.table("people")
+    with pytest.raises(RuntimeError, match="already published"):
+        world.publish("people", [3])
+    world.phase = "link"
+    assert world.table("people") == [1, 2]
+    assert world.table("nobody") is None
+    with pytest.raises(RuntimeError, match="only be published during setup"):
+        world.publish("late", [4])

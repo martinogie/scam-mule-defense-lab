@@ -28,9 +28,16 @@ def test_every_target_has_a_source_and_a_date() -> None:
 
 def test_the_file_covers_mix_amounts_ages_rails_and_assumptions() -> None:
     groups = {t.group for t in TARGETS.targets}
-    assert groups >= {"scam_mix_dollars", "scam_mix_counts", "loss_size", "age", "rails"}
+    assert groups >= {
+        "scam_mix_dollars",
+        "scam_mix_counts",
+        "loss_size",
+        "age",
+        "rails",
+        "population",
+    }
     assert "aml" not in groups  # AML belongs to the AML Lab (ADR 0006)
-    assert len(TARGETS.of_kind("assumption")) == 18
+    assert len(TARGETS.of_kind("assumption")) == 21
     assert len(TARGETS.of_kind("ranking")) == 1
 
 
@@ -265,6 +272,21 @@ def fake_clean_data(data_dir: Path) -> None:
         clean / "fed/rtp_totals.csv",
         [{"year": "2025", "settled_payments": 1000, "value_usd": 3_000_000}],
     )
+    _write(
+        clean / "census/adult_population_by_age.csv",
+        [
+            {"age_band": band, "people": 1, "share_of_adults": share, "estimate_date": "2025-07-01"}
+            for band, share in (
+                ("18-29", 0.2),
+                ("30-39", 0.17),
+                ("40-49", 0.16),
+                ("50-59", 0.15),
+                ("60-69", 0.15),
+                ("70-79", 0.11),
+                ("80+", 0.06),
+            )
+        ],
+    )
 
 
 def _targets_matching(data_dir: Path, tmp_path: Path, nudge: str | None = None) -> cal.Targets:
@@ -312,13 +334,13 @@ def test_command_line(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert cal.main([]) == 0
-    assert "58 targets OK" in capsys.readouterr().out
+    assert "68 targets OK" in capsys.readouterr().out
     fake_clean_data(tmp_path / "data")
     matching = _targets_matching(tmp_path / "data", tmp_path)
     off = _targets_matching(tmp_path / "data", tmp_path, nudge="frps_average_check")
     monkeypatch.setattr(cal, "load_targets", lambda: matching)
     assert cal.main(["--check-data", "--data-dir", str(tmp_path / "data")]) == 0
-    assert "39 of 39 published targets match" in capsys.readouterr().out
+    assert "46 of 46 published targets match" in capsys.readouterr().out
     monkeypatch.setattr(cal, "load_targets", lambda: off)
     assert cal.main(["--check-data", "--data-dir", str(tmp_path / "data")]) == 1
     assert "MISMATCH frps_average_check" in capsys.readouterr().out
@@ -327,9 +349,17 @@ def test_command_line(
 # --- Martins' decisions (29 Nov 2026) ----------------------------------------------------------
 
 
-def test_every_assumption_is_approved() -> None:
-    """Martins approved all of them on 29-30 Nov 2026."""
-    assert {t.status for t in TARGETS.of_kind("assumption")} == {"approved"}
+POPULATION_PROPOSALS = {
+    "customer_young_account_share",
+    "digital_primary_share",
+    "business_share_under_5_staff",
+}
+
+
+def test_every_assumption_is_approved_except_the_new_population_proposals() -> None:
+    """Martins approved the first 18 on 29-30 Nov 2026; Phase 2 step 2 proposes three more."""
+    proposed = {t.id for t in TARGETS.of_kind("assumption") if t.status == "proposed"}
+    assert proposed == POPULATION_PROPOSALS
     assert "share_reported_after_30_days" not in {t.id for t in TARGETS.targets}  # dropped
 
 
