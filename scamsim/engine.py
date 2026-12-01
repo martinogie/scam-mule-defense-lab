@@ -117,6 +117,25 @@ class SummarySink:
         pass
 
 
+class TeeSink:
+    """Hands every day to several sinks, e.g. monthly totals and calibration measures at once."""
+
+    def __init__(self, *sinks: Sink) -> None:
+        self.sinks = sinks
+
+    def write_day(self, result: DayResult) -> None:
+        for s in self.sinks:
+            s.write_day(result)
+
+    def end_month(self, month: int) -> None:
+        for s in self.sinks:
+            s.end_month(month)
+
+    def close(self) -> None:
+        for s in self.sinks:
+            s.close()
+
+
 class Simulation:
     def __init__(self, config: SimConfig, plugins: Sequence[Plugin] | None = None) -> None:
         self.config = config
@@ -166,6 +185,13 @@ class Simulation:
             or not accounts.exists(batch.counterparty_id[pay_or_payee]).all()
         ):
             problems.append("an account that was never opened")
+        else:
+            others = batch.counterparty_id[pay_or_payee]
+            if (
+                not accounts.is_open(batch.account_id, day).all()
+                or not accounts.is_open(others, day).all()
+            ):
+                problems.append("an account that isn't open that day (not yet opened, or closed)")
         if problems:
             raise SimulationError(f"plug-in {name!r} on day {day}: {'; '.join(problems)}")
 

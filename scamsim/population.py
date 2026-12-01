@@ -11,11 +11,14 @@ Where the numbers come from:
 - **Age:** the US adult age profile (US Census Bureau, 1 July 2025), via the `census_adult_share_*`
   calibration targets. Bands 18-29 ... 80+ line up with IC3 (60+) and the FTC Data Book (60-69,
   70-79, 80+), so Phase 4 can check friction by age.
-- **Young accounts:** `customer_young_account_share` (proposed: 10% opened within the last 12
+- **Young accounts:** `customer_young_account_share` (10% opened within the last 12
   months). As many customers join during the run as leave, so the share stays steady for all 24
   months; mule accounts (60% young, step 5) then stand out without being obvious.
-- **App vs branch:** `digital_primary_share` (proposed: 70%), lower for older customers.
-- **Business size:** `business_share_under_5_staff` (proposed: 60% have 1-4 staff).
+- **App vs branch:** `digital_primary_share` (70%), lower for older customers.
+- **Business size:** `business_share_under_5_staff` (60% have 1-4 staff).
+- **Where they live:** a home metro or micro area for every customer, business and outside account,
+  in proportion to the Census 2025 population of the 925 areas (scamsim/reference/metro_areas.csv).
+  The bank is national, like the national figures it is calibrated to.
 - **Everything else** (spending sizes, payment and login frequency, payee counts, employment by
   age) is a model setting written below with its reason. These are not calibration targets: step 3
   tunes spending until payments match the Federal Reserve figures, and step 8 checks the result.
@@ -28,9 +31,12 @@ run started.
 from __future__ import annotations
 
 import argparse
+import csv
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import IntEnum
+from functools import cache
+from pathlib import Path
 
 import numpy as np
 import numpy.typing as npt
@@ -80,7 +86,7 @@ EMPLOYED_BY_BAND = (0.72, 0.82, 0.82, 0.77, 0.50, 0.15, 0.04)
 RETIRED_BY_BAND = (0.0, 0.0, 0.0, 0.03, 0.35, 0.80, 0.92)
 # A customer's usual payment size is a base amount x an age factor x a personal factor. Step 3
 # tunes the base against the Federal Reserve's average payment sizes.
-BASE_PAYMENT_CENTS = 4_500
+BASE_PAYMENT_CENTS = 2_500
 SPEND_BY_BAND = (0.80, 1.05, 1.15, 1.10, 1.00, 0.85, 0.70)
 SPEND_SPREAD = 0.5  # how much customers differ (log scale): a few spend far more than most
 # How many usual payees, on average, beyond a minimum of two, by age band.
@@ -100,6 +106,54 @@ LARGER_SIZE_SPLIT = (0.50, 0.28, 0.22)
 # Typical invoice from a business with one member of staff; grows with size.
 BASE_INVOICE_CENTS = 60_000
 SUPPLIER_HERE_SHARE = 0.15  # suppliers that are other businesses banking here
+
+
+# --- Where people live ---------------------------------------------------------------------------
+
+METRO_FILE = Path(__file__).with_name("reference") / "metro_areas.csv"
+# US resident population, 1 July 2025 (Census, nc-est2025-agesex-res.csv, all ages): about 5% live
+# outside every metro and micro area; they are spread over the micro areas (small towns).
+US_POPULATION_2025 = 341_784_857
+
+
+@dataclass(frozen=True, eq=False)
+class Metros:
+    name: tuple[str, ...]
+    kind: tuple[str, ...]  # "metro" or "micro"
+    population: Int64Array
+    lat: FloatArray
+    lon: FloatArray
+
+    def __len__(self) -> int:
+        return len(self.name)
+
+    @property
+    def weights(self) -> FloatArray:
+        """Chance of living in each area, with people outside any area added to the micros."""
+        w = self.population.astype(np.float64)
+        micro = np.array([k == "micro" for k in self.kind])
+        rural = max(0, US_POPULATION_2025 - int(self.population.sum()))
+        w[micro] += rural * w[micro] / w[micro].sum()
+        return w / w.sum()
+
+
+@cache
+def load_metros(path: Path = METRO_FILE) -> Metros:
+    with path.open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    return Metros(
+        name=tuple(r["name"] for r in rows),
+        kind=tuple(r["kind"] for r in rows),
+        population=np.array([int(r["population"]) for r in rows], dtype=np.int64),
+        lat=np.array([float(r["lat"]) for r in rows]),
+        lon=np.array([float(r["lon"]) for r in rows]),
+    )
+
+
+def draw_metros(n: int, rng: np.random.Generator) -> npt.NDArray[np.int16]:
+    """A home area (index into load_metros()) for each of `n` people or businesses."""
+    metros = load_metros()
+    return rng.choice(len(metros), size=n, p=metros.weights).astype(np.int16)
 
 
 @dataclass(frozen=True)
@@ -158,6 +212,7 @@ class Customers:
     logins_per_week: FloatArray
     usual_payee_count: Int64Array  # how many usual payees they will be given in `link`
     names: PersonNames
+    metro: npt.NDArray[np.int16]  # home metro or micro area (index into load_metros())
     account: Int64Array = field(default_factory=lambda: np.empty(0, dtype=np.int64))
     # Usual payees, packed: customer i's are payee_id[payee_start[i]:payee_start[i + 1]].
     payee_start: Int64Array = field(default_factory=lambda: np.zeros(1, dtype=np.int64))
@@ -257,6 +312,7 @@ def build_customers(
         logins_per_week=logins,
         usual_payee_count=2 + rng.poisson(np.array(EXTRA_PAYEES_BY_BAND)[band0]),
         names=draw_people(n, rng),
+        metro=draw_metros(n, rng),
     )
 
 
@@ -311,6 +367,7 @@ class Businesses:
     typical_invoice_cents: Int64Array
     supplier_count: Int64Array
     names: BusinessNames
+    metro: npt.NDArray[np.int16]
     account: Int64Array = field(default_factory=lambda: np.empty(0, dtype=np.int64))
     supplier_start: Int64Array = field(default_factory=lambda: np.zeros(1, dtype=np.int64))
     supplier_id: Int64Array = field(default_factory=lambda: np.empty(0, dtype=np.int64))
@@ -343,6 +400,7 @@ def build_businesses(n: int, rng: np.random.Generator, targets: PopulationTarget
         typical_invoice_cents=np.round(invoice).astype(np.int64),
         supplier_count=np.minimum(2 + rng.poisson(1 + staff / 4), 30).astype(np.int64),
         names=draw_businesses(n, rng),
+        metro=draw_metros(n, rng),
     )
 
 
@@ -378,6 +436,7 @@ def outside_counts(customers: int, businesses: int) -> dict[AccountKind, int]:
         AccountKind.EMPLOYER: max(50, customers // 100),
         AccountKind.SUPPLIER: max(50, businesses // 2),
         AccountKind.PERSON_ELSEWHERE: max(500, customers // 4),
+        AccountKind.GOVERNMENT: 3,  # Social Security, a state pension fund, a federal pension
     }
 
 
@@ -432,6 +491,11 @@ def checks(
                 young_share_on(customers, day),
             )
         )
+    metros = load_metros()
+    top10 = np.isin(customers.metro[open0], np.argsort(-metros.population)[:10])
+    out.append(
+        target("census_share_top10_metros", "living in the 10 largest metros", float(top10.mean()))
+    )
     out.append(
         target(
             "digital_primary_share",

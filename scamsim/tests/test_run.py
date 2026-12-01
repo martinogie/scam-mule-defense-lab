@@ -19,7 +19,9 @@ def test_runs_the_dev_size(capsys: pytest.CaptureFixture[str]) -> None:
     assert (
         "dev: 1 month(s), 31 days, seed 3, plug-ins ['customers', 'businesses', 'outside']" in out
     )
-    assert "month 0: 0 events" in out  # the population makes payments from step 3
+    assert "payments, $" in out  # the population makes payments from step 3
+    assert "Payment rails against the Federal Reserve targets" in out
+    assert "OUT " not in out
     assert "s per month" in out
 
 

@@ -37,7 +37,7 @@ def test_nodes_cover_every_open_customer_business_and_outside_role(bank) -> None
     assert {"biller", "merchant", "employer", "supplier", "person_elsewhere"} <= set(groups)
     first = nodes.records[0]
     assert first["id"] == "C-000001"
-    assert set(first) == {"g", "id", "name", "age", "band", "acct_days", "digital", "usual"}
+    assert set(first) == {"g", "id", "name", "age", "band", "acct_days", "digital", "usual", "m"}
     assert len(nodes.index) == len(nodes.records)
 
 
@@ -86,8 +86,17 @@ def test_a_simulated_day_converts_to_the_same_format() -> None:
     assert all(len(e) == 6 for e in events)
 
 
-def test_command_line(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_command_line_writes_a_simulated_day_or_a_demo(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     tuesday = datetime(2026, 12, 1, 9, 0, tzinfo=CHICAGO)
-    assert main(["--size", "dev", "--out", str(tmp_path)], now=tuesday) == 0
-    assert "DEMO payments" in capsys.readouterr().out
-    assert (tmp_path / "events.json").exists()
+    assert main(["--size", "dev", "--day", "2", "--out", str(tmp_path / "sim")], now=tuesday) == 0
+    assert "simulated payments (Friday 3 January 2025)" in capsys.readouterr().out
+    meta = json.loads((tmp_path / "sim" / "meta.json").read_text(encoding="utf-8"))
+    assert meta["events_source"] == "simulated"
+    assert "scams and mules join" in meta["note"]
+    metros = json.loads((tmp_path / "sim" / "metros.json").read_text(encoding="utf-8"))
+    assert len(metros) == 925
+    assert metros[0][0].startswith("New York")
+    assert main(["--size", "dev", "--demo", "--out", str(tmp_path / "demo")], now=tuesday) == 0
+    assert "demo payments" in capsys.readouterr().out

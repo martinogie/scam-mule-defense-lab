@@ -1,7 +1,7 @@
 # Calibration: which real figures the simulator must match
 
 The targets live in [`scamsim/calibration_targets.yaml`](../scamsim/calibration_targets.yaml):
-68 of them (46 published, 1 ranking, 21 assumptions, 3 of them still proposed). Each has a value, a tolerance, a source and
+69 of them (47 published, 1 ranking, 21 assumptions, all approved). Each has a value, a tolerance, a source and
 a date. In Phase 2 every target becomes a CI test of the simulator's output; in Phase 1 a CI test
 checks that every target is complete (`scamsim/tests/test_calibration.py`).
 
@@ -12,7 +12,7 @@ uv run python -m scamsim.calibration               # the file is complete and co
 uv run python -m scamsim.calibration --check-data  # every published value recomputed from data/
 ```
 
-On 30 Nov 2026 all 46 published values matched the clean data.
+On 30 Nov 2026 all 47 published values matched the clean data.
 
 ## Which source sets what
 
@@ -30,8 +30,11 @@ On 30 Nov 2026 all 46 published values matched the clean data.
   18-29 20.5%, 30-39 17.2%, 40-49 15.8%, 50-59 14.8%, 60-69 15.2%, 70-79 11.0%, 80+ 5.5%. The
   bands line up with IC3 (60+) and the FTC Data Book (60-69, 70-79, 80+), so Phase 4 can check
   friction by age. Customers are 31.7% aged 60+, yet IC3 says people 60+ file 20% of complaints:
-  scams pick victims unevenly by age, which step 4 builds in.
-- **Payment rails**: the **Federal Reserve Payments Study** 2024 (cards are 79% of payments by
+  scams pick victims unevenly by age, which step 4 builds in. **Where they live** follows the
+  Census 2025 populations of the 925 metro and micro areas: 26.2% of Americans live in the 10
+  largest metros (a target), so the simulated bank is national, like its other targets.
+- **Payment rails** (matched since Phase 2 step 3, `uv run python -m scamsim.run`): the
+  **Federal Reserve Payments Study** 2024 (cards are 79% of payments by
   number but 8% by value; ACH is 17% by number and 74% by value) and the cited RTP average.
   FedNow's average ($101,435) is dominated by business payments, so it isn't a retail target.
 - **CFPB complaint stories are not used for the scam mix.** They are complaints filed after a
@@ -96,7 +99,7 @@ maturity window, at that median and spread. (`share_reported_after_30_days` was 
 definition lives in one place, `scamsim.calibration.YOUNG_ACCOUNT_MONTHS` (12), which this target
 and the Phase 2 stylised-fact test both use, so they can't drift apart.
 
-### Population assumptions (Phase 2 step 2): PROPOSED, waiting for Martins
+### Population assumptions (Phase 2 step 2): approved by Martins (30 Nov 2026)
 
 | Target | Value | Range | Reason |
 |---|---|---|---|

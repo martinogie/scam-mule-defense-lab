@@ -9,7 +9,7 @@ import pytest
 
 from scamsim.config import load_config
 from scamsim.engine import MemorySink, Simulation, SimulationError, SummarySink
-from scamsim.events import Event, EventBatch, EventType
+from scamsim.events import Event, EventBatch, EventType, Rail
 from scamsim.plugins import DayContext, Plugin, PluginError, SetupContext, StepContext
 from scamsim.tests.toy_plugins import (
     HOUR,
@@ -275,3 +275,23 @@ def test_an_event_outside_its_step_is_named() -> None:
         SimulationError, match=r"plug-in 'late' on day 0: times outside step 03:00-04:00"
     ):
         run(LateStep(), days=1)
+
+
+class PaysAClosedAccount(Plugin):
+    name = "closed"
+    prefix = "K"
+
+    def setup(self, ctx: SetupContext) -> None:
+        self.a = int(ctx.world.accounts.open(1, AccountKind.CUSTOMER, 0, self.name)[0])
+        self.b = int(
+            ctx.world.accounts.open(1, AccountKind.CUSTOMER, 5, self.name)[0]
+        )  # opens day 5
+
+    def step(self, ctx: DayContext) -> EventBatch:
+        pay = Event(ctx.day_start + 10, EventType.PAYMENT, self.a, self.b, 100, Rail.ACH)
+        return EventBatch.from_events([pay])
+
+
+def test_paying_an_account_that_isnt_open_yet_is_stopped() -> None:
+    with pytest.raises(SimulationError, match="isn't open that day"):
+        run(PaysAClosedAccount(), days=1)

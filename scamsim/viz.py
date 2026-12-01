@@ -1,20 +1,21 @@
-"""Files for the "day in the bank" animation: the population map and one day of payments.
+"""Files for the "day in the bank" animation: the population on a US map and one day of payments.
 
-Two files, written by `export()`:
+Files written by `export()`:
 
 - `nodes.json`: every account the animation draws, one record per line: customers (with their
   fake name, age band, account age, app or branch, usual payment size), small businesses, and
   other banks' accounts by role. Built from the REAL simulated population (scamsim.population).
 - `events.json`: one day of payments, one record per line: [second of the day, payer node, payee
   node, cents, rail, flag], flag 0 = ordinary, 1 = scam payment, 2 = mule forwarding it on.
+- `metros.json`: the 925 metro and micro areas (name, latitude, longitude, population), so the
+  page can put every account in its home city on a map of the USA. Each node has `m`, its area.
 - `meta.json`: what the files are, including `"events_source"`: `"demo"` or `"simulated"`.
 
-**Today the events are DEMO payments** (`demo_day`): made up from each customer's habits so the
-animation has something to show before the simulator makes payments (Phase 2 step 3) and scams
-(steps 4-5). They mean nothing. Later, `day_events()` turns a real simulated day into the same
-format, the page reads `events_source` and drops its "demo" label, and nothing else changes.
+Since Phase 2 step 3 the default is a **simulated** day (`day_events`): the simulator's own
+payments for one day. Scams and mules join in steps 4-5. `demo_day` (made-up payments, `--demo`)
+remains for showing the look of things the simulator doesn't make yet.
 
-Run it:  uv run python -m scamsim.viz --size dev --out <folder>
+Run it:  uv run python -m scamsim.viz --size dev --day 9 --out <folder>
 """
 
 from __future__ import annotations
@@ -30,12 +31,21 @@ import numpy as np
 
 from scamsim.engine import DayResult
 from scamsim.events import SECONDS_PER_DAY, EventType, Rail
-from scamsim.population import Businesses, Channel, Customers, age_band_of
+from scamsim.population import Businesses, Channel, Customers, age_band_of, load_metros
 from scamsim.world import AccountKind, World, account_label
 
 HOUR = 3600
 # Node groups, in the order the page lays them out.
-GROUPS = ("customer", "business", "biller", "merchant", "employer", "supplier", "person_elsewhere")
+GROUPS = (
+    "customer",
+    "business",
+    "biller",
+    "merchant",
+    "employer",
+    "supplier",
+    "person_elsewhere",
+    "government",
+)
 _KIND_GROUP = {
     AccountKind.CUSTOMER: "customer",
     AccountKind.BUSINESS: "business",
@@ -44,6 +54,7 @@ _KIND_GROUP = {
     AccountKind.EMPLOYER: "employer",
     AccountKind.SUPPLIER: "supplier",
     AccountKind.PERSON_ELSEWHERE: "person_elsewhere",
+    AccountKind.GOVERNMENT: "government",
 }
 ORDINARY, SCAM, MULE_FORWARD = 0, 1, 2
 
@@ -54,12 +65,18 @@ class Nodes:
     index: dict[int, int]  # account number -> position in `records`
 
 
-def build_nodes(world: World, customers: Customers, businesses: Businesses | None) -> Nodes:
-    """One record per drawn account. Customers open on day 0 only (joiners come later)."""
+def build_nodes(
+    world: World,
+    customers: Customers,
+    businesses: Businesses | None,
+    outside_metro: dict[AccountKind, np.ndarray] | None = None,
+    day: int = 0,
+) -> Nodes:
+    """One record per drawn account: customers open on `day`, businesses, other banks' accounts."""
     records: list[dict[str, Any]] = []
     index: dict[int, int] = {}
-    open0 = np.flatnonzero(customers.open_on(0))
-    ages = customers.age_on(0)
+    open0 = np.flatnonzero(customers.open_on(day))
+    ages = customers.age_on(day)
     bands = age_band_of(ages)
     for i in open0:
         index[int(customers.account[i])] = len(records)
@@ -70,9 +87,10 @@ def build_nodes(world: World, customers: Customers, businesses: Businesses | Non
                 "name": customers.names.full(int(i)),
                 "age": int(ages[i]),
                 "band": int(bands[i]),
-                "acct_days": int(-customers.opened_day[i]),
+                "acct_days": int(day - customers.opened_day[i]),
                 "digital": bool(customers.channel[i] == Channel.DIGITAL),
                 "usual": int(customers.typical_payment_cents[i]),
+                "m": int(customers.metro[i]),
             }
         )
     if businesses is not None:
@@ -84,7 +102,8 @@ def build_nodes(world: World, customers: Customers, businesses: Businesses | Non
                     "id": account_label(int(businesses.account[b])),
                     "name": businesses.names.full(b),
                     "staff": int(businesses.staff_count[b]),
-                    "acct_days": int(-businesses.opened_day[b]),
+                    "acct_days": int(day - businesses.opened_day[b]),
+                    "m": int(businesses.metro[b]),
                 }
             )
     for kind in (
@@ -93,10 +112,16 @@ def build_nodes(world: World, customers: Customers, businesses: Businesses | Non
         AccountKind.EMPLOYER,
         AccountKind.SUPPLIER,
         AccountKind.PERSON_ELSEWHERE,
+        AccountKind.GOVERNMENT,
     ):
-        for a in world.accounts.ids(kind=kind):
+        ids = world.accounts.ids(kind=kind)
+        metro = (outside_metro or {}).get(kind)
+        for j, a in enumerate(ids):
             index[int(a)] = len(records)
-            records.append({"g": _KIND_GROUP[kind], "id": account_label(int(a))})
+            rec: dict[str, Any] = {"g": _KIND_GROUP[kind], "id": account_label(int(a))}
+            if metro is not None:
+                rec["m"] = int(metro[j])
+            records.append(rec)
     return Nodes(records, index)
 
 
@@ -243,12 +268,20 @@ def export(
     source: str,
     config_name: str,
     seed: int,
+    day_label: str = "one weekday",
+    note: str = "",
 ) -> dict[str, Any]:
     if source not in ("demo", "simulated"):
         raise ValueError("events_source must be 'demo' or 'simulated'")
     out.mkdir(parents=True, exist_ok=True)
     (out / "nodes.json").write_text(_lines(nodes.records), encoding="utf-8")
     (out / "events.json").write_text(_lines(events), encoding="utf-8")
+    metros = load_metros()
+    rows = [
+        [metros.name[i], float(metros.lat[i]), float(metros.lon[i]), int(metros.population[i])]
+        for i in range(len(metros))
+    ]
+    (out / "metros.json").write_text(_lines(rows), encoding="utf-8")
     meta = {
         "events_source": source,
         "population": "simulated (scamsim, Phase 2 step 2)",
@@ -261,41 +294,84 @@ def export(
         "events": len(events),
         "event_fields": ["second_of_day", "payer", "payee", "cents", "rail", "flag"],
         "flags": {"0": "ordinary", "1": "scam payment", "2": "mule forwards it"},
+        "day": day_label,
+        "note": note,
     }
     (out / "meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     return meta
 
 
 def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
-    """Build the population and write the animation files with a DEMO day of payments."""
+    """Write the animation files for one day: simulated by default, or made up with --demo."""
     import scamsim.agents  # noqa: F401 - registers the built-in plug-ins
-    from scamsim.agents.population import BusinessesPlugin, CustomersPlugin
+    from scamsim.agents.population import (
+        BusinessesPlugin,
+        CustomersPlugin,
+        OutsidePlugin,
+    )
     from scamsim.config import load_config
-    from scamsim.engine import MemorySink, Simulation
+    from scamsim.engine import Simulation
     from scamsim.randomness import stream
     from scamsim.schedule_guard import run_heavy_job
 
     parser = argparse.ArgumentParser(description=main.__doc__)
     parser.add_argument("--size", default="dev")
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--day", type=int, default=9, help="which day of the run to show")
+    parser.add_argument("--demo", action="store_true", help="made-up payments instead")
     args = parser.parse_args(argv)
     config = load_config(args.size)
 
     def work() -> None:
         sim = Simulation(config)
-        world = sim.run(MemorySink(), days=0)
+        sink = LastDay()
+        world = sim.run(sink, days=0 if args.demo else args.day + 1)
         people = next(p for p in sim.plugins if isinstance(p, CustomersPlugin)).table
         firms = next((p.table for p in sim.plugins if isinstance(p, BusinessesPlugin)), None)
-        nodes = build_nodes(world, people, firms)
-        events = demo_day(nodes, people, firms, world, stream(config.seed, "viz-demo"))
+        outside = next((p.table for p in sim.plugins if isinstance(p, OutsidePlugin)), None)
+        day = 0 if args.demo else args.day
+        nodes = build_nodes(world, people, firms, outside.metro if outside else None, day)
+        if args.demo or sink.last is None:
+            events = demo_day(nodes, people, firms, world, stream(config.seed, "viz-demo"))
+            source, label, note = "demo", "one weekday", "made-up payments"
+        else:
+            events = day_events(sink.last, nodes)
+            source, label = (
+                "simulated",
+                f"{sink.last.date:%A} {sink.last.date.day} {sink.last.date:%B %Y}",
+            )
+            note = "ordinary payments only: scams and mules join in Phase 2 steps 4-5"
         meta = export(
-            args.out, nodes, events, source="demo", config_name=config.name, seed=config.seed
+            args.out,
+            nodes,
+            events,
+            source=source,
+            config_name=config.name,
+            seed=config.seed,
+            day_label=label,
+            note=note,
         )
         print(
-            f"Wrote {meta['nodes']:,} accounts and {meta['events']:,} DEMO payments to {args.out}"
+            f"Wrote {meta['nodes']:,} accounts and {meta['events']:,} {source} payments ({label})"
         )
 
     return run_heavy_job(f"animation export ({config.name})", work, now)
+
+
+class LastDay:
+    """A sink that keeps only the most recent day."""
+
+    def __init__(self) -> None:
+        self.last: DayResult | None = None
+
+    def write_day(self, result: DayResult) -> None:
+        self.last = result
+
+    def end_month(self, month: int) -> None:
+        pass
+
+    def close(self) -> None:
+        pass
 
 
 if __name__ == "__main__":  # pragma: no cover

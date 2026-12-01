@@ -37,15 +37,16 @@ class EventType(IntEnum):
 
 
 class Rail(IntEnum):
-    """Payment networks. Their speeds and recall rules are added in Phase 2 step 3."""
+    """Payment networks. Their speeds, running days and recall rules are in scamsim/rails.py."""
 
-    CARD = 0
+    CARD = 0  # debit card
     ACH = 1
     WIRE = 2
     P2P = 3
     RTP = 4
     FEDNOW = 5
     CHECK = 6
+    CREDIT_CARD = 7
 
 
 DTYPES: dict[str, type[np.generic]] = {

@@ -1,0 +1,926 @@
+cbsa,name,kind,population,lat,lon
+35620,"New York-Newark-Jersey City, NY-NJ",metro,20112448,40.7354,-73.8077
+31080,"Los Angeles-Long Beach-Anaheim, CA",metro,12844441,34.1087,-118.1828
+16980,"Chicago-Naperville-Elgin, IL-IN",metro,9434123,41.7588,-87.8419
+19100,"Dallas-Fort Worth-Arlington, TX",metro,8477157,32.8492,-96.9705
+26420,"Houston-Pasadena-The Woodlands, TX",metro,7904627,29.8010,-95.3426
+12060,"Atlanta-Sandy Springs-Roswell, GA",metro,6482182,33.7324,-84.3928
+47900,"Washington-Arlington-Alexandria, DC-VA-MD-WV",metro,6465724,38.8298,-77.4957
+33100,"Miami-Fort Lauderdale-West Palm Beach, FL",metro,6391072,26.1018,-80.4788
+37980,"Philadelphia-Camden-Wilmington, PA-NJ-DE-MD",metro,6329118,39.8950,-75.3120
+38060,"Phoenix-Mesa-Chandler, AZ",metro,5228938,33.1858,-112.0679
+14460,"Boston-Cambridge-Newton, MA-NH",metro,5034221,42.5176,-71.0220
+40140,"Riverside-San Bernardino-Ontario, CA",metro,4769007,34.5385,-116.1345
+41860,"San Francisco-Oakland-Fremont, CA",metro,4630041,37.7737,-122.2744
+19820,"Detroit-Warren-Dearborn, MI",metro,4390913,42.7218,-83.2008
+42660,"Seattle-Tacoma-Bellevue, WA",metro,4161883,47.4906,-121.8340
+33460,"Minneapolis-St. Paul-Bloomington, MN-WI",metro,3790295,45.0967,-93.2754
+45300,"Tampa-St. Petersburg-Clearwater, FL",metro,3418895,28.1205,-82.5252
+41740,"San Diego-Chula Vista-Carlsbad, CA",metro,3282248,33.0236,-116.7761
+19740,"Denver-Aurora-Centennial, CO",metro,3092037,39.4348,-104.9011
+36740,"Orlando-Kissimmee-Sanford, FL",metro,2957672,28.4344,-81.3561
+16740,"Charlotte-Concord-Gastonia, NC-SC",metro,2938830,35.1663,-80.7973
+12580,"Baltimore-Columbia-Towson, MD",metro,2857781,39.3044,-76.5495
+41180,"St. Louis, MO-IL",metro,2814421,38.7402,-90.3458
+41700,"San Antonio-New Braunfels, TX",metro,2813140,29.4331,-98.6070
+12420,"Austin-Round Rock-San Marcos, TX",metro,2620945,30.2497,-97.6498
+38900,"Portland-Vancouver-Hillsboro, OR-WA",metro,2542282,45.6006,-122.4844
+40900,"Sacramento-Roseville-Folsom, CA",metro,2477274,38.7903,-121.0056
+38300,"Pittsburgh, PA",metro,2421992,40.4713,-79.8640
+29820,"Las Vegas-Henderson-North Las Vegas, NV",metro,2407226,36.2141,-115.0144
+17140,"Cincinnati, OH-KY-IN",metro,2312858,39.0786,-84.4635
+28140,"Kansas City, MO-KS",metro,2270682,38.9319,-94.4438
+18140,"Columbus, OH",metro,2242028,39.9686,-82.8359
+26900,"Indianapolis-Carmel-Greenwood, IN",metro,2205695,39.7905,-86.1243
+34980,"Nashville-Davidson--Murfreesboro--Franklin, TN",metro,2197416,36.0916,-86.7230
+17410,"Cleveland, OH",metro,2165775,41.6675,-81.4305
+41940,"San Jose-Sunnyvale-Santa Clara, CA",metro,1984473,36.9085,-121.3714
+47260,"Virginia Beach-Chesapeake-Norfolk, VA-NC",metro,1797213,36.8373,-76.3918
+27260,"Jacksonville, FL",metro,1785500,30.2341,-81.7561
+39300,"Providence-Warwick, RI-MA",metro,1708161,41.7068,-71.2867
+39580,"Raleigh-Cary, NC",metro,1595720,35.7567,-78.4604
+33340,"Milwaukee-Waukesha, WI",metro,1575010,42.9126,-87.8623
+36420,"Oklahoma City, OK",metro,1512813,35.4310,-97.5070
+31140,"Louisville/Jefferson County, KY-IN",metro,1402509,38.2244,-85.7020
+40060,"Richmond, VA",metro,1389338,37.4122,-77.4437
+32820,"Memphis, TN-MS-AR",metro,1341412,35.0103,-89.8205
+41620,"Salt Lake City-Murray, UT",metro,1308377,40.5729,-112.9533
+23420,"Fresno, CA",metro,1203383,36.8794,-119.6685
+13820,"Birmingham, AL",metro,1197766,33.4624,-86.8143
+24340,"Grand Rapids-Wyoming-Kentwood, MI",metro,1183645,42.9798,-85.7156
+25540,"Hartford-West Hartford-East Hartford, CT",metro,1171426,41.6880,-72.5451
+15380,"Buffalo-Cheektowaga, NY",metro,1155653,43.0444,-78.7773
+46060,"Tucson, AZ",metro,1074685,32.1280,-111.7837
+46140,"Tulsa, OK",metro,1069273,36.2544,-96.1773
+40380,"Rochester, NY",metro,1056149,43.1847,-77.5566
+24860,"Greenville-Anderson-Greer, SC",metro,1014101,34.6837,-82.4134
+36540,"Omaha, NE-IA",metro,1009836,41.2905,-96.0000
+46520,"Urban Honolulu, HI",metro,988703,21.4614,-158.2020
+14860,"Bridgeport-Stamford-Danbury, CT",metro,978179,41.2524,-73.3933
+35380,"New Orleans-Metairie, LA",metro,970849,29.2824,-89.5761
+28940,"Knoxville, TN",metro,968137,36.0445,-84.1361
+35840,"North Port-Bradenton-Sarasota, FL",metro,948158,27.3291,-82.4145
+12540,"Bakersfield-Delano, CA",metro,927068,35.3466,-118.7295
+10740,"Albuquerque, NM",metro,925279,35.1235,-106.4584
+32580,"McAllen-Edinburg-Mission, TX",metro,921549,26.3964,-98.1810
+10580,"Albany-Schenectady-Troy, NY",metro,915835,42.7879,-73.9423
+16700,"Charleston-North Charleston, SC",metro,889263,33.0175,-80.0099
+12940,"Baton Rouge, LA",metro,888699,30.5152,-91.1269
+49340,"Worcester, MA",metro,888502,42.3117,-71.9403
+10900,"Allentown-Bethlehem-Easton, PA-NJ",metro,887615,40.7893,-75.3982
+21340,"El Paso, TX",metro,881291,31.5274,-105.5213
+17900,"Columbia, SC",metro,879918,34.0776,-81.0378
+15980,"Cape Coral-Fort Myers, FL",metro,875607,26.5633,-81.9842
+29460,"Lakeland-Winter Haven, FL",metro,874790,27.9549,-81.6943
+14260,"Boise City, ID",metro,864243,43.0066,-116.1419
+37100,"Oxnard-Thousand Oaks-Ventura, CA",metro,830851,34.3587,-119.1331
+19430,"Dayton-Kettering-Beavercreek, OH",metro,826554,39.8297,-84.1410
+44700,"Stockton-Lodi, CA",metro,823815,37.9350,-121.2722
+24660,"Greensboro-High Point, NC",metro,805945,36.0252,-79.7926
+17820,"Colorado Springs, CO",metro,781796,38.8455,-104.6387
+30780,"Little Rock-North Little Rock-Conway, AR",metro,777607,34.7558,-92.4006
+39340,"Provo-Orem-Lehi, UT",metro,773426,39.8721,-112.3591
+19780,"Des Moines-West Des Moines, IA",metro,758539,41.5770,-93.7597
+19660,"Deltona-Daytona Beach-Ormond Beach, FL",metro,746933,29.1789,-81.1890
+28880,"Kiryas Joel-Poughkeepsie-Newburgh, NY",metro,718377,41.5753,-74.0339
+49180,"Winston-Salem, NC",metro,712206,36.0789,-80.3451
+31540,"Madison, WI",metro,709685,43.0838,-89.5977
+10420,"Akron, OH",metro,701780,41.1466,-81.3501
+36260,"Ogden, UT",metro,672784,41.1243,-111.8669
+37340,"Palm Bay-Melbourne-Titusville, FL",metro,663982,28.2983,-80.7003
+48620,"Wichita, KS",metro,663809,37.6379,-97.2463
+45060,"Syracuse, NY",metro,652273,43.0065,-76.1961
+12260,"Augusta-Richmond County, GA-SC",metro,641231,33.4604,-81.9828
+20500,"Durham-Chapel Hill, NC",metro,625485,35.9955,-79.0970
+22220,"Fayetteville-Springdale-Rogers, AR",metro,622177,36.1164,-94.0795
+25420,"Harrisburg-Carlisle, PA",metro,617427,40.3359,-77.0505
+27140,"Jackson, MS",metro,609847,32.4263,-90.1364
+44060,"Spokane-Spokane Valley, WA",metro,608012,48.0916,-117.6635
+45780,"Toledo, OH",metro,599376,41.5444,-83.6908
+16860,"Chattanooga, TN-GA",metro,594530,35.0494,-85.3612
+35300,"New Haven, CT",metro,578741,41.2902,-72.8370
+39900,"Reno, NV",metro,578734,40.2511,-119.5555
+38860,"Portland-South Portland, ME",metro,577635,43.6514,-70.4184
+42540,"Scranton--Wilkes-Barre, PA",metro,574418,41.3229,-75.8982
+38940,"Port St. Lucie, FL",metro,568721,27.2279,-80.4250
+29540,"Lancaster, PA",metro,563159,40.0420,-76.2502
+33700,"Modesto, CA",metro,557719,37.5623,-121.0028
+26620,"Huntsville, AL",metro,556444,34.7833,-86.7349
+37860,"Pensacola-Ferry Pass-Brent, FL",metro,544949,30.6086,-87.1585
+30460,"Lexington-Fayette, KY",metro,535174,38.1029,-84.4385
+28660,"Killeen-Temple, TX",metro,511497,31.2027,-97.7896
+44180,"Springfield, MO",metro,500694,37.3609,-93.1803
+48900,"Wilmington, NC",metro,492772,34.2537,-78.0417
+42220,"Santa Rosa-Petaluma, CA",metro,486444,38.5252,-122.9261
+47300,"Visalia, CA",metro,485146,36.2288,-118.7811
+29620,"Lansing-East Lansing, MI",metro,479722,42.7137,-84.6054
+49620,"York-Hanover, PA",metro,473197,39.9218,-76.7289
+23060,"Fort Wayne, IN",metro,466258,41.0070,-85.2164
+44140,"Springfield, MA",metro,464338,42.1362,-72.6356
+47930,"Waterbury-Shelton, CT",metro,463349,41.5189,-73.0879
+46700,"Vallejo, CA",metro,455376,38.2672,-121.9396
+18580,"Corpus Christi, TX",metro,451191,27.8948,-97.4017
+41420,"Salem, OR",metro,445814,44.9034,-122.9018
+36100,"Ocala, FL",metro,442660,29.2028,-82.0431
+42200,"Santa Maria-Santa Barbara, CA",metro,442065,34.5367,-120.0384
+39740,"Reading, PA",metro,440072,40.4140,-75.9269
+42340,"Savannah, GA",metro,438314,32.1093,-81.2733
+15180,"Brownsville-Harlingen, TX",metro,433946,26.1029,-97.4790
+41500,"Salinas, CA",metro,433729,36.2401,-121.3156
+31700,"Manchester-Nashua, NH",metro,433415,42.9115,-71.7231
+25060,"Gulfport-Biloxi, MS",metro,431329,30.4802,-88.9993
+34820,"Myrtle Beach-Conway-North Myrtle Beach, SC",metro,427551,33.9093,-78.9767
+29180,"Lafayette, LA",metro,423758,30.0130,-92.1366
+49660,"Youngstown-Warren, OH",metro,423678,41.1951,-80.7651
+11700,"Asheville, NC",metro,422345,35.6163,-82.5707
+34940,"Naples-Marco Island, FL",metro,417131,26.1188,-81.4010
+33660,"Mobile, AL",metro,411658,30.6846,-88.1966
+43900,"Spartanburg, SC",metro,407656,34.8346,-81.8424
+11260,"Anchorage, AK",metro,405821,62.2128,-149.6782
+22420,"Flint, MI",metro,401093,43.0211,-83.7064
+15940,"Canton-Massillon, OH",metro,400246,40.7111,-81.2615
+13140,"Beaumont-Port Arthur, TX",metro,399310,30.0759,-94.2027
+45940,"Trenton-Princeton, NJ",metro,399289,40.2825,-74.7037
+45220,"Tallahassee, FL",metro,397442,30.3464,-84.2670
+22180,"Fayetteville, NC",metro,395412,35.0380,-78.9822
+33860,"Montgomery, AL",metro,388747,32.3656,-86.4046
+43340,"Shreveport-Bossier City, LA",metro,383474,32.4377,-93.7449
+21660,"Eugene-Springfield, OR",metro,381584,43.9283,-122.8976
+19340,"Davenport-Moline-Rock Island, IA-IL",metro,380452,41.3917,-90.4601
+24540,"Greeley, CO",metro,378426,40.5560,-104.3837
+22660,"Fort Collins-Loveland, CO",metro,377292,40.6581,-105.4868
+25860,"Hickory-Lenoir-Morganton, NC",metro,376890,35.8143,-81.4566
+12100,"Atlantic City-Hammonton, NJ",metro,372047,39.2862,-74.7383
+11460,"Ann Arbor, MI",metro,370214,42.2522,-83.8434
+31180,"Lubbock, TX",metro,368431,33.4664,-101.8833
+26580,"Huntington-Ashland, WV-KY-OH",metro,365965,38.3575,-82.5800
+37900,"Peoria, IL",metro,363505,40.7881,-89.5146
+23540,"Gainesville, FL",metro,359036,29.4534,-82.6663
+30700,"Lincoln, NE",metro,352081,40.8174,-96.8688
+17300,"Clarksville, TN-KY",metro,349001,36.6957,-87.6243
+40420,"Rockford, IL",metro,337242,42.3312,-89.0429
+24580,"Green Bay, WI",metro,336756,44.4740,-87.9961
+14500,"Boulder, CO",metro,328560,40.0950,-105.3977
+17980,"Columbus, GA-AL",metro,324830,32.4194,-84.8437
+43780,"South Bend-Mishawaka, IN-MI",metro,324538,41.7750,-86.1230
+28420,"Kennewick-Richland, WA",metro,324334,46.3642,-119.2549
+40220,"Roanoke, VA",metro,316547,37.2862,-79.9469
+25180,"Hagerstown-Martinsburg, MD-WV",metro,315280,39.5544,-77.9846
+18880,"Crestview-Fort Walton Beach-Destin, FL",metro,315098,30.5949,-86.3582
+28700,"Kingsport-Bristol, TN-VA",metro,314834,36.6042,-82.4401
+43620,"Sioux Falls, SD-MN",metro,314638,43.5257,-96.8754
+47380,"Waco, TX",metro,308807,31.5921,-97.2860
+36500,"Olympia-Lacey-Tumwater, WA",metro,304261,46.9358,-122.8302
+30980,"Longview, TX",metro,297315,32.4316,-94.6848
+32900,"Merced, CA",metro,297260,37.1948,-120.7228
+17780,"College Station-Bryan, TX",metro,287476,30.7544,-96.4885
+46540,"Utica-Rome, NY",metro,285611,43.3323,-75.1732
+35980,"Norwich-New London-Willimantic, CT",metro,284015,41.4848,-72.1017
+14740,"Bremerton-Silverdale-Port Orchard, WA",metro,283374,47.6397,-122.6496
+42020,"San Luis Obispo-Paso Robles, CA",metro,282367,35.3882,-120.4489
+46220,"Tuscaloosa, AL",metro,281850,33.0979,-87.7991
+29700,"Laredo, TX",metro,281224,27.7608,-99.3408
+20260,"Duluth, MN-WI",metro,281219,47.3297,-92.3763
+16300,"Cedar Rapids, IA",metro,279285,42.0863,-91.6311
+43640,"Slidell-Mandeville-Covington, LA",metro,279108,30.4100,-89.9520
+42580,"Seaford, DE",micro,277140,38.6732,-75.3370
+11100,"Amarillo, TX",metro,276235,35.2480,-101.9087
+21780,"Evansville, IN",metro,273786,38.0491,-87.5845
+22020,"Fargo, ND-MN",metro,269528,46.9149,-96.9602
+31340,"Lynchburg, VA",metro,269169,37.3649,-79.2167
+19300,"Daphne-Fairhope-Foley, AL",metro,267761,30.6592,-87.7461
+13460,"Bend, OR",metro,266376,44.1538,-120.8871
+21500,"Erie, PA",metro,265832,42.1180,-80.0964
+28020,"Kalamazoo-Portage, MI",metro,263795,42.2463,-85.5329
+49420,"Yakima, WA",metro,259185,46.4566,-120.7401
+42100,"Santa Cruz-Watsonville, CA",metro,258852,37.0123,-122.0078
+39150,"Prescott Valley-Prescott, AZ",metro,252552,34.6311,-112.5772
+46340,"Tyler, TX",metro,252549,32.3751,-95.2689
+11540,"Appleton, WI",metro,249876,44.2906,-88.3723
+29340,"Lake Charles, LA",metro,244655,30.0385,-93.1901
+13780,"Binghamton, NY",metro,243189,42.1639,-76.0229
+25940,"Hilton Head Island-Bluffton-Port Royal, SC",metro,242966,32.3868,-80.8309
+16580,"Champaign-Urbana, IL",metro,239979,40.2345,-88.2986
+31420,"Macon-Bibb County, GA",metro,238553,32.8562,-83.7143
+13380,"Bellingham, WA",metro,236392,48.8427,-121.8364
+22900,"Fort Smith, AR-OK",metro,234140,35.4291,-94.4483
+12700,"Barnstable Town, MA",metro,233539,41.7061,-70.1648
+45820,"Topeka, KS",metro,233052,39.0414,-95.8026
+40340,"Rochester, MN",metro,231184,43.9498,-92.3307
+37460,"Panama City-Panama City Beach, FL",metro,231174,30.2732,-85.6421
+29740,"Las Cruces, NM",metro,229091,32.3499,-106.8350
+16820,"Charlottesville, VA",metro,228597,37.9491,-78.5932
+29200,"Lafayette-West Lafayette, IN",metro,228468,40.4822,-87.0171
+29420,"Lake Havasu City-Kingman, AZ",metro,228102,35.7177,-113.7497
+15540,"Burlington-South Burlington, VT",metro,227803,44.6891,-73.0412
+23580,"Gainesville, GA",metro,226568,34.3176,-83.8185
+30150,"Lebanon-Claremont, NH-VT",micro,224500,43.7857,-72.1591
+49740,"Yuma, AZ",metro,224449,32.7739,-113.9109
+12020,"Athens-Clarke County, GA",metro,224148,33.9440,-83.2139
+33740,"Monroe, LA",metro,222390,32.6740,-92.0583
+32780,"Medford, OR",metro,221795,42.4116,-122.6756
+17860,"Columbia, MO",metro,219062,38.9865,-92.5852
+39460,"Punta Gorda, FL",metro,217212,26.9064,-82.0036
+27340,"Jacksonville, NC",metro,217175,34.7631,-77.4995
+27740,"Johnson City, TN",metro,216416,36.2658,-82.3327
+41100,"St. George, UT",metro,213670,37.2625,-113.4878
+30500,"Lexington Park, MD",metro,211176,38.3127,-76.5279
+25900,"Hilo-Kailua, HI",micro,210043,19.5978,-155.5024
+17020,"Chico, CA",metro,209211,39.6653,-121.6032
+27900,"Joplin, MO-KS",metro,208796,37.0921,-94.5007
+21140,"Elkhart-Goshen, IN",metro,208774,41.6007,-85.8640
+47580,"Warner Robins, GA",metro,208091,32.4928,-83.7111
+12220,"Auburn-Opelika, AL",metro,208013,32.4922,-85.5271
+44100,"Springfield, IL",metro,206033,39.8286,-89.6961
+41060,"St. Cloud, MN",metro,205854,45.5930,-94.4884
+22500,"Florence, SC",metro,201392,34.1536,-79.8062
+16620,"Charleston, WV",metro,200170,38.2832,-81.4926
+26380,"Houma-Bayou Cane-Thibodaux, LA",metro,199668,29.3341,-90.8437
+39540,"Racine-Mount Pleasant, WI",metro,198919,42.7804,-87.7716
+14540,"Bowling Green, KY",metro,197180,37.0468,-86.3974
+20100,"Dover, DE",metro,194786,39.0971,-75.5030
+13740,"Billings, MT",metro,193603,45.6371,-108.8324
+33260,"Midland, TX",metro,193139,32.0924,-101.9945
+17660,"Coeur d'Alene, ID",metro,191864,47.6760,-116.6959
+40980,"Saginaw, MI",metro,187688,43.3283,-84.0554
+49700,"Yuba City, CA",metro,187478,39.1610,-121.5118
+15500,"Burlington, NC",metro,186177,36.0440,-79.4006
+10180,"Abilene, TX",metro,185429,32.4520,-99.7187
+27180,"Jackson, TN",metro,184569,35.7532,-88.8827
+28740,"Kingston, NY",metro,183330,41.9472,-74.2655
+24780,"Greenville, NC",metro,182936,35.5925,-77.3727
+26980,"Iowa City, IA",metro,182711,41.5178,-91.6479
+39820,"Redding, CA",metro,181648,40.7605,-122.0436
+13980,"Blacksburg-Christiansburg-Radford, VA",metro,181616,37.1214,-80.5315
+20940,"El Centro, CA",metro,181411,33.0408,-115.3554
+34740,"Muskegon-Norton Shores, MI",metro,177901,43.4287,-86.4209
+20740,"Eau Claire, WI",metro,176647,44.9387,-91.2843
+36780,"Oshkosh-Neenah, WI",metro,174218,44.0857,-88.6681
+26820,"Idaho Falls, ID",metro,173851,43.6204,-112.4209
+36220,"Odessa, TX",metro,173801,31.8653,-102.5425
+42680,"Sebastian-Vero Beach-West Vero Corridor, FL",metro,172799,27.7005,-80.5748
+26140,"Homosassa Springs, FL",metro,171666,28.8503,-82.5956
+14010,"Bloomington, IL",metro,171419,40.4946,-88.8445
+29100,"La Crosse-Onalaska, WI-MN",metro,171182,43.6983,-91.1101
+39380,"Pueblo, CO",metro,169277,38.1628,-104.4847
+45460,"Terre Haute, IN",metro,169241,39.3924,-87.3471
+47940,"Waterloo-Cedar Falls, IA",metro,169189,42.5368,-92.4716
+28450,"Kenosha, WI",metro,168448,42.5875,-87.8800
+20700,"East Stroudsburg, PA",micro,167179,41.0562,-75.3291
+27500,"Janesville-Beloit, WI",metro,166472,42.6699,-89.0753
+14020,"Bloomington, IN",metro,165231,39.2417,-86.6718
+11200,"Amherst Town-Northampton, MA",metro,164065,42.3395,-72.6637
+24300,"Grand Junction, CO",metro,162845,39.0195,-108.4606
+30860,"Logan, UT-ID",metro,160889,41.8890,-111.7874
+27980,"Kahului-Wailuku, HI",metro,160674,20.8559,-156.6016
+16540,"Chambersburg, PA",metro,160652,39.9268,-77.7245
+19460,"Decatur, AL",metro,160326,34.4894,-87.0971
+27100,"Jackson, MI",metro,159552,42.2485,-84.4209
+18180,"Concord, NH",micro,158078,43.2996,-71.6800
+25620,"Hattiesburg, MS",metro,158014,31.1884,-89.2327
+12620,"Bangor, ME",metro,157967,45.4093,-68.6666
+48680,"Wildwood-The Villages, FL",metro,157772,28.7133,-82.0696
+44300,"State College, PA",metro,157393,40.9093,-77.8477
+47220,"Vineland, NJ",metro,157148,39.3284,-75.1216
+45900,"Traverse City, MI",metro,156972,44.9523,-85.9083
+39660,"Rapid City, SD",metro,156934,44.1951,-102.9166
+42140,"Santa Fe, NM",metro,156907,35.5145,-105.9640
+22520,"Florence-Muscle Shoals, AL",metro,156609,34.7993,-87.7194
+20020,"Dothan, AL",metro,156266,31.2455,-85.4692
+33780,"Monroe, MI",metro,156004,41.9161,-83.4871
+25260,"Hanford-Corcoran, CA",metro,154327,36.0725,-119.8155
+43300,"Sherman-Denison, TX",metro,153613,33.6245,-96.6758
+46660,"Valdosta, GA",metro,153276,30.8272,-83.2436
+27620,"Jefferson City, MO",metro,152712,38.6369,-92.0889
+18260,"Cookeville, TN",micro,152477,36.1907,-85.4638
+35660,"Niles, MI",metro,152444,41.7914,-86.7425
+49020,"Winchester, VA-WV",metro,152332,39.2730,-78.4718
+11360,"Anderson Creek, NC",micro,150137,35.3687,-78.8717
+18340,"Corbin, KY",micro,150040,36.9859,-83.9661
+48660,"Wichita Falls, TX",metro,149448,33.7757,-98.5003
+40580,"Rocky Mount, NC",metro,148486,35.9410,-77.7985
+10780,"Alexandria, LA",metro,147952,31.3253,-92.5468
+19140,"Dalton, GA",metro,147819,34.7970,-84.8563
+45500,"Texarkana, TX-AR",metro,146816,33.4784,-94.2072
+30140,"Lebanon, PA",metro,146380,40.3714,-76.4648
+36837,"Ottawa, IL",micro,145902,41.3565,-89.1734
+43580,"Sioux City, IA-NE-SD",metro,145738,42.5080,-96.3113
+10500,"Albany, GA",metro,145510,31.6447,-84.1107
+39060,"Pottsville, PA",micro,145085,40.7037,-76.2178
+22380,"Flagstaff, AZ",metro,144368,35.8297,-111.7737
+34060,"Morgantown, WV",metro,141995,39.5252,-79.8019
+25220,"Hammond, LA",metro,141346,30.6213,-90.4065
+25500,"Harrisonburg, VA",metro,140155,38.5076,-78.8853
+13900,"Bismarck, ND",metro,139750,46.8870,-100.9796
+27860,"Jonesboro, AR",metro,139440,35.6970,-90.6502
+48140,"Wausau, WI",metro,139432,44.8980,-89.7578
+31740,"Manhattan, KS",metro,136122,39.2684,-96.5622
+44220,"Springfield, OH",metro,135340,39.9170,-83.7837
+48540,"Wheeling, WV-OH",metro,134089,39.9777,-80.8548
+17420,"Cleveland, TN",metro,134057,35.1381,-84.6551
+12980,"Battle Creek, MI",metro,133408,42.2430,-85.0124
+46180,"Tupelo, MS",micro,133167,34.3842,-88.5086
+34580,"Mount Vernon-Anacortes, WA",metro,132975,48.4933,-121.8158
+34900,"Napa, CA",metro,132949,38.5071,-122.3259
+10540,"Albany, OR",metro,132843,44.4889,-122.5372
+41540,"Salisbury, MD",metro,131872,38.1973,-75.7693
+40080,"Richmond-Berea, KY",micro,131806,37.5966,-84.2056
+21700,"Eureka-Arcata, CA",micro,131647,40.7067,-123.9262
+44420,"Staunton-Stuarts Draft, VA",metro,129692,38.1610,-79.1276
+12300,"Augusta-Waterville, ME",micro,129067,44.4170,-69.7658
+27780,"Johnstown, PA",metro,128968,40.5102,-78.7105
+34100,"Morristown, TN",metro,128867,36.1155,-83.3765
+14580,"Bozeman, MT",metro,128740,45.5181,-111.1639
+33540,"Missoula, MT",metro,128698,47.0695,-114.2627
+21060,"Elizabethtown, KY",metro,128666,37.6512,-85.8876
+48300,"Wenatchee-East Wenatchee, WA",metro,128414,47.7661,-120.2702
+38340,"Pittsfield, MA",metro,128224,42.3715,-73.2179
+11180,"Ames, IA",metro,128090,42.0361,-93.6980
+30020,"Lawton, OK",metro,127590,34.5291,-98.4309
+35100,"New Bern, NC",micro,127358,35.1168,-77.0813
+43420,"Sierra Vista-Douglas, AZ",metro,126332,31.8401,-109.7752
+31900,"Mansfield, OH",metro,124893,40.7742,-82.5428
+24020,"Glens Falls, NY",metro,124373,43.4404,-73.6368
+27460,"Jamestown-Dunkirk, NY",micro,124126,42.3042,-79.4076
+46300,"Twin Falls, ID",metro,123901,42.4404,-114.5687
+26090,"Holland, MI",micro,123188,42.4213,-86.2614
+24140,"Goldsboro, NC",metro,122278,35.3542,-78.0087
+41660,"San Angelo, TX",metro,122065,31.3653,-100.6594
+29940,"Lawrence, KS",metro,120920,38.8964,-95.2909
+22140,"Farmington, NM",metro,120340,36.5116,-108.3246
+31300,"Lumberton, NC",micro,119941,34.6392,-79.1009
+11020,"Altoona, PA",metro,119541,40.4987,-78.3096
+41140,"St. Joseph, MO-KS",metro,119170,39.8348,-94.7838
+15260,"Brunswick-St. Simons, GA",metro,118524,31.3017,-81.5889
+43100,"Sheboygan, WI",metro,118047,43.7387,-87.7315
+49300,"Wooster, OH",micro,116758,40.8297,-81.8872
+30340,"Lewiston-Auburn, ME",metro,116487,44.1677,-70.2074
+11500,"Anniston-Oxford, AL",metro,115834,33.7705,-85.8279
+28060,"Kalispell, MT",micro,115429,48.2954,-114.0521
+31020,"Longview-Kelso, WA",metro,114885,46.1968,-122.6785
+45860,"Torrington, CT",micro,114690,41.8548,-73.2215
+36980,"Owensboro, KY",metro,113962,37.6644,-87.1474
+34620,"Muncie, IN",metro,113106,40.2275,-85.3993
+41780,"Sandusky, OH",metro,112777,41.5196,-82.7946
+48700,"Williamsport, PA",metro,112587,41.3439,-77.0553
+48260,"Weirton-Steubenville, WV-OH",metro,112468,40.3889,-80.7020
+40700,"Roseburg, OR",micro,111951,43.2863,-123.1545
+48060,"Watertown-Fort Drum, NY",metro,111540,43.9964,-76.0530
+33140,"Michigan City-La Porte, IN",metro,111294,41.5490,-86.7447
+42700,"Sebring, FL",metro,111122,27.3411,-81.3424
+38240,"Pinehurst-Southern Pines, NC",metro,110619,35.3083,-79.4927
+43320,"Show Low, AZ",micro,109946,35.3908,-110.3210
+13220,"Beckley, WV",metro,109940,37.9057,-81.1637
+25850,"Hermitage, PA",micro,107860,41.3000,-80.2528
+44980,"Sunbury, PA",micro,107788,40.8855,-76.7126
+23900,"Gettysburg, PA",metro,107594,39.8694,-77.2177
+29300,"LaGrange, GA-AL",micro,107097,32.9703,-85.2442
+48580,"Whitewater-Elkhorn, WI",micro,106127,42.6681,-88.5417
+34180,"Moses Lake, WA",micro,105727,47.2136,-119.4678
+28100,"Kankakee, IL",metro,105525,41.1395,-87.8611
+32390,"Massena-Ogdensburg, NY",micro,105488,44.4881,-75.0743
+44940,"Sumter, SC",metro,105067,33.9161,-80.3824
+24220,"Grand Forks, ND-MN",metro,105046,47.8359,-96.8427
+31860,"Mankato, MN",metro,104907,44.1548,-94.1478
+22540,"Fond du Lac, WI",metro,104669,43.7547,-88.4933
+27060,"Ithaca, NY",metro,104047,42.4530,-76.4735
+23460,"Gadsden, AL",metro,103886,34.0476,-86.0343
+10700,"Albertville, AL",micro,103537,34.3096,-86.3217
+43140,"Shelby-Kings Mountain, NC",micro,103325,35.3346,-81.5571
+16940,"Cheyenne, WY",metro,102938,41.2928,-104.6604
+37140,"Paducah, KY-IL",metro,102259,37.0942,-88.7171
+13020,"Bay City, MI",metro,102123,43.6997,-83.9787
+46020,"Truckee-Grass Valley, CA",micro,101911,39.2975,-120.7713
+40660,"Rome, GA",metro,101378,34.2637,-85.2137
+42940,"Sevierville, TN",micro,101342,35.7878,-83.5249
+19260,"Danville, VA",micro,101137,36.8119,-79.4001
+30620,"Lima, OH",metro,100881,40.7716,-84.1061
+14660,"Brainerd, MN",micro,100562,46.7673,-94.2239
+47020,"Victoria, TX",metro,99864,28.7315,-97.1970
+26300,"Hot Springs, AR",metro,99695,34.5789,-93.1469
+20220,"Dubuque, IA",metro,99381,42.4635,-90.8788
+41400,"Salem, OH",micro,99377,40.7701,-80.7785
+19500,"Decatur, IL",metro,99300,39.8602,-88.9615
+27600,"Jefferson, GA",micro,99265,34.1309,-83.5626
+16020,"Cape Girardeau, MO-IL",metro,99215,37.3259,-89.7626
+39480,"Putnam, CT",micro,98096,41.8424,-71.9727
+44340,"Statesboro, GA",micro,97977,32.3517,-81.7750
+10300,"Adrian, MI",micro,97779,41.8960,-84.0744
+18700,"Corvallis, OR",metro,97728,44.4939,-123.4247
+25740,"Helena, MT",metro,97153,46.7158,-112.1352
+14140,"Bluefield, WV-VA",micro,96138,37.2485,-81.3594
+24940,"Greenwood, SC",micro,95215,34.1908,-82.2967
+18980,"Cullman, AL",micro,94009,34.1319,-86.8693
+21820,"Fairbanks-College, AK",metro,93972,64.6705,-146.4961
+25840,"Hermiston-Pendleton, OR",micro,93721,45.5446,-119.0762
+19060,"Cumberland, MD-WV",micro,93640,39.5322,-78.8071
+35420,"New Philadelphia-Dover, OH",micro,92373,40.4474,-81.4712
+25980,"Hinesville, GA",metro,91870,31.7788,-81.5765
+18500,"Corning, NY",micro,91855,42.2667,-77.3855
+45180,"Talladega-Sylacauga, AL",micro,91764,33.1861,-86.1978
+38540,"Pocatello, ID",metro,91591,42.6929,-112.2290
+38210,"Pikeville, KY",micro,89122,37.4994,-82.5098
+13180,"Beaver Dam, WI",micro,89097,43.4296,-88.7019
+11980,"Athens, TX",micro,88595,32.2116,-95.8534
+31260,"Lufkin, TX",micro,88154,31.2519,-94.6111
+17220,"Clarksburg, WV",micro,88142,39.2884,-80.4315
+46380,"Ukiah, CA",micro,88122,39.4324,-123.4429
+16500,"Centralia, WA",micro,88062,46.5801,-122.3774
+24420,"Grants Pass, OR",metro,87867,42.3870,-123.5716
+37620,"Parkersburg-Vienna, WV",metro,87264,39.1415,-81.4604
+49780,"Zanesville, OH",micro,87014,39.9660,-81.9435
+48020,"Watertown-Fort Atkinson, WI",micro,86505,43.0138,-88.7740
+18020,"Columbus, IN",metro,85729,39.2058,-85.8980
+36020,"Oak Harbor, WA",micro,85657,48.1586,-122.6706
+32940,"Meridian, MS",micro,85419,32.2197,-88.6704
+24500,"Great Falls, MT",metro,85029,47.3166,-111.3503
+40780,"Russellville, AR",micro,84932,35.1996,-93.2528
+29020,"Kokomo, IN",metro,83904,40.4835,-86.1141
+44660,"Stillwater, OK",micro,83889,36.0792,-96.9753
+26660,"Huntsville, TX",micro,83842,30.7432,-95.5698
+42860,"Seneca, SC",micro,83775,34.7488,-83.0615
+33220,"Midland, MI",metro,83754,43.6482,-84.3794
+36700,"Orangeburg, SC",micro,83177,33.4361,-80.8029
+26860,"Indiana, PA",micro,82878,40.6514,-79.0875
+29860,"Laurel, MS",micro,82281,31.8255,-89.1481
+32740,"Meadville, PA",micro,81792,41.6879,-80.1078
+31820,"Manitowoc, WI",micro,81710,44.1561,-87.5774
+25720,"Heber, UT",micro,81655,40.6992,-111.0204
+48980,"Wilson, NC",micro,81150,35.7004,-77.9216
+47700,"Warsaw, IN",micro,80892,41.2443,-85.8616
+36660,"Opelousas, LA",micro,80765,30.5834,-91.9893
+33910,"Monticello, NY",micro,80586,41.7200,-74.7716
+16220,"Casper, WY",metro,80526,42.9776,-106.7682
+21300,"Elmira, NY",metro,80415,42.1487,-76.7525
+28580,"Key West-Key Largo, FL",micro,80406,25.5861,-81.0226
+40090,"Rifle, CO",micro,80099,39.5095,-107.6671
+42620,"Searcy, AR",micro,80085,35.2551,-91.7530
+28300,"Keene, NH",micro,78269,42.9255,-72.2482
+38820,"Port Angeles, WA",micro,78202,48.1109,-123.8899
+10140,"Aberdeen, WA",micro,78144,47.1121,-123.8267
+38460,"Plattsburgh, NY",micro,78138,44.7527,-73.7056
+20180,"DuBois, PA",micro,78100,41.0069,-78.4777
+24260,"Grand Island, NE",metro,78076,41.0839,-98.3742
+23180,"Frankfort, KY",micro,77874,38.1214,-84.9332
+37260,"Palatka, FL",micro,77734,29.5939,-81.7320
+17060,"Chillicothe, OH",micro,76429,39.3239,-83.0595
+33500,"Minot, ND",metro,75694,48.3202,-101.1980
+36460,"Olean, NY",micro,75390,42.2391,-78.6623
+43060,"Shawnee, OK",micro,75102,35.2114,-96.9570
+22300,"Findlay, OH",micro,75034,41.0002,-83.6659
+26020,"Hobbs, NM",micro,74749,32.7957,-103.4133
+12180,"Auburn, NY",micro,74365,43.0085,-76.5746
+39500,"Quincy, IL-MO",micro,74146,40.0272,-91.3898
+29380,"Lake City, FL",micro,74094,30.2217,-82.6234
+22840,"Fort Payne, AL",micro,74085,34.4609,-85.8040
+49220,"Wisconsin Rapids-Marshfield, WI",micro,74060,44.4614,-90.0388
+24620,"Greeneville, TN",micro,73831,36.1795,-82.8475
+28180,"Kapaa, HI",micro,73400,22.0120,-159.7060
+45620,"Thomasville, GA",micro,72958,30.8630,-84.0582
+34340,"Mount Airy, NC",micro,72287,36.4154,-80.6865
+43740,"Somerset, PA",micro,72004,39.9813,-79.0285
+37060,"Oxford, MS",micro,71972,34.2211,-89.5846
+44620,"Stevens Point-Plover, WI",micro,71943,44.4762,-89.4981
+11940,"Athens, TN",micro,71590,35.4520,-84.6827
+39020,"Portsmouth, OH",micro,71365,38.8149,-82.9987
+19180,"Danville, IL",micro,71259,40.1868,-87.7268
+43220,"Shelton, WA",micro,71165,47.3508,-123.1731
+24640,"Greenfield, MA",micro,70698,42.5845,-72.5918
+24180,"Granbury, TX",micro,70501,32.4301,-97.8317
+33980,"Morehead City, NC",micro,70469,34.8583,-76.5359
+14940,"Brigham City, UT-ID",micro,70405,41.6226,-113.0603
+10460,"Alamogordo, NM",micro,70368,32.6156,-105.7513
+28900,"Klamath Falls, OR",micro,70274,42.6838,-121.6462
+41820,"Sanford, NC",micro,70258,35.4763,-79.1721
+38220,"Pine Bluff, AR",micro,70211,34.1211,-92.0420
+22060,"Faribault-Northfield, MN",micro,69939,44.3508,-93.2985
+39940,"Rexburg, ID",micro,69380,44.1428,-111.5081
+46100,"Tullahoma-Manchester, TN",micro,69339,35.4467,-86.1343
+10620,"Albemarle, NC",micro,68830,35.3104,-80.2544
+23700,"Gallup, NM",micro,68119,35.5841,-108.2533
+32100,"Marquette, MI",micro,68064,46.6566,-87.5840
+22100,"Farmington, MO",micro,67809,37.8107,-90.4739
+17340,"Clearlake, CA",micro,67772,39.1080,-122.7452
+37020,"Owosso, MI",micro,67681,42.9515,-84.1464
+43700,"Somerset, KY",micro,67384,37.1074,-84.5770
+32060,"Marion-Herrin, IL",micro,67225,37.7304,-88.9300
+18060,"Columbus, MS",micro,67144,33.2511,-88.5063
+16260,"Cedar City, UT",micro,67141,37.9093,-113.3067
+35340,"New Iberia, LA",micro,66846,29.6060,-91.8427
+34780,"Muskogee, OK",micro,66708,35.6176,-95.3839
+12660,"Baraboo, WI",micro,66652,43.4280,-89.9433
+31980,"Marion, IN",micro,66524,40.5158,-85.6549
+40100,"Rio Grande City-Roma, TX",micro,66319,26.5309,-98.7402
+18900,"Crossville, TN",micro,66300,35.9524,-84.9948
+35900,"North Wilkesboro, NC",micro,66233,36.2089,-81.1661
+14100,"Bloomsburg-Berwick, PA",micro,66193,41.0455,-76.4043
+39980,"Richmond, IN",micro,66169,39.8631,-85.0067
+34860,"Nacogdoches, TX",micro,66035,31.6206,-94.6202
+34680,"Murrells Inlet, SC",micro,65912,33.4175,-79.2963
+22580,"Forest City, NC",micro,65745,35.4027,-81.9196
+31940,"Marinette, WI-MI",micro,65515,45.4353,-87.7692
+30300,"Lewiston, ID-WA",metro,65450,46.2517,-116.9250
+17580,"Clovis, NM",micro,65270,34.2216,-103.4312
+29060,"Laconia, NH",micro,65147,43.5191,-71.4254
+32020,"Marion, OH",micro,65115,40.5880,-83.1688
+34380,"Mount Pleasant, MI",micro,64691,43.6452,-84.8394
+39780,"Red Bluff, CA",micro,64665,40.1262,-122.2323
+34540,"Mount Vernon, OH",micro,64002,40.4036,-82.4224
+18300,"Coos Bay-North Bend, OR",micro,63992,43.1859,-124.0941
+48200,"Waynesville, NC",micro,63369,35.5589,-82.9813
+40740,"Roswell, NM",micro,63364,33.3616,-104.4698
+37580,"Paris, TX",micro,63319,33.6464,-95.2951
+11900,"Athens, OH",micro,63197,39.3328,-82.0459
+32300,"Martinsville, VA",micro,63091,36.6825,-79.8726
+40260,"Roanoke Rapids, NC",micro,63025,36.3206,-77.5428
+25770,"Hemlock Farms, PA",micro,62808,41.3259,-75.0315
+16100,"Carlsbad-Artesia, NM",micro,62509,32.4578,-104.3064
+47460,"Walla Walla, WA",metro,62361,46.2546,-118.4804
+44260,"Starkville, MS",micro,62063,33.5146,-89.0775
+21420,"Enid, OK",metro,61779,36.3781,-97.7887
+15660,"Calhoun, GA",micro,61701,34.5097,-84.8739
+17500,"Clewiston, FL",micro,61546,26.7392,-81.1840
+26740,"Hutchinson, KS",micro,61539,37.9482,-98.0783
+22260,"Fergus Falls, MN",micro,61041,46.4057,-95.7146
+44780,"Sturgis, MI",micro,60968,41.9115,-85.5229
+36580,"Oneonta, NY",micro,60589,42.6298,-75.0288
+20140,"Dublin, GA",micro,60351,32.5304,-82.8566
+26460,"Hudson, NY",micro,60168,42.2477,-73.6267
+28680,"Kingsland, GA",micro,60143,30.9134,-81.6420
+36620,"Ontario, OR-ID",micro,60085,43.2259,-117.6199
+37300,"Palestine, TX",micro,59805,31.8413,-95.6617
+40860,"Rutland, VT",micro,59653,43.6124,-73.0603
+12740,"Barre, VT",micro,59652,44.2750,-72.6094
+42380,"Sayre, PA",micro,59600,41.7915,-76.5021
+38100,"Picayune, MS",micro,59363,30.7748,-89.5869
+41460,"Salina, KS",micro,59121,38.9646,-97.6634
+20580,"Eagle Pass, TX",metro,58823,28.7298,-100.3167
+23380,"Fremont, OH",micro,58655,41.3553,-83.1428
+16180,"Carson City, NV",metro,58571,39.1531,-119.7474
+12860,"Batavia, NY",micro,58416,43.0009,-78.1928
+31930,"Marietta, OH",micro,58389,39.4507,-81.4906
+23500,"Gaffney, SC",micro,58275,35.0498,-81.6076
+35940,"Norwalk, OH",micro,58250,41.1451,-82.5946
+28260,"Kearney, NE",micro,57962,40.7386,-99.0318
+48180,"Waycross, GA",micro,57670,31.1331,-82.3687
+37220,"Pahrump, NV",micro,57336,37.9659,-116.4590
+25775,"Henderson, KY",micro,57184,37.6771,-87.6262
+18620,"Corsicana, TX",micro,57181,32.0433,-96.4764
+34420,"Mount Pleasant, TX",micro,57076,33.1321,-94.9035
+14700,"Branson, MO",micro,57001,36.6498,-93.0428
+19220,"Danville, KY",micro,56985,37.5078,-84.7357
+21460,"Enterprise, AL",micro,56953,31.4023,-85.9896
+20420,"Durango, CO",micro,56898,37.2874,-107.8397
+21220,"Elko, NV",micro,56682,40.9061,-115.5546
+47660,"Warrensburg, MO",micro,56670,38.7415,-93.8119
+23980,"Glasgow, KY",micro,56224,36.9676,-85.8155
+28820,"Kinston, NC",micro,55837,35.2401,-77.6355
+21900,"Fairmont, WV",micro,55584,39.5058,-80.2434
+43180,"Shelbyville, TN",micro,55273,35.5137,-86.4583
+14380,"Boone, NC",micro,54786,36.2354,-81.7099
+35020,"Natchez, MS-LA",micro,54722,31.5429,-91.3825
+45660,"Tiffin, OH",micro,54522,41.1200,-83.1275
+36180,"Ocean Pines, MD",micro,54459,38.2221,-75.3099
+22780,"Fort Leonard Wood, MO",micro,54442,37.8248,-92.2070
+41760,"Sandpoint, ID",micro,54420,48.3246,-116.6274
+20780,"Edwards, CO",micro,54291,39.6270,-106.6952
+42460,"Scottsboro, AL",micro,54281,34.7641,-85.9801
+44580,"Sterling, IL",micro,54121,41.7507,-89.9110
+12780,"Bartlesville, OK",micro,54037,36.7044,-95.9063
+28500,"Kerrville, TX",micro,54037,30.0536,-99.3747
+37740,"Payson, AZ",micro,53801,33.7896,-110.8119
+27380,"Jacksonville, TX",micro,53337,31.8439,-95.1563
+43760,"Sonora, CA",micro,53160,38.0214,-119.9647
+20060,"Douglas, GA",micro,52861,31.4613,-82.8681
+32620,"McComb, MS",micro,52640,31.1480,-90.2502
+11740,"Ashland, OH",micro,52523,40.8433,-82.2701
+16060,"Carbondale, IL",micro,52501,37.7861,-89.3812
+38420,"Platteville, WI",micro,52446,42.8700,-90.6942
+24100,"Gloversville, NY",micro,52216,43.1156,-74.4237
+24820,"Greenville, OH",micro,51520,40.1313,-84.6213
+40300,"Rochelle, IL",micro,51399,42.0419,-89.3202
+20460,"Durant, OK",micro,51367,33.9640,-96.2651
+45700,"Tifton, GA",micro,51237,31.5927,-83.5730
+23820,"Gardnerville Ranchos, NV-CA",micro,51154,38.7347,-119.7143
+13940,"Blackfoot, ID",micro,51153,43.2164,-112.3992
+35440,"Newport, OR",micro,50636,44.6411,-123.9112
+49100,"Winona, MN",micro,50523,43.9814,-91.7770
+18460,"Cornelia, GA",micro,50416,34.6344,-83.5259
+11220,"Amsterdam, NY",micro,50046,42.9009,-74.4354
+15860,"Cañon City, CO",micro,50039,38.4552,-105.4250
+35700,"Nogales, AZ",micro,50020,31.5257,-110.8452
+43460,"Sikeston, MO",micro,49978,36.9428,-89.4276
+37120,"Ozark, AL",micro,49912,31.4307,-85.6095
+15620,"Cadillac, MI",micro,49719,44.3287,-85.3264
+32380,"Mason City, IA",micro,49710,43.2137,-93.2743
+36340,"Oil City, PA",micro,49346,41.4007,-79.7658
+15420,"Burley, ID",micro,49308,42.3692,-113.6424
+35740,"Norfolk, NE",micro,49228,42.0431,-97.4880
+45140,"Tahlequah, OK",micro,49196,35.9044,-94.9968
+35220,"New Castle, IN",micro,49137,39.9296,-85.3974
+11620,"Ardmore, OK",micro,48910,34.2518,-97.2879
+21260,"Ellensburg, WA",micro,48803,47.1244,-120.6767
+39420,"Pullman, WA",micro,48512,46.9059,-117.5354
+34460,"Mount Sterling, KY",micro,48428,38.0396,-83.7477
+40820,"Ruston, LA",micro,48360,32.6018,-92.6623
+39860,"Red Wing, MN",micro,48195,44.4062,-92.7160
+23940,"Gillette, WY",micro,48145,44.1897,-105.5261
+43380,"Sidney, OH",micro,48065,40.3367,-84.2041
+28340,"Kendallville, IN",micro,47937,41.4047,-85.4173
+19620,"Del Rio, TX",micro,47835,29.8753,-101.1433
+23660,"Galesburg, IL",micro,47767,40.9309,-90.2138
+34220,"Moultrie, GA",micro,47438,31.1897,-83.7699
+37500,"Paragould, AR",micro,47411,36.1206,-90.5663
+42980,"Seymour, IN",micro,47370,38.9120,-86.0425
+13420,"Bemidji, MN",micro,47055,47.8795,-95.0050
+29980,"Lawrenceburg, TN",micro,46914,35.2205,-87.3965
+16660,"Charleston-Mattoon, IL",micro,46607,39.5137,-88.2208
+38500,"Plymouth, IN",micro,46599,41.3250,-86.2690
+18100,"Columbus, NE",micro,46583,41.5747,-97.3531
+43890,"Sparta, WI",micro,46572,43.9452,-90.6200
+34020,"Morgan City, LA",micro,46552,29.6293,-91.4638
+39960,"Rice Lake, WI",micro,46484,45.4372,-91.8529
+13340,"Bellefontaine, OH",micro,46302,40.3876,-83.7663
+32860,"Menomonie, WI",micro,46223,44.9478,-91.8976
+30380,"Lewistown, PA",micro,46127,40.6016,-77.6518
+17540,"Clinton, IA",micro,46002,41.8981,-90.5342
+17740,"Coldwater, MI",micro,45993,41.9185,-85.0669
+47540,"Wapakoneta, OH",micro,45909,40.5613,-84.2240
+18660,"Cortland, NY",micro,45850,42.5940,-76.0762
+43020,"Shawano, WI",micro,45759,44.8516,-88.7455
+25880,"Hillsdale, MI",micro,45738,41.9275,-84.6375
+25460,"Harrison, AR",micro,45654,36.0878,-93.1621
+49010,"Winchester, TN",micro,45579,35.1559,-86.0992
+13260,"Bedford, IN",micro,45568,38.8398,-86.4878
+16340,"Cedartown, GA",micro,45514,33.9960,-85.1883
+24330,"Grand Rapids, MN",micro,45404,47.4908,-93.6111
+10860,"Alice, TX",micro,45383,27.3597,-98.1572
+40620,"Rolla, MO",micro,45247,37.8663,-91.7904
+14710,"Brattleboro, VT",micro,45204,42.9953,-72.7219
+32000,"Marion, NC",micro,45198,35.6823,-82.0480
+31580,"Madisonville, KY",micro,45127,37.3111,-87.5422
+14220,"Bogalusa, LA",micro,44937,30.8521,-90.0463
+20820,"Effingham, IL",micro,44727,39.1551,-88.4379
+48820,"Willmar, MN",micro,44720,45.1527,-95.0050
+47820,"Washington, NC",micro,44670,35.4823,-76.8420
+33940,"Montrose, CO",micro,44591,38.4075,-108.2663
+12140,"Auburn, IN",micro,44535,41.3968,-85.0027
+23620,"Gainesville, TX",micro,44461,33.6392,-97.2103
+20340,"Duncan, OK",micro,44310,34.4814,-97.8556
+42740,"Sedalia, MO",micro,44254,38.7274,-93.2852
+15460,"Burlington, IA-IL",micro,44061,40.8638,-91.0700
+33300,"Milledgeville, GA",micro,44029,33.0595,-83.2555
+27540,"Jasper, IN",micro,44016,38.3733,-86.8734
+44500,"Stephenville, TX",micro,43911,32.2362,-98.2183
+32660,"McMinnville, TN",micro,43717,35.6782,-85.7773
+38620,"Ponca City, OK",micro,43490,36.8149,-97.1439
+32540,"McAlester, OK",micro,43320,34.9255,-95.7481
+23300,"Freeport, IL",micro,43220,42.3497,-89.6660
+26500,"Huntingdon, PA",micro,43001,40.4223,-77.9686
+34260,"Mountain Home, AR",micro,42982,36.2803,-92.3299
+16380,"Celina, OH",micro,42737,40.5353,-84.6321
+25780,"Henderson, NC",micro,42638,36.3655,-78.4054
+36380,"Okeechobee, FL",micro,42608,27.3856,-80.8874
+13660,"Big Rapids, MI",micro,42320,43.6353,-85.3328
+30260,"Lewisburg, PA",micro,42313,40.9622,-77.0555
+48940,"Wilmington, OH",micro,42301,39.4167,-83.8046
+21020,"Elizabeth City, NC",micro,42201,36.2652,-76.2607
+20900,"El Campo, TX",micro,42060,29.2785,-96.2297
+40460,"Rockingham, NC",micro,42041,35.0046,-79.7557
+38740,"Poplar Bluff, MO",micro,41904,36.7152,-90.4031
+15340,"Bucyrus, OH",micro,41896,40.8485,-82.9248
+34700,"Muscatine, IA",micro,41853,41.4838,-91.1187
+34140,"Moscow, ID",micro,41842,46.8189,-116.7310
+48780,"Williston, ND",micro,41767,48.3558,-103.5013
+46980,"Vicksburg, MS",micro,41759,32.3561,-90.8524
+10100,"Aberdeen, SD",micro,41583,45.5194,-98.7007
+40540,"Rock Springs, WY",micro,41267,41.6603,-108.8757
+10940,"Alma, MI",micro,41190,43.2923,-84.6047
+12380,"Austin, MN",micro,40971,43.6662,-92.7595
+10760,"Alexander City, AL",micro,40953,32.8633,-85.7996
+11820,"Astoria, OR",micro,40926,46.0245,-123.7050
+48460,"West Plains, MO",micro,40798,36.7744,-91.8874
+25580,"Hastings, NE",micro,40577,40.4046,-98.3491
+24740,"Greenville, MS",micro,40446,33.2732,-90.9444
+40940,"Safford, AZ",micro,40157,32.9318,-109.8783
+10820,"Alexandria, MN",micro,40120,45.9368,-95.4622
+29470,"Lake of the Woods, VA",micro,40083,38.2493,-78.0111
+26340,"Houghton, MI",micro,40028,47.3673,-88.3513
+32260,"Marshalltown, IA",micro,39890,42.0417,-92.9814
+21580,"Española, NM",micro,39832,36.5097,-106.6940
+42780,"Selinsgrove, PA",micro,39655,40.7554,-77.0730
+35140,"Newberry, SC",micro,39561,34.2899,-81.5997
+40180,"Riverton, WY",micro,39464,43.0548,-108.6089
+34660,"Murray, KY",micro,39421,36.6210,-88.2741
+14300,"Bonham, TX",micro,39265,33.5912,-96.1050
+19860,"Dickinson, ND",micro,39142,47.1194,-102.8079
+14720,"Breckenridge, CO",micro,39069,39.4753,-106.2016
+44860,"Sulphur Springs, TX",micro,39063,33.1490,-95.5654
+48220,"Weatherford, OK",micro,39059,35.4495,-98.9913
+38260,"Pittsburg, KS",micro,39008,37.5058,-94.8539
+14620,"Bradford, PA",micro,38984,41.8146,-78.5725
+25300,"Hannibal, MO",micro,38969,39.6641,-91.5793
+18820,"Crawfordsville, IN",micro,38954,40.0403,-86.8927
+46500,"Urbana, OH",micro,38820,40.1328,-83.7676
+12900,"Batesville, AR",micro,38785,35.7375,-91.5599
+15220,"Brownwood, TX",micro,38711,31.7641,-98.9985
+29660,"Laramie, WY",micro,38558,41.6655,-105.7219
+10220,"Ada, OK",micro,38528,34.7214,-96.6918
+44460,"Steamboat Springs, CO",micro,38451,40.5718,-107.8254
+15820,"Campbellsville, KY",micro,38407,37.3155,-85.4430
+15740,"Cambridge, OH",micro,38379,40.0567,-81.4979
+19580,"Defiance, OH",micro,38292,41.3217,-84.4864
+14780,"Brenham, TX",micro,38288,30.2151,-96.4103
+46860,"Vernal, UT",micro,38278,40.1259,-109.5177
+28620,"Kill Devil Hills, NC",micro,38245,35.6063,-75.7675
+20660,"Easton, MD",micro,38238,38.7483,-76.1785
+30280,"Lewisburg, TN",micro,38071,35.4683,-86.7659
+23340,"Fremont, NE",micro,38057,41.5770,-96.6459
+35460,"Newport, TN",micro,37889,35.9162,-83.1192
+24600,"Greencastle, IN",micro,37876,39.6655,-86.8534
+30820,"Lock Haven, PA",micro,37870,41.2395,-77.6290
+30900,"Logansport, IN",micro,37836,40.7538,-86.3552
+14180,"Blytheville, AR",micro,37828,35.7669,-90.0522
+15100,"Brookings, SD",micro,37635,44.3767,-96.7978
+23780,"Garden City, KS",micro,37505,38.0498,-100.7400
+36940,"Owatonna, MN",micro,37464,44.0152,-93.2361
+27300,"Jacksonville, IL",micro,37381,39.6940,-90.2850
+26540,"Huntington, IN",micro,37224,40.8264,-85.4786
+18740,"Coshocton, OH",micro,37188,40.2967,-81.9301
+11580,"Arcadia, FL",micro,37078,27.1906,-81.8063
+32460,"Mayfield, KY",micro,37050,36.7233,-88.6499
+47620,"Warren, PA",micro,37038,41.8343,-79.2982
+30060,"Lebanon, MO",micro,36943,37.6597,-92.5948
+20980,"El Dorado, AR",micro,36926,33.1682,-92.5981
+22190,"Fayetteville, TN",micro,36853,35.1428,-86.5934
+22700,"Fort Dodge, IA",micro,36838,42.4336,-94.1758
+38380,"Plainview, TX",micro,36700,34.0669,-101.5714
+19760,"DeRidder, LA",micro,36673,30.6450,-93.3403
+19540,"Decatur, IN",micro,36650,40.7457,-84.9361
+26780,"Hutchinson, MN",micro,36631,44.8217,-94.2723
+13540,"Bennington, VT",micro,36630,43.0353,-73.1115
+27220,"Jackson, WY-ID",micro,36587,44.0487,-110.4261
+21540,"Escanaba, MI",micro,36582,45.8052,-86.9019
+13060,"Bay City, TX",micro,36463,28.7748,-96.0015
+16460,"Centralia, IL",micro,36382,38.6482,-88.9204
+20540,"Dyersburg, TN",micro,36320,36.0523,-89.4046
+42420,"Scottsbluff, NE",micro,36272,41.6993,-103.7086
+47080,"Vidalia, GA",micro,36180,32.1542,-82.4114
+34500,"Mount Vernon, IL",micro,36147,38.3008,-88.9242
+15580,"Butte-Silver Bow, MT",micro,36118,45.8962,-112.6601
+35060,"Natchitoches, LA",micro,36089,31.7325,-93.0825
+42300,"Sault Ste. Marie, MI",micro,36081,46.3218,-84.5206
+47180,"Vincennes, IN",micro,35652,38.6884,-87.4204
+19810,"Detroit Lakes, MN",micro,35497,46.9376,-95.7418
+36900,"Ottumwa, IA",micro,35210,41.0313,-92.4095
+42820,"Selma, AL",micro,35140,32.3335,-87.1144
+38700,"Pontiac, IL",micro,35057,40.8944,-88.5529
+15020,"Brookhaven, MS",micro,35012,31.5352,-90.4536
+33380,"Minden, LA",micro,34948,32.7322,-93.3398
+24900,"Greenwood, MS",micro,34912,33.4913,-90.1136
+21380,"Emporia, KS",micro,34838,38.3821,-96.3593
+11420,"Angola, IN",micro,34799,41.6435,-85.0024
+18420,"Corinth, MS",micro,34569,34.8866,-88.5811
+45340,"Taos, NM",micro,34564,36.5772,-105.6389
+37940,"Peru, IN",micro,34487,40.7728,-86.0442
+11680,"Arkansas City-Winfield, KS",micro,34382,37.2345,-96.8372
+14820,"Brevard, NC",micro,34211,35.2101,-82.8167
+47780,"Washington, IN",micro,34209,38.6961,-87.0769
+37800,"Pella, IA",micro,34192,41.3314,-93.0939
+19980,"Dodge City, KS",micro,33993,37.6885,-99.8847
+35820,"North Platte, NE",micro,33972,41.1413,-100.6974
+39040,"Port Townsend, WA",micro,33970,47.8057,-123.5271
+37950,"Petoskey, MI",micro,33775,45.5901,-84.9868
+45980,"Troy, AL",micro,33688,31.7987,-85.9416
+15700,"Cambridge, MD",micro,33628,38.4292,-76.0474
+31680,"Malvern, AR",micro,33451,34.3152,-92.9441
+45380,"Taylorville, IL",micro,33443,39.5455,-89.2796
+11140,"Americus, GA",micro,33394,32.0984,-84.2243
+23140,"Frankfort, IN",micro,33322,40.3059,-86.4776
+29900,"Laurinburg, NC",micro,33322,34.8400,-79.4773
+31500,"Madison, IN",micro,33279,38.7836,-85.4401
+32280,"Martin, TN",micro,33261,36.3036,-88.7212
+43260,"Sheridan, WY",micro,33241,44.7814,-106.8812
+19940,"Dixon, IL",micro,32914,41.7474,-89.2994
+15900,"Canton, IL",micro,32901,40.4652,-90.2023
+37540,"Paris, TN",micro,32896,36.3253,-88.3003
+42900,"Seneca Falls, NY",micro,32883,42.7823,-76.8271
+13300,"Beeville, TX",micro,32515,28.4161,-97.7426
+27700,"Jesup, GA",micro,32481,31.5478,-81.9124
+40770,"Russellville, AL",micro,32449,34.4420,-87.8428
+25200,"Hailey, ID",micro,32436,43.3255,-114.1973
+22800,"Fort Madison, IA",micro,32306,40.6476,-91.4772
+27940,"Juneau, AK",micro,31609,58.3729,-134.1784
+17650,"Cody, WY",micro,31171,44.4924,-109.5936
+33420,"Mineral Wells, TX",micro,30791,32.7522,-98.3180
+47340,"Wabash, IN",micro,30713,40.8437,-85.7952
+27020,"Iron Mountain, MI-WI",micro,30575,45.9477,-88.0810
+13700,"Big Spring, TX",micro,30504,32.3034,-101.4387
+10660,"Albert Lea, MN",micro,30440,43.6742,-93.3503
+33060,"Miami, OK",micro,30438,36.8358,-94.8027
+28780,"Kingsville, TX",micro,30315,27.4387,-97.6606
+29780,"Las Vegas, NM",micro,30311,35.6441,-104.8630
+22820,"Fort Morgan, CO",micro,30306,40.2621,-103.8072
+24980,"Grenada, MS",micro,30222,33.6380,-89.7146
+46460,"Union City, TN",micro,30067,36.3619,-89.1481
+32700,"McPherson, KS",micro,30064,38.3958,-97.6475
+41260,"St. Marys, PA",micro,29926,41.4273,-78.6539
+28860,"Kirksville, MO",micro,29824,40.2845,-92.5651
+47980,"Watertown, SD",micro,29562,44.9663,-97.1988
+34300,"Mountain Home, ID",micro,29465,43.3947,-115.4712
+43940,"Spearfish, SD",micro,29459,44.3485,-103.8064
+12460,"Bainbridge, GA",micro,29432,30.8806,-84.5839
+25700,"Hays, KS",micro,29075,38.9146,-99.3173
+23680,"Gallipolis, OH",micro,29072,38.8170,-82.3017
+31220,"Ludington, MI",micro,29040,43.9572,-86.4429
+46780,"Van Wert, OH",micro,29013,40.8555,-84.5858
+10980,"Alpena, MI",micro,28853,44.8950,-83.4266
+47920,"Washington Court House, OH",micro,28552,39.5552,-83.4619
+23240,"Fredericksburg, TX",micro,28527,30.3251,-98.9418
+45580,"Thomaston, GA",micro,28500,32.8818,-84.2923
+17380,"Cleveland, MS",micro,28262,33.7991,-90.8841
+45000,"Susanville, CA",micro,28117,40.7153,-120.6212
+10480,"Alamosa, CO",micro,27896,37.3226,-105.7742
+45740,"Toccoa, GA",micro,27854,34.5536,-83.2906
+43500,"Silver City, NM",micro,27252,32.7321,-108.3815
+30660,"Lincoln, IL",micro,27182,40.1293,-89.3653
+21180,"Elkins, WV",micro,26882,38.7811,-79.8678
+21640,"Eufaula, AL-GA",micro,26861,31.8673,-85.3350
+28380,"Kennett, MO",micro,26855,36.1530,-90.0623
+24700,"Greensburg, IN",micro,26576,39.3060,-85.4998
+18860,"Crescent City, CA",micro,26410,41.7499,-123.9810
+15780,"Camden, AR",micro,26363,33.5675,-92.7082
+45520,"The Dalles, OR",micro,26310,45.1645,-121.1651
+36840,"Ottawa, KS",micro,26299,38.5580,-95.2790
+30420,"Lexington, NE",micro,26255,40.7568,-99.8220
+31380,"Macomb, IL",micro,25916,40.4558,-90.6790
+33580,"Mitchell, SD",micro,25913,43.8261,-98.0217
+29260,"La Grande, OR",micro,25900,45.3041,-117.9991
+21980,"Fallon, NV",micro,25851,39.5377,-118.2642
+30180,"Le Mars, IA",micro,25697,42.7376,-96.2160
+32140,"Marshall, MN",micro,25684,44.4092,-95.8473
+35580,"New Ulm, MN",micro,25517,44.2465,-94.7336
+19700,"Deming, NM",micro,25407,32.1845,-107.7472
+44900,"Summerville, GA",micro,25300,34.4742,-85.3453
+33900,"Monticello, IN",micro,25164,40.7510,-86.8643
+46620,"Uvalde, TX",micro,24963,29.3503,-99.7684
+24460,"Great Bend, KS",micro,24790,38.4812,-98.7678
+11060,"Altus, OK",micro,24764,34.5940,-99.4122
+33020,"Mexico, MO",micro,24528,39.2145,-91.8434
+33620,"Moberly, MO",micro,24513,39.4392,-92.4930
+26220,"Hood River, OR",micro,23720,45.5118,-121.6560
+49460,"Yankton, SD",micro,23635,43.0066,-97.3884
+18220,"Connersville, IN",micro,23533,39.6397,-85.1850
+21740,"Evanston, WY-UT",micro,23415,41.4121,-110.7610
+32180,"Marshall, MO",micro,23265,39.1358,-93.2042
+47420,"Wahpeton, ND-MN",micro,23019,46.2940,-96.7907
+33180,"Middlesborough, KY",micro,22829,36.7289,-83.6807
+15060,"Brookings, OR",micro,22621,42.4664,-124.2109
+49380,"Worthington, MN",micro,22338,43.6777,-95.7631
+21120,"Elk City, OK",micro,22159,35.2706,-99.6901
+31620,"Magnolia, AR",micro,21894,33.2230,-93.2328
+20300,"Dumas, TX",micro,21891,35.8357,-101.8905
+36820,"Oskaloosa, IA",micro,21880,41.3308,-92.6364
+22620,"Forrest City, AR",micro,21800,35.0228,-90.7515
+37420,"Pampa, TX",micro,21786,35.6174,-100.8106
+13100,"Beatrice, NE",micro,21711,40.2552,-96.6835
+36830,"Othello, WA",micro,21488,47.0112,-118.5129
+27420,"Jamestown, ND",micro,21414,46.9722,-98.9561
+47240,"Vineyard Haven, MA",micro,21219,41.3810,-70.7015
+30580,"Liberal, KS",micro,21073,37.1810,-100.8553
+11660,"Arkadelphia, AR",micro,20938,34.0533,-93.1762
+23190,"Franklin, KY",micro,20788,36.7409,-86.5818
+39220,"Price, UT",micro,20680,39.6733,-110.5885
+44540,"Sterling, CO",micro,20654,40.7281,-103.0905
+38180,"Pierre, SD",micro,20588,44.4049,-100.4848
+44740,"Storm Lake, IA",micro,20449,42.7415,-95.1414
+25100,"Guymon, OK",micro,20322,36.7463,-101.4839
+16140,"Carroll, IA",micro,20303,42.0395,-94.8676
+32340,"Maryville, MO",micro,20174,40.3611,-94.8831
+39700,"Raymondville, TX",micro,19971,26.4819,-97.5947
+17260,"Clarksdale, MS",micro,19849,34.2303,-90.6040
+40760,"Ruidoso, NM",micro,19844,33.7408,-105.4498
+49260,"Woodward, OK",micro,19827,36.4256,-99.2737
+14420,"Borger, TX",micro,19633,35.8370,-101.3627
+26700,"Huron, SD",micro,19624,44.4183,-98.2794
+38920,"Port Lavaca, TX",micro,19599,28.4417,-96.5796
+21860,"Fairmont, MN",micro,19440,43.6772,-94.5471
+31060,"Los Alamos, NM",micro,19407,35.8700,-106.3080
+18380,"Cordele, GA",micro,19237,31.9203,-83.7565
+11380,"Andrews, TX",micro,18914,32.3123,-102.6402
+25820,"Hereford, TX",micro,18626,34.9408,-102.6076
+13860,"Bishop, CA",micro,18158,36.5622,-117.4042
+44020,"Spirit Lake, IA",micro,18077,43.3896,-95.1961
+49080,"Winnemucca, NV",micro,17267,41.4079,-118.1276
+22340,"Fitzgerald, GA",micro,17099,31.7306,-83.1630
+12520,"Baker City, OR",micro,16658,44.7034,-117.6919
+43980,"Spencer, IA",micro,16202,43.0812,-95.1499
+11860,"Atchison, KS",micro,16172,39.5325,-95.3134
+43660,"Snyder, TX",micro,16162,32.7444,-100.9133
+46820,"Vermillion, SD",micro,15031,42.9162,-96.9805
+34880,"Nantucket, MA",micro,14758,41.2934,-70.1022
+45020,"Sweetwater, TX",micro,14117,32.3123,-100.4181
+49820,"Zapata, TX",micro,13753,26.9970,-99.1826
+28540,"Ketchikan, AK",micro,13549,55.4499,-131.1067
+46900,"Vernon, TX",micro,12481,34.0849,-99.2424
+45880,"Town of Pecos, TX",micro,12138,31.3084,-103.7127
