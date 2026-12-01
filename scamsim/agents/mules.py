@@ -74,6 +74,9 @@ class MulesPlugin(Plugin):
         phones = np.where(shared, CONTROLLER_PHONE + new.network, MULE_PHONE + own)
         ctx.world.accounts.set_phone(new.account, phones)
         self.own_index = {int(a): i for i, a in enumerate(new.account.tolist())}
+        # Which accounts the controller runs (decided once per mule).
+        run_new = ctx.rng.random(len(new)) < s.controlled_new
+        self.controlled: set[int] = set(new.account[run_new].tolist())
         self.new_accounts = new
         self.roster = replace(new)  # grows in link and at the first step; `new` is never changed
         opened = -ctx.rng.integers(30, 2_000, size=s.cashout_accounts)
@@ -90,6 +93,8 @@ class MulesPlugin(Plugin):
         self.people = people
         recruits = recruit_customers(people, self.total, cfg.days, ctx.rng)
         recruits.network = ctx.rng.integers(0, self.networks, size=len(recruits))
+        run = ctx.rng.random(len(recruits)) < SETTINGS.controlled_recruited
+        self.controlled |= set(recruits.account[run].tolist())
         self.roster.add(recruits)
         self.elsewhere = ctx.world.accounts.ids(kind=AccountKind.PERSON_ELSEWHERE)
         if len(self.elsewhere) == 0:
@@ -138,6 +143,8 @@ class MulesPlugin(Plugin):
             )
         )
         rec.network = ctx.rng.integers(0, self.networks, size=len(rec))
+        run = ctx.rng.random(len(rec)) < SETTINGS.controlled_recruited
+        self.controlled |= set(rec.account[run].tolist())
         self.roster.add(rec)
         more = inbound_schedule(rec, self.elsewhere, ctx.rng)
         merged = tuple(np.concatenate([a, b]) for a, b in zip(self.inbound, more, strict=True))
@@ -159,7 +166,8 @@ class MulesPlugin(Plugin):
         rows = np.repeat(live, ctx.rng.poisson(0.5, size=len(live)))
         ts = ctx.day_start + ctx.rng.integers(8 * HOUR, 23 * HOUR, size=len(rows))
         # Often the controller logs in from their own device and address; otherwise the mule does.
-        by_controller = ctx.rng.random(len(rows)) < SETTINGS.controller_logins_new
+        controlled = np.isin(r.account[rows], list(self.controlled))
+        by_controller = controlled & (ctx.rng.random(len(rows)) < SETTINGS.controller_login_rate)
         net = r.network[rows]
         device = np.where(by_controller, CONTROLLER_DEVICE + net, MULE_DEVICE + rows)
         ip = np.where(by_controller, CONTROLLER_IP + net, MULE_IP + rows)
@@ -230,8 +238,7 @@ class MulesPlugin(Plugin):
             ts = max(due, ctx.start)
             # Before moving money the account is logged in to, often by the controller.
             is_new = mule in self.own_index
-            share = s.controller_logins_new if is_new else s.controller_logins_recruited
-            if rng.random() < share:
+            if mule in self.controlled and rng.random() < s.controller_login_rate:
                 net = network[mule]
                 rows.append(
                     (

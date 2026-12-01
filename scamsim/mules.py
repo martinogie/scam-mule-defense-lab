@@ -89,8 +89,10 @@ class MuleSettings:
     network_phone_share: float = (
         0.3  # accounts opened for muling, registered with the network's phone
     )
-    controller_logins_new: float = 0.6  # their logins made from the controller's device and address
-    controller_logins_recruited: float = 0.2  # recruits mostly log in from their own devices
+    # Whether the controller runs an account is decided once per mule (not per payment):
+    controlled_new: float = 0.70  # accounts opened for muling, run from the controller's device
+    controlled_recruited: float = 0.08  # recruits and former job-scam victims: mostly their own
+    controller_login_rate: float = 0.9  # of a controlled account's logins, from the controller
 
 
 SETTINGS = MuleSettings()

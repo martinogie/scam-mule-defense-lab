@@ -284,3 +284,13 @@ def test_honest_accounts_also_get_money_from_many_senders(run: dict[str, Any]) -
             senders.setdefault(a, set()).add(payer)
     assert senders
     assert max(len(v) for v in senders.values()) >= 3  # a landlord with several tenants
+
+
+def test_controllers_run_most_accounts_opened_for_muling_but_few_recruits() -> None:
+    config = replace(load_config("dev"), customers=50_000, businesses=2_500, months=24)
+    mules = MulesPlugin()
+    Simulation(config, [CustomersPlugin(), OutsidePlugin(), mules]).run(MemorySink(), days=0)
+    r = mules.roster
+    run_by_controller = np.isin(r.account, list(mules.controlled))
+    assert 0.6 < run_by_controller[r.kind == NEW].mean() < 0.8  # decided once per mule
+    assert run_by_controller[r.kind == RECRUITED].mean() < 0.2

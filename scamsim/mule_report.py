@@ -110,6 +110,7 @@ def signal_lines(
     genuine: np.ndarray,
     mules: np.ndarray,
     roles: dict[str, set[int]] | None = None,
+    mule_kinds: np.ndarray | None = None,
 ) -> list[str]:
     """Shared identifiers and the many-senders rule, genuine customers next to mules."""
     logins = np.concatenate(sink.logins) if sink.logins else np.empty((0, 3), np.int64)
@@ -134,6 +135,24 @@ def signal_lines(
     any_g = np.isin(genuine, list(by_phone | by_device | by_ip)).mean() if len(genuine) else 0
     any_m = np.isin(mules, list(by_phone | by_device | by_ip)).mean() if len(mules) else 0
     lines.append(f"  {'any of these':<55} {any_g:15.1%} {any_m:9.1%}")
+    if mule_kinds is not None and len(mules):
+        lines += [
+            "",
+            f"  {'Mules by type':<28} {'share of mules':>14} {'phone':>7} {'device':>7} {'home IP':>8} {'any':>6}",
+        ]
+        groups = [(name, mules[mule_kinds == k]) for k, name in enumerate(KIND_NAMES)] + [
+            ("all mules", mules)
+        ]
+        for name, g in groups:
+
+            def rate(found: set[int], g: np.ndarray = g) -> float:
+                return float(np.isin(g, list(found)).mean()) if len(g) else 0.0
+
+            share = len(g) / len(mules)
+            lines.append(
+                f"  {name:<28} {share:14.0%} {rate(by_phone):7.0%} {rate(by_device):7.0%} "
+                f"{rate(by_ip):8.0%} {rate(by_phone | by_device | by_ip):6.0%}   ({len(g)} mules)"
+            )
     # The many-senders rule.
     inc = np.concatenate(sink.incoming) if sink.incoming else np.empty((0, 2), np.int64)
     at_bank = np.isin(
@@ -254,7 +273,9 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
             "online sellers": set(people.account[b.seller].tolist()),
             "event organisers": set(b.organisers),
         }
-        print("\n".join(signal_lines(signals, world, genuine, used, roles)))
+        kind_of = dict(zip(r.account.tolist(), r.kind.tolist(), strict=True))
+        kinds = np.array([kind_of[int(a)] for a in used.tolist()], dtype=np.int64)
+        print("\n".join(signal_lines(signals, world, genuine, used, roles, kinds)))
 
     return run_heavy_job(f"mule review ({config.name})", work, now)
 
