@@ -15,6 +15,9 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     # Writes the labelling spreadsheet (with dropdown lists) and reads the labels back.
     "openpyxl>=3.1",
+    # Lists of common US first names, last names and company endings, for fake customer and
+    # business names (hard rule 6: no real people). The lock file pins the version, so names repeat.
+    "faker>=37",
     # Fast arrays: scamsim simulates ordinary customers in bulk, a whole day at a time (ADR 0007).
     "numpy>=2.2",
     # Reads text and tables (with page numbers) from report PDFs: FBI IC3, FTC.

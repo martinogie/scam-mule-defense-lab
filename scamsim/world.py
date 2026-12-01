@@ -33,10 +33,23 @@ NAMESPACE_SIZE = 10**12  # room for a trillion accounts per plug-in
 PREFIX = re.compile(r"[A-Z]{1,3}")
 
 
+NEVER = np.iinfo(np.int64).max  # "closed_day" of an account that stays open
+
+
 class AccountKind(IntEnum):
     CUSTOMER = 0  # a retail customer's account at the simulated bank
     BUSINESS = 1  # a small business's account at the simulated bank
-    EXTERNAL = 2  # an account at another bank: where most scam money ends up
+    EXTERNAL = 2  # another bank's account, role not described: where most scam money ends up
+    # Accounts at other banks with a known role (Phase 2 step 2), e.g. so payees can be billers:
+    PERSON_ELSEWHERE = 3  # a private person banking elsewhere (friends, family, staff)
+    BILLER = 4  # utilities, phone, insurance, card issuers, landlords
+    MERCHANT = 5  # shops and online stores paid by card
+    EMPLOYER = 6  # employers banking elsewhere, paying salaries in
+    SUPPLIER = 7  # businesses' suppliers banking elsewhere
+
+    @property
+    def at_this_bank(self) -> bool:
+        return self in (AccountKind.CUSTOMER, AccountKind.BUSINESS)
 
 
 def prefix_code(prefix: str) -> int:
@@ -78,6 +91,7 @@ class Accounts:
         self._kind = np.empty(capacity, dtype=np.int8)
         self._opened_day = np.empty(capacity, dtype=np.int64)
         self._owner = np.empty(capacity, dtype=np.int16)
+        self._closed_day = np.empty(capacity, dtype=np.int64)
         self._owners: dict[str, int] = {}  # plug-in name -> prefix code
         self._owner_names: list[str] = []
         self._opened: dict[str, int] = {}  # plug-in name -> accounts opened so far
@@ -96,9 +110,19 @@ class Accounts:
         self._opened[name] = 0
 
     def open(
-        self, count: int, kind: AccountKind, opened_day: int | Int64Array, owner: str
+        self,
+        count: int,
+        kind: AccountKind,
+        opened_day: int | Int64Array,
+        owner: str,
+        closed_day: int | Int64Array = NEVER,
     ) -> Int64Array:
-        """Open `count` accounts numbered from `owner`'s own counter; return their numbers."""
+        """Open `count` accounts numbered from `owner`'s own counter; return their numbers.
+
+        Opening and closing days may lie inside the run (customers who join or leave later): the
+        account exists in the register from the start, so numbering never depends on timing, and
+        `is_open` says whether it can be used on a given day.
+        """
         if count < 0:
             raise ValueError("can't open a negative number of accounts")
         if owner not in self._owners:
@@ -111,6 +135,7 @@ class Accounts:
         self._kind[rows] = kind
         self._opened_day[rows] = np.broadcast_to(np.asarray(opened_day, dtype=np.int64), (count,))
         self._owner[rows] = self._owner_names.index(owner)
+        self._closed_day[rows] = np.broadcast_to(np.asarray(closed_day, dtype=np.int64), (count,))
         self._count += count
         self._opened[owner] += count
         self._index = None
@@ -121,7 +146,7 @@ class Accounts:
         if needed <= len(self._id):
             return
         size = max(needed, 2 * len(self._id))
-        for name in ("_id", "_kind", "_opened_day", "_owner"):
+        for name in ("_id", "_kind", "_opened_day", "_owner", "_closed_day"):
             old = getattr(self, name)
             new = np.empty(size, dtype=old.dtype)
             new[: self._count] = old[: self._count]
@@ -168,6 +193,14 @@ class Accounts:
     def opened_day(self, ids: Int64Array) -> Int64Array:
         return self._opened_day[self._rows(ids)]
 
+    def closed_day(self, ids: Int64Array) -> Int64Array:
+        return self._closed_day[self._rows(ids)]
+
+    def is_open(self, ids: Int64Array, day: int) -> npt.NDArray[np.bool_]:
+        """Open on `day`: opened on or before it, and not yet closed."""
+        rows = self._rows(ids)
+        return (self._opened_day[rows] <= day) & (day < self._closed_day[rows])
+
     def owner(self, ids: Int64Array) -> list[str]:
         return [self._owner_names[c] for c in self._owner[self._rows(ids)]]
 
@@ -177,5 +210,28 @@ class Accounts:
 
 @dataclass
 class World:
+    """Everything plug-ins share: the accounts, and tables plug-ins publish during setup.
+
+    Published tables let one plug-in read another's set-up facts (e.g. small businesses choosing
+    staff among employed customers) without depending on plug-in order: tables can only be
+    published during `setup` and read from `link` on, when every plug-in's setup is finished.
+    The engine moves `phase` along: "setup" -> "link" -> "run".
+    """
+
     config: SimConfig
     accounts: Accounts = field(default_factory=Accounts)
+    phase: str = "setup"
+    _tables: dict[str, object] = field(default_factory=dict)
+
+    def publish(self, name: str, table: object) -> None:
+        if self.phase != "setup":
+            raise RuntimeError(f"table {name!r}: tables can only be published during setup")
+        if name in self._tables:
+            raise RuntimeError(f"table {name!r} was already published")
+        self._tables[name] = table
+
+    def table(self, name: str) -> object | None:
+        """A table another plug-in published, or None if that plug-in isn't in this run."""
+        if self.phase == "setup":
+            raise RuntimeError("tables can be read from the link phase on, not during setup")
+        return self._tables.get(name)

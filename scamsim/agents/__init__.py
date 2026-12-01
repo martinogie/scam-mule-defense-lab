@@ -2,3 +2,5 @@
 
 Each plug-in module is imported here so that `@register` runs and configs can name it.
 """
+
+from scamsim.agents import population  # noqa: F401 - customers, businesses, outside
