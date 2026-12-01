@@ -60,7 +60,7 @@ def dev() -> tuple[World, Customers, Any]:
 def test_every_dev_figure_is_within_its_target(dev: tuple[World, Customers, Any]) -> None:
     _, customers, businesses = dev
     results = checks(customers, businesses, DEV.days)
-    assert len(results) == len(AGE_BANDS) + 4
+    assert len(results) == len(AGE_BANDS) + 5
     assert all(c.ok for c in results), [c for c in results if not c.ok]
 
 
@@ -112,7 +112,7 @@ def test_employment_follows_age(dev: tuple[World, Customers, Any]) -> None:
 def test_baseline_habits_give_each_customer_a_normal(dev: tuple[World, Customers, Any]) -> None:
     _, c, _ = dev
     assert c.typical_payment_cents.min() >= 100
-    assert 3_000 < np.median(c.typical_payment_cents) < 6_000  # step 3 tunes the base
+    assert 1_500 < np.median(c.typical_payment_cents) < 4_000  # tuned in step 3 (Fed averages)
     # A long tail: the biggest spenders' usual payment is several times the middle one.
     assert np.quantile(c.typical_payment_cents, 0.99) > 2.5 * np.median(c.typical_payment_cents)
     assert np.all((c.amount_spread >= 0.5) & (c.amount_spread <= 1.0))
@@ -304,3 +304,18 @@ def test_an_empty_bank_still_builds() -> None:
     world, plugins = build(replace(DEV, customers=0))
     assert len(plugins["customers"].table) == 0
     assert len(world.accounts) > 0  # businesses and outside accounts
+
+
+def test_everyone_has_a_home_metro_weighted_by_population(
+    dev: tuple[World, Customers, Any],
+) -> None:
+    from scamsim.population import load_metros
+
+    _, c, b = dev
+    metros = load_metros()
+    assert len(metros) == 925
+    assert metros.weights.sum() == pytest.approx(1)
+    new_york = int(np.argmax(metros.population))
+    assert np.mean(c.metro == new_york) == pytest.approx(metros.weights[new_york], abs=0.01)
+    assert c.metro.max() < len(metros)
+    assert b.metro.max() < len(metros)

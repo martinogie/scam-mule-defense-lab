@@ -4,7 +4,8 @@
     uv run python -m scamsim.run --size full --months 1   # the timing test before a full run
 
 A simulation run is heavy work, so it checks the quiet windows first and politely skips inside
-one (scamsim.schedule_guard). Writing the output to Parquet is added in Phase 2 step 7.
+one (scamsim.schedule_guard). It also checks the payment rails against the Federal Reserve
+targets. Writing the output to Parquet is added in Phase 2 step 7.
 """
 
 from __future__ import annotations
@@ -16,7 +17,8 @@ from datetime import datetime
 
 import scamsim.agents  # noqa: F401 - importing it registers the built-in plug-ins
 from scamsim.config import SIZES, load_config
-from scamsim.engine import Simulation, SummarySink
+from scamsim.engine import Simulation, SummarySink, TeeSink
+from scamsim.metrics import RailSink, rail_checks
 from scamsim.schedule_guard import run_heavy_job
 
 
@@ -33,9 +35,9 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
         config = replace(config, seed=args.seed)
 
     def work() -> None:
-        sink = SummarySink()
+        sink, rails = SummarySink(), RailSink()
         started = time.perf_counter()
-        world = Simulation(config).run(sink)
+        world = Simulation(config).run(TeeSink(sink, rails))
         seconds = time.perf_counter() - started
         print(
             f"{config.name}: {config.months} month(s), {config.days} days, seed {config.seed}, "
@@ -47,6 +49,11 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
                 f"${t.payment_cents / 100:,.2f}"
             )
         print(f"  {seconds:.2f} s in all, {seconds / config.months:.2f} s per month")
+        if rails.count.sum():
+            print("Payment rails against the Federal Reserve targets:")
+            for c in rail_checks(rails):
+                mark = "OK  " if c.ok else "OUT "
+                print(f"  {mark}{c.name[:60]:<60} {c.observed:10.3f}  target {c.target:g}")
 
     return run_heavy_job(f"scamsim run ({config.name})", work, now)
 

@@ -273,6 +273,21 @@ def fake_clean_data(data_dir: Path) -> None:
         [{"year": "2025", "settled_payments": 1000, "value_usd": 3_000_000}],
     )
     _write(
+        clean / "census/metro_areas.csv",
+        [
+            {
+                "cbsa": str(i),
+                "name": f"M{i}",
+                "kind": "metro" if i < 12 else "micro",
+                "population": 100 - i,
+                "lat": 0,
+                "lon": 0,
+            }
+            for i in range(14)
+        ],
+    )
+    _write(clean / "census/us_population.csv", [{"date": "2025-07-01", "population": 3000}])
+    _write(
         clean / "census/adult_population_by_age.csv",
         [
             {"age_band": band, "people": 1, "share_of_adults": share, "estimate_date": "2025-07-01"}
@@ -334,13 +349,13 @@ def test_command_line(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert cal.main([]) == 0
-    assert "68 targets OK" in capsys.readouterr().out
+    assert "69 targets OK" in capsys.readouterr().out
     fake_clean_data(tmp_path / "data")
     matching = _targets_matching(tmp_path / "data", tmp_path)
     off = _targets_matching(tmp_path / "data", tmp_path, nudge="frps_average_check")
     monkeypatch.setattr(cal, "load_targets", lambda: matching)
     assert cal.main(["--check-data", "--data-dir", str(tmp_path / "data")]) == 0
-    assert "46 of 46 published targets match" in capsys.readouterr().out
+    assert "47 of 47 published targets match" in capsys.readouterr().out
     monkeypatch.setattr(cal, "load_targets", lambda: off)
     assert cal.main(["--check-data", "--data-dir", str(tmp_path / "data")]) == 1
     assert "MISMATCH frps_average_check" in capsys.readouterr().out
@@ -349,17 +364,9 @@ def test_command_line(
 # --- Martins' decisions (29 Nov 2026) ----------------------------------------------------------
 
 
-POPULATION_PROPOSALS = {
-    "customer_young_account_share",
-    "digital_primary_share",
-    "business_share_under_5_staff",
-}
-
-
-def test_every_assumption_is_approved_except_the_new_population_proposals() -> None:
-    """Martins approved the first 18 on 29-30 Nov 2026; Phase 2 step 2 proposes three more."""
-    proposed = {t.id for t in TARGETS.of_kind("assumption") if t.status == "proposed"}
-    assert proposed == POPULATION_PROPOSALS
+def test_every_assumption_is_approved() -> None:
+    """Martins approved the first 18 on 29-30 Nov 2026 and the three population ones on 30 Nov."""
+    assert {t.status for t in TARGETS.of_kind("assumption")} == {"approved"}
     assert "share_reported_after_30_days" not in {t.id for t in TARGETS.targets}  # dropped
 
 

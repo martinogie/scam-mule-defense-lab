@@ -1,0 +1,630 @@
+"""Everyday money: what ordinary customers and small businesses do each day (Phase 2 step 3).
+
+Everything here is drawn in bulk for all customers at once (ADR 0007), from each customer's habits
+(scamsim.population) and the payment rails' rules (scamsim.rails):
+
+Customers
+- **Card spending** (debit or credit), mostly at shops in their own metro area, mostly in the
+  afternoon; credit-card purchases run larger.
+- **Bills** to their usual billers on a fixed day each month (by card, ACH or check), and a
+  **rent or mortgage** payment for most; ACH and checks wait for a business day.
+- **Pay**: salaries from an employer elsewhere (every other Friday, twice a month, or monthly) or
+  from a small business here (its payroll, below); **Social Security** for retired customers on the
+  second, third or fourth Wednesday, as the real schedule does.
+- **Transfers to friends and family** by P2P app, now and then by instant payment; **moving money**
+  to their own accounts elsewhere by ACH or instant payment.
+- **New payees**: now and then a genuine first payment to someone new.
+- **House deposits**: a few customers a year wire a large sum to a title company they've never paid
+  before. Real, and on purpose shaped like a scam payment (new payee, large, fast, final), so the
+  scam model can't simply flag every big first-time transfer.
+- **Logins**, mostly by app users.
+
+Small businesses
+- **Supplier invoices** each month (ACH, check or wire), extra checks, occasional instant payments.
+- **Payroll** every other Friday to their staff, and **payroll taxes** to a public payer mid-month.
+
+The settings below are tuned so the payments match the Federal Reserve's figures (scamsim/
+calibration_targets.yaml, group "rails"): cards 79% of card, ACH and check payments by number
+but 8% by value, and the average debit, credit, ACH and check payment. Matching the national ACH
+average ($2,622) takes large business payments, as in the real economy, where most ACH dollars
+are business and government payments.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date, timedelta
+
+import numpy as np
+import numpy.typing as npt
+
+from scamsim.events import SECONDS_PER_DAY, EventBatch, EventType, Rail
+from scamsim.population import Businesses, Customers, Employment, age_band_of, load_metros
+from scamsim.rails import is_business_day, next_business_day
+from scamsim.world import AccountKind
+
+Int64Array = npt.NDArray[np.int64]
+FloatArray = npt.NDArray[np.float64]
+HOUR = 3600
+
+
+@dataclass(frozen=True)
+class Settings:
+    """Model settings for everyday behaviour, tuned against the Federal Reserve rail targets."""
+
+    card_share_of_payments: float = 0.90  # of a customer's weekly payments, the share by card
+    credit_card_holders: float = 0.65
+    credit_share_for_holders: float = 0.48  # of a holder's card payments, the share on credit
+    credit_size: float = 2.6  # credit-card purchases run larger than debit ones
+    local_card_share: float = 0.85  # card payments at shops in the customer's own metro area
+    local_business_card_share: float = 0.08  # card payments at small businesses banking here
+    bill_by_card: float = 0.35
+    bill_by_check: float = 0.08  # more for older customers (x3 for 70+)
+    bill_median_cents: int = 9_000
+    housing_share: float = 0.62  # customers with a rent or mortgage payment
+    housing_median_cents: int = 150_000
+    housing_by_check: float = 0.18
+    monthly_pay_median_cents: int = 430_000  # take-home pay, before spending
+    benefit_median_cents: int = 190_000  # monthly Social Security or pension
+    friend_transfers_per_month: float = 1.6
+    friend_median_cents: int = 6_500
+    move_money_per_month: float = 0.8  # to the customer's own account elsewhere
+    move_money_median_cents: int = 180_000
+    move_money_instant: float = 0.35  # of those, by RTP or FedNow instead of ACH
+    new_payees_per_month: float = 0.3
+    consumer_checks_per_month: tuple[float, ...] = (0.05, 0.1, 0.15, 0.25, 0.45, 0.8, 1.1)
+    house_deposits_per_year: float = 0.004
+    house_deposit_median_cents: int = 3_500_000
+    supplier_by_check: float = 0.10
+    supplier_by_wire: float = 0.10
+    invoice_scale: float = 7.0  # multiplies each business's typical invoice for supplier payments
+    business_checks_per_month: float = 11.0
+    business_check_median_cents: int = 240_000
+    business_instant_per_month: float = 1.5
+    business_instant_median_cents: int = 330_000
+    payroll_median_cents: int = 170_000  # per member of staff, every other week
+    payroll_tax_share: float = 0.25
+
+
+SETTINGS = Settings()
+
+
+def _profile(peaks: dict[int, float]) -> FloatArray:
+    """24 hourly weights from a few anchor hours (linear in between), normalised."""
+    hours = sorted(peaks)
+    w = np.interp(np.arange(24), hours, [peaks[h] for h in hours])
+    return w / w.sum()
+
+
+CARD_HOURS = _profile({0: 0.2, 6: 0.6, 9: 2.5, 12: 5, 15: 5.5, 18: 6, 21: 2.5, 23: 0.6})
+LOGIN_HOURS = _profile({0: 0.3, 6: 1.5, 8: 4, 12: 4, 17: 3, 20: 5, 23: 1})
+P2P_HOURS = _profile({0: 0.2, 7: 1, 10: 3, 13: 4, 18: 5, 21: 3, 23: 0.5})
+POSTING_HOURS = _profile({0: 0.1, 3: 0.2, 5: 3, 7: 4, 9: 1, 11: 0.2, 23: 0.1})  # ACH credits
+BUSINESS_HOURS = _profile({0: 0.05, 7: 0.5, 9: 4, 12: 4, 15: 4, 17: 1.5, 20: 0.1, 23: 0.05})
+_ANCHOR_FRIDAY = date(2025, 1, 3)
+
+
+def times(rng: np.random.Generator, n: int, profile: FloatArray, day_start: int) -> Int64Array:
+    hour = rng.choice(24, size=n, p=profile)
+    return (day_start + hour * HOUR + rng.integers(0, HOUR, size=n)).astype(np.int64)
+
+
+def _on_or_before_business_day(d: date) -> date:
+    while not is_business_day(d):
+        d -= timedelta(days=1)
+    return d
+
+
+def is_biweekly_payday(d: date, phase: int) -> bool:
+    """Every other Friday (phase 0 or 1); paid the business day before if Friday is a holiday."""
+    friday = d + timedelta(days=(4 - d.weekday()) % 7)
+    on_cycle = ((friday - _ANCHOR_FRIDAY).days // 7) % 2 == phase
+    return on_cycle and _on_or_before_business_day(friday) == d
+
+
+def _month_end(d: date) -> date:
+    return date(d.year + d.month // 12, d.month % 12 + 1, 1) - timedelta(days=1)
+
+
+def is_semimonthly_payday(d: date) -> bool:
+    return d in (
+        _on_or_before_business_day(d.replace(day=15)),
+        _on_or_before_business_day(_month_end(d)),
+    )
+
+
+def is_monthly_payday(d: date) -> bool:
+    return d == _on_or_before_business_day(_month_end(d))
+
+
+def social_security_day(d: date, week: int) -> bool:
+    """Social Security pays on the 2nd, 3rd or 4th Wednesday, by the person's birthday."""
+    first = d.replace(day=1)
+    wednesday = first + timedelta(days=(2 - first.weekday()) % 7 + 7 * (week - 1))
+    return _on_or_before_business_day(wednesday) == d
+
+
+def due_days_covered(d: date) -> list[int]:
+    """Days of the month whose payments land today: on a business day, everything that fell due
+    since the previous business day (weekends and holidays roll forward)."""
+    if not is_business_day(d):
+        return []
+    days, back = [d.day], d - timedelta(days=1)
+    while not is_business_day(back):
+        days.append(back.day)
+        back -= timedelta(days=1)
+    return [x for x in days if x <= 28]
+
+
+class _Batch:
+    """Collects columns for one day and makes an EventBatch."""
+
+    def __init__(self) -> None:
+        self.parts: list[tuple[Int64Array, ...]] = []
+
+    def add(
+        self,
+        ts: Int64Array,
+        kind: EventType,
+        payer: Int64Array,
+        payee: Int64Array,
+        cents: Int64Array | FloatArray,
+        rail: Rail | Int64Array,
+    ) -> None:
+        n = len(ts)
+        if n == 0:
+            return
+        self.parts.append(
+            (
+                ts,
+                np.full(n, int(kind)),
+                payer,
+                payee,
+                np.maximum(1, np.round(cents)).astype(np.int64)
+                if kind == EventType.PAYMENT
+                else np.zeros(n, np.int64),
+                np.broadcast_to(np.asarray(rail, dtype=np.int64), (n,))
+                if kind == EventType.PAYMENT
+                else np.full(n, -1),
+            )
+        )
+
+    def build(self) -> EventBatch:
+        if not self.parts:
+            return EventBatch.empty()
+        cols = [np.concatenate([p[i] for p in self.parts]) for i in range(6)]
+        return EventBatch.of(
+            ts=cols[0],
+            event_type=cols[1],
+            account_id=cols[2],
+            counterparty_id=cols[3],
+            amount_cents=cols[4],
+            rail=cols[5],
+        )
+
+
+def _by_group(
+    ids: Int64Array, group: npt.NDArray[np.int16], groups: int
+) -> tuple[Int64Array, Int64Array]:
+    """Accounts sorted by group; group g's accounts are sorted_ids[start[g]:start[g + 1]]."""
+    order = np.argsort(group, kind="stable")
+    start = np.searchsorted(group[order], np.arange(groups + 1))
+    return ids[order], start
+
+
+def nearest_with(start: Int64Array) -> npt.NDArray[np.int16]:
+    """For each metro area, itself if it has accounts of this kind, else the nearest area that does
+    (people in a small town without shops shop in the nearest city)."""
+    metros = load_metros()
+    has = np.flatnonzero(np.diff(start) > 0)
+    if len(has) == 0:
+        return np.arange(len(metros), dtype=np.int16)
+    lat, lon = np.radians(metros.lat), np.radians(metros.lon)
+    # Distance on a flat projection is plenty for "nearest city".
+    dx = (lon[:, None] - lon[None, has]) * np.cos((lat[:, None] + lat[None, has]) / 2)
+    dy = lat[:, None] - lat[None, has]
+    return has[np.argmin(dx * dx + dy * dy, axis=1)].astype(np.int16)
+
+
+def _pick_local(
+    rng: np.random.Generator,
+    metro: npt.NDArray[np.int16],
+    ids: Int64Array,
+    start: Int64Array,
+    local_p: float,
+) -> Int64Array:
+    """For each person, an account in their own metro (chance `local_p`, if any) or anywhere."""
+    n = len(metro)
+    count = start[metro + 1] - start[metro]
+    local = (rng.random(n) < local_p) & (count > 0)
+    pick = rng.integers(0, len(ids), size=n)
+    pick[local] = start[metro[local]] + (rng.random(int(local.sum())) * count[local]).astype(
+        np.int64
+    )
+    return ids[pick]
+
+
+class CustomerBehaviour:
+    """Daily payments for every customer. Built once in `link`; `day()` draws one day."""
+
+    def __init__(
+        self,
+        c: Customers,
+        pools: dict[AccountKind, Int64Array],
+        merchant_metro: npt.NDArray[np.int16],
+        business_metro: npt.NDArray[np.int16],
+        metros: int,
+        rng: np.random.Generator,
+        s: Settings = SETTINGS,
+    ) -> None:
+        self.c, self.s, n = c, s, len(c)
+        self.pools = pools
+        self.merchants, self.merchant_start = _by_group(
+            pools[AccountKind.MERCHANT], merchant_metro, metros
+        )
+        self.locals, self.local_start = _by_group(
+            pools[AccountKind.BUSINESS], business_metro, metros
+        )
+        self.shop_metro = nearest_with(self.merchant_start)[c.metro]  # where each customer shops
+        self.local_metro = nearest_with(self.local_start)[c.metro]
+        band = age_band_of(c.age_on(0))
+        self.credit_share = np.where(
+            rng.random(n) < s.credit_card_holders, s.credit_share_for_holders, 0.0
+        )
+        # Pay: who pays them, and when (0/1 every other Friday, 2 twice a month, 3 monthly).
+        employed = c.employment == Employment.EMPLOYED
+        self.employer = np.where(employed, rng.choice(pools[AccountKind.EMPLOYER], size=n), -1)
+        self.schedule = rng.choice(4, size=n, p=[0.3, 0.3, 0.25, 0.15])
+        monthly = (
+            s.monthly_pay_median_cents
+            * rng.lognormal(0, 0.45, size=n)
+            * np.sqrt(
+                c.typical_payment_cents
+                / max(1.0, float(np.median(c.typical_payment_cents)) if n else 1.0)
+            )
+        )
+        self.pay = monthly * np.choose(self.schedule, [12 / 26, 12 / 26, 0.5, 1.0])
+        retired = c.employment == Employment.RETIRED
+        gov = pools[AccountKind.GOVERNMENT]
+        self.benefit_payer = np.where(retired, gov[0] if len(gov) else -1, -1)
+        self.benefit = s.benefit_median_cents * rng.lognormal(0, 0.35, size=n)
+        self.ss_week = 2 + (np.arange(n) % 3)
+        # Bills: one row per (customer, biller) usual payee, plus the rent or mortgage.
+        owner = np.repeat(np.arange(n), np.diff(c.payee_start))
+        is_bill = c.payee_kind == AccountKind.BILLER
+        b_owner, b_payee = owner[is_bill], c.payee_id[is_bill]
+        housing_owner = np.flatnonzero(rng.random(n) < s.housing_share)
+        first_biller: dict[int, int] = {}
+        for o, p in zip(b_owner.tolist(), b_payee.tolist(), strict=True):
+            first_biller.setdefault(o, p)
+        housing_owner = np.array(
+            [o for o in housing_owner.tolist() if o in first_biller], dtype=np.int64
+        )
+        housing_payee = np.array([first_biller[o] for o in housing_owner.tolist()], dtype=np.int64)
+        old = band[b_owner] >= 5
+        check_p = np.where(old, s.bill_by_check * 3, s.bill_by_check)
+        u = rng.random(len(b_owner))
+        b_rail = np.where(
+            u < s.bill_by_card,
+            Rail.CARD,
+            np.where(u < s.bill_by_card + check_p, Rail.CHECK, Rail.ACH),
+        )
+        h_old = band[housing_owner] >= 5
+        h_rail = np.where(
+            rng.random(len(housing_owner))
+            < np.where(h_old, s.housing_by_check * 2, s.housing_by_check),
+            Rail.CHECK,
+            Rail.ACH,
+        )
+        self.bill_owner = np.concatenate([b_owner, housing_owner])
+        self.bill_payee = np.concatenate([b_payee, housing_payee])
+        self.bill_cents = np.concatenate(
+            [
+                s.bill_median_cents * rng.lognormal(0, 0.7, size=len(b_owner)),
+                s.housing_median_cents * rng.lognormal(0, 0.35, size=len(housing_owner)),
+            ]
+        )
+        self.bill_rail = np.concatenate([b_rail, h_rail]).astype(np.int64)
+        self.bill_day = rng.integers(1, 29, size=len(self.bill_owner))
+        # Friends and family: usual payees who are people, here or elsewhere.
+        is_friend = np.isin(c.payee_kind, [AccountKind.CUSTOMER, AccountKind.PERSON_ELSEWHERE])
+        self.friend_owner_start = np.zeros(n + 1, dtype=np.int64)
+        np.cumsum(np.bincount(owner[is_friend], minlength=n), out=self.friend_owner_start[1:])
+        self.friends = c.payee_id[is_friend]
+        self.friend_rate = s.friend_transfers_per_month * rng.lognormal(0, 0.6, size=n) / 30
+        self.own_elsewhere = rng.choice(pools[AccountKind.PERSON_ELSEWHERE], size=n)
+        self.mover = rng.random(n) < 0.4
+        self.check_rate = np.array(s.consumer_checks_per_month)[band] / 21
+        self.house_age = (c.age_on(0) >= 25) & (c.age_on(0) <= 65)
+        self.base = int(c.account[0]) if n else 0  # customer accounts are numbered in row order
+        self.skip_salary = np.zeros(n, dtype=bool)
+
+    def exclude_from_salary(self, accounts: Int64Array) -> None:
+        """Customers paid by a small business here (its payroll) get no outside salary."""
+        rows = accounts - self.base
+        rows = rows[(rows >= 0) & (rows < len(self.c))]
+        self.skip_salary[rows] = True
+
+    def day(self, day: int, d: date, rng: np.random.Generator) -> EventBatch:
+        c, s, out = self.c, self.s, _Batch()
+        start = day * SECONDS_PER_DAY
+        open_now = c.open_on(day)
+        rows = np.flatnonzero(open_now)
+        if len(rows) == 0:
+            return EventBatch.empty()
+        business = is_business_day(d)
+        weekend = d.weekday() >= 5
+        # Card spending.
+        rate = c.payments_per_week[rows] / 7 * s.card_share_of_payments * (1.1 if weekend else 1.0)
+        payer_rows = np.repeat(rows, rng.poisson(rate))
+        k = len(payer_rows)
+        credit = rng.random(k) < self.credit_share[payer_rows]
+        cents = (
+            c.typical_payment_cents[payer_rows]
+            * rng.lognormal(0, c.amount_spread[payer_rows])
+            * np.where(credit, s.credit_size, 1.0)
+        )
+        payee = _pick_local(
+            rng,
+            self.shop_metro[payer_rows],
+            self.merchants,
+            self.merchant_start,
+            s.local_card_share,
+        )
+        at_local = (rng.random(k) < s.local_business_card_share) & (len(self.locals) > 0)
+        if at_local.any():
+            payee[at_local] = _pick_local(
+                rng, self.local_metro[payer_rows[at_local]], self.locals, self.local_start, 1.0
+            )
+        out.add(
+            times(rng, k, CARD_HOURS, start),
+            EventType.PAYMENT,
+            c.account[payer_rows],
+            payee,
+            cents,
+            np.where(credit, Rail.CREDIT_CARD, Rail.CARD),
+        )
+        # Logins.
+        login_rows = np.repeat(rows, rng.poisson(c.logins_per_week[rows] / 7))
+        out.add(
+            times(rng, len(login_rows), LOGIN_HOURS, start),
+            EventType.LOGIN,
+            c.account[login_rows],
+            np.full(len(login_rows), -1),
+            np.zeros(len(login_rows)),
+            Rail.CARD,
+        )
+        # Card bills run on their day even at weekends; ACH and check bills wait for a business day.
+        due_today = np.isin(self.bill_day, [d.day] if d.day <= 28 else [])
+        due_rolled = np.isin(self.bill_day, due_days_covered(d))
+        bills = np.flatnonzero(
+            open_now[self.bill_owner] & np.where(self.bill_rail == Rail.CARD, due_today, due_rolled)
+        )
+        out.add(
+            times(rng, len(bills), POSTING_HOURS, start),
+            EventType.PAYMENT,
+            c.account[self.bill_owner[bills]],
+            self.bill_payee[bills],
+            self.bill_cents[bills] * rng.lognormal(0, 0.1, len(bills)),
+            self.bill_rail[bills],
+        )
+        if business:
+            # Salaries.
+            paid = (
+                (self.schedule == 0) & is_biweekly_payday(d, 0)
+                | (self.schedule == 1) & is_biweekly_payday(d, 1)
+                | (self.schedule == 2) & is_semimonthly_payday(d)
+                | (self.schedule == 3) & is_monthly_payday(d)
+            )
+            pr = np.flatnonzero(open_now & paid & (self.employer >= 0) & ~self.skip_salary)
+            out.add(
+                times(rng, len(pr), POSTING_HOURS, start),
+                EventType.PAYMENT,
+                self.employer[pr],
+                c.account[pr],
+                self.pay[pr] * rng.lognormal(0, 0.05, len(pr)),
+                Rail.ACH,
+            )
+            ss = np.zeros(len(c), dtype=bool)
+            for week in (2, 3, 4):
+                if social_security_day(d, week):
+                    ss |= self.ss_week == week
+            br = np.flatnonzero(open_now & ss & (self.benefit_payer >= 0))
+            out.add(
+                times(rng, len(br), POSTING_HOURS, start),
+                EventType.PAYMENT,
+                self.benefit_payer[br],
+                c.account[br],
+                self.benefit[br],
+                Rail.ACH,
+            )
+            # Checks written by customers.
+            cr = np.repeat(rows, rng.poisson(self.check_rate[rows]))
+            out.add(
+                times(rng, len(cr), BUSINESS_HOURS, start),
+                EventType.PAYMENT,
+                c.account[cr],
+                rng.choice(self.pools[AccountKind.BILLER], size=len(cr)),
+                15_000 * rng.lognormal(0, 0.9, len(cr)),
+                Rail.CHECK,
+            )
+            # House deposits: a new payee, then a large wire within the hour.
+            hr = rows[
+                self.house_age[rows] & (rng.random(len(rows)) < s.house_deposits_per_year / 252)
+            ]
+            if len(hr):
+                title = rng.choice(self.pools[AccountKind.SUPPLIER], size=len(hr))
+                t0 = times(rng, len(hr), BUSINESS_HOURS, start)
+                t0 = np.minimum(t0, start + SECONDS_PER_DAY - 2 * HOUR)
+                out.add(t0, EventType.NEW_PAYEE, c.account[hr], title, np.zeros(len(hr)), Rail.WIRE)
+                out.add(
+                    t0 + rng.integers(10 * 60, HOUR, len(hr)),
+                    EventType.PAYMENT,
+                    c.account[hr],
+                    title,
+                    s.house_deposit_median_cents * rng.lognormal(0, 0.5, len(hr)),
+                    Rail.WIRE,
+                )
+        # Transfers to friends and family.
+        fr = np.repeat(rows, rng.poisson(self.friend_rate[rows]))
+        nfr = self.friend_owner_start[fr + 1] - self.friend_owner_start[fr]
+        fr = fr[nfr > 0]
+        if len(fr):
+            pick = self.friend_owner_start[fr] + (
+                rng.random(len(fr))
+                * (self.friend_owner_start[fr + 1] - self.friend_owner_start[fr])
+            ).astype(np.int64)
+            friend = self.friends[pick]
+            frow = friend - self.base
+            here = (frow >= 0) & (frow < len(c))
+            ok = ~here | open_now[np.clip(frow, 0, max(len(c) - 1, 0))]
+            fr, friend = fr[ok], friend[ok]
+            u = rng.random(len(fr))
+            rail = np.where(u < 0.96, Rail.P2P, np.where(u < 0.985, Rail.RTP, Rail.FEDNOW))
+            out.add(
+                times(rng, len(fr), P2P_HOURS, start),
+                EventType.PAYMENT,
+                c.account[fr],
+                friend,
+                s.friend_median_cents * rng.lognormal(0, 0.9, len(fr)),
+                rail,
+            )
+        # Moving money to their own account elsewhere.
+        mr = rows[self.mover[rows] & (rng.random(len(rows)) < s.move_money_per_month / 30)]
+        instant = rng.random(len(mr)) < s.move_money_instant
+        if not business:
+            mr, instant = mr[instant], instant[instant]  # ACH waits for a business day
+        rail = np.where(
+            instant, np.where(rng.random(len(mr)) < 0.7, Rail.RTP, Rail.FEDNOW), Rail.ACH
+        )
+        out.add(
+            times(rng, len(mr), P2P_HOURS, start),
+            EventType.PAYMENT,
+            c.account[mr],
+            self.own_elsewhere[mr],
+            s.move_money_median_cents * rng.lognormal(0, 1.0, len(mr)),
+            rail,
+        )
+        # Genuine new payees: someone new, then a first payment minutes later.
+        nr = rows[rng.random(len(rows)) < s.new_payees_per_month / 30]
+        if len(nr):
+            who = rng.choice(self.pools[AccountKind.PERSON_ELSEWHERE], size=len(nr))
+            t0 = np.minimum(times(rng, len(nr), P2P_HOURS, start), start + SECONDS_PER_DAY - HOUR)
+            out.add(t0, EventType.NEW_PAYEE, c.account[nr], who, np.zeros(len(nr)), Rail.P2P)
+            out.add(
+                t0 + rng.integers(60, 30 * 60, len(nr)),
+                EventType.PAYMENT,
+                c.account[nr],
+                who,
+                9_000 * rng.lognormal(0, 0.9, len(nr)),
+                Rail.P2P,
+            )
+        return out.build()
+
+
+class BusinessBehaviour:
+    """Daily payments for every small business."""
+
+    def __init__(
+        self,
+        b: Businesses,
+        pools: dict[AccountKind, Int64Array],
+        rng: np.random.Generator,
+        s: Settings = SETTINGS,
+    ) -> None:
+        self.b, self.s, self.pools = b, s, pools
+        n = len(b)
+        owner = np.repeat(np.arange(n), np.diff(b.supplier_start))
+        self.sup_owner, self.sup_payee = owner, b.supplier_id
+        u = rng.random(len(owner))
+        self.sup_rail = np.where(
+            u < s.supplier_by_wire,
+            Rail.WIRE,
+            np.where(u < s.supplier_by_wire + s.supplier_by_check, Rail.CHECK, Rail.ACH),
+        ).astype(np.int64)
+        self.sup_cents = (
+            b.typical_invoice_cents[owner]
+            * s.invoice_scale
+            * rng.lognormal(0, 0.6, len(owner))
+            * np.where(self.sup_rail == Rail.WIRE, 3.0, 1.0)
+        )
+        self.sup_day = rng.integers(1, 29, size=len(owner))
+        staff_owner = np.repeat(np.arange(n), np.diff(b.staff_start))
+        self.staff_owner, self.staff_pay = (
+            staff_owner,
+            s.payroll_median_cents * rng.lognormal(0, 0.35, len(staff_owner)),
+        )
+        self.phase = np.arange(n) % 2
+        self.tax_day = 15
+        gov = pools.get(AccountKind.GOVERNMENT, np.empty(0, np.int64))
+        self.tax_payee = int(gov[0]) if len(gov) else -1
+        self.staff_open: npt.NDArray[np.bool_] | None = None
+
+    def day(
+        self, day: int, d: date, rng: np.random.Generator, staff_open: npt.NDArray[np.bool_]
+    ) -> EventBatch:
+        b, s, out = self.b, self.s, _Batch()
+        start = day * SECONDS_PER_DAY
+        n = len(b)
+        if n == 0:
+            return EventBatch.empty()
+        if is_business_day(d):
+            due = np.flatnonzero(np.isin(self.sup_day, due_days_covered(d)))
+            out.add(
+                times(rng, len(due), BUSINESS_HOURS, start),
+                EventType.PAYMENT,
+                b.account[self.sup_owner[due]],
+                self.sup_payee[due],
+                self.sup_cents[due] * rng.lognormal(0, 0.2, len(due)),
+                self.sup_rail[due],
+            )
+            cr = np.repeat(np.arange(n), rng.poisson(s.business_checks_per_month / 21, n))
+            out.add(
+                times(rng, len(cr), BUSINESS_HOURS, start),
+                EventType.PAYMENT,
+                b.account[cr],
+                rng.choice(self.pools[AccountKind.SUPPLIER], size=len(cr)),
+                s.business_check_median_cents * rng.lognormal(0, 1.0, len(cr)),
+                Rail.CHECK,
+            )
+            paying = np.array([is_biweekly_payday(d, 0), is_biweekly_payday(d, 1)])[self.phase]
+            st = np.flatnonzero(paying[self.staff_owner] & staff_open)
+            out.add(
+                times(rng, len(st), POSTING_HOURS, start),
+                EventType.PAYMENT,
+                b.account[self.staff_owner[st]],
+                b.staff_id[st],
+                self.staff_pay[st],
+                Rail.ACH,
+            )
+            if d == next_business_day(d.replace(day=self.tax_day)) and self.tax_payee >= 0:
+                monthly_payroll = (
+                    np.bincount(self.staff_owner, weights=self.staff_pay, minlength=n) * 26 / 12
+                )
+                out.add(
+                    times(rng, n, BUSINESS_HOURS, start),
+                    EventType.PAYMENT,
+                    b.account,
+                    np.full(n, self.tax_payee),
+                    monthly_payroll * s.payroll_tax_share,
+                    Rail.ACH,
+                )
+            out.add(
+                times(rng, n, BUSINESS_HOURS, start),
+                EventType.LOGIN,
+                b.account,
+                np.full(n, -1),
+                np.zeros(n),
+                Rail.CARD,
+            )
+        ir = np.repeat(np.arange(n), rng.poisson(s.business_instant_per_month / 30, n))
+        payee = rng.choice(self.pools[AccountKind.SUPPLIER], size=len(ir))
+        out.add(
+            times(rng, len(ir), BUSINESS_HOURS, start),
+            EventType.PAYMENT,
+            b.account[ir],
+            payee,
+            s.business_instant_median_cents * rng.lognormal(0, 1.0, len(ir)),
+            np.where(rng.random(len(ir)) < 0.75, Rail.RTP, Rail.FEDNOW),
+        )
+        return out.build()

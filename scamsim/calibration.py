@@ -256,6 +256,17 @@ class CleanData:
     def rtp(self, column: str, year: str = "2025") -> float:
         return float(next(r[column] for r in self.rows("fed/rtp_totals.csv") if r["year"] == year))
 
+    def census_top10_metro_share(self) -> float:
+        metros = sorted(
+            (
+                int(r["population"])
+                for r in self.rows("census/metro_areas.csv")
+                if r["kind"] == "metro"
+            ),
+            reverse=True,
+        )
+        return sum(metros[:10]) / int(self.rows("census/us_population.csv")[0]["population"])
+
     def census_share(self, age_band: str) -> float:
         rows = self.rows("census/adult_population_by_age.csv")
         return float(next(r["share_of_adults"] for r in rows if r["age_band"] == age_band))
@@ -339,6 +350,7 @@ RECIPES: dict[str, Recipe] = {
         f"census_adult_share_{band.replace('-', '_').replace('+', 'plus')}": _census(band)
         for band in ("18-29", "30-39", "40-49", "50-59", "60-69", "70-79", "80+")
     },
+    "census_share_top10_metros": lambda d: d.census_top10_metro_share(),
 }
 
 

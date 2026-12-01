@@ -13,7 +13,8 @@ An account's opening day can be negative: most customers opened their accounts y
 run starts. That matters because mule detection uses account age ("young" = opened within the
 last 12 months, scamsim.calibration.YOUNG_ACCOUNT_MONTHS).
 
-Later steps add more shared state here (devices in step 2, balances in step 3).
+Balances are not tracked: payments are drawn from each customer's habits, no calibration target
+needs them, and mules (step 5) keep track of the money they hold themselves.
 """
 
 from __future__ import annotations
@@ -45,7 +46,8 @@ class AccountKind(IntEnum):
     BILLER = 4  # utilities, phone, insurance, card issuers, landlords
     MERCHANT = 5  # shops and online stores paid by card
     EMPLOYER = 6  # employers banking elsewhere, paying salaries in
-    SUPPLIER = 7  # businesses' suppliers banking elsewhere
+    SUPPLIER = 7  # businesses elsewhere: suppliers, title companies, dealers
+    GOVERNMENT = 8  # Social Security and other public payers of benefits and pensions
 
     @property
     def at_this_bank(self) -> bool:
