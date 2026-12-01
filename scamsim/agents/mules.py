@@ -23,6 +23,14 @@ import numpy as np
 
 from scamsim.behaviour import business_hours
 from scamsim.events import EventBatch, EventType, Rail
+from scamsim.identity import (
+    CONTROLLER_DEVICE,
+    CONTROLLER_IP,
+    CONTROLLER_PHONE,
+    MULE_DEVICE,
+    MULE_IP,
+    MULE_PHONE,
+)
 from scamsim.mules import (
     JOB_VICTIM,
     SETTINGS,
@@ -57,6 +65,15 @@ class MulesPlugin(Plugin):
         new.account = ctx.world.accounts.open(
             len(new), AccountKind.CUSTOMER, new.opened_day, self.name
         )
+        # Networks: each controller runs several accounts. Some accounts opened for muling are
+        # registered with the network's phone; the rest with their own (a straw person's).
+        self.networks = max(1, round(len(new) / s.accounts_per_network))
+        new.network = ctx.rng.integers(0, self.networks, size=len(new))
+        own = np.arange(len(new), dtype=np.int64)
+        shared = ctx.rng.random(len(new)) < s.network_phone_share
+        phones = np.where(shared, CONTROLLER_PHONE + new.network, MULE_PHONE + own)
+        ctx.world.accounts.set_phone(new.account, phones)
+        self.own_index = {int(a): i for i, a in enumerate(new.account.tolist())}
         self.new_accounts = new
         self.roster = replace(new)  # grows in link and at the first step; `new` is never changed
         opened = -ctx.rng.integers(30, 2_000, size=s.cashout_accounts)
@@ -71,7 +88,9 @@ class MulesPlugin(Plugin):
             raise PluginError("the mules plug-in needs the customers plug-in (its recruits)")
         cfg = ctx.world.config
         self.people = people
-        self.roster.add(recruit_customers(people, self.total, cfg.days, ctx.rng))
+        recruits = recruit_customers(people, self.total, cfg.days, ctx.rng)
+        recruits.network = ctx.rng.integers(0, self.networks, size=len(recruits))
+        self.roster.add(recruits)
         self.elsewhere = ctx.world.accounts.ids(kind=AccountKind.PERSON_ELSEWHERE)
         if len(self.elsewhere) == 0:
             raise PluginError(
@@ -118,6 +137,7 @@ class MulesPlugin(Plugin):
                 for f in ("account", "kind", "opened_day", "active_from", "active_to")
             )
         )
+        rec.network = ctx.rng.integers(0, self.networks, size=len(rec))
         self.roster.add(rec)
         more = inbound_schedule(rec, self.elsewhere, ctx.rng)
         merged = tuple(np.concatenate([a, b]) for a, b in zip(self.inbound, more, strict=True))
@@ -135,24 +155,31 @@ class MulesPlugin(Plugin):
     def step(self, ctx: DayContext) -> EventBatch:
         """The accounts opened for muling: the mule logs in now and then to check for money."""
         r = self.new_accounts
-        live = r.account[(r.opened_day <= ctx.day)]
-        n = ctx.rng.poisson(0.5, size=len(live))
-        who = np.repeat(live, n)
-        ts = ctx.day_start + ctx.rng.integers(8 * HOUR, 23 * HOUR, size=len(who))
+        live = np.flatnonzero(r.opened_day <= ctx.day)
+        rows = np.repeat(live, ctx.rng.poisson(0.5, size=len(live)))
+        ts = ctx.day_start + ctx.rng.integers(8 * HOUR, 23 * HOUR, size=len(rows))
+        # Often the controller logs in from their own device and address; otherwise the mule does.
+        by_controller = ctx.rng.random(len(rows)) < SETTINGS.controller_logins_new
+        net = r.network[rows]
+        device = np.where(by_controller, CONTROLLER_DEVICE + net, MULE_DEVICE + rows)
+        ip = np.where(by_controller, CONTROLLER_IP + net, MULE_IP + rows)
         return EventBatch.of(
             ts=ts,
-            event_type=np.full(len(who), int(EventType.LOGIN)),
-            account_id=who,
-            counterparty_id=np.full(len(who), -1),
-            amount_cents=np.zeros(len(who)),
-            rail=np.full(len(who), -1),
+            event_type=np.full(len(rows), int(EventType.LOGIN)),
+            account_id=r.account[rows],
+            counterparty_id=np.full(len(rows), -1),
+            amount_cents=np.zeros(len(rows)),
+            rail=np.full(len(rows), -1),
+            device=device,
+            ip=ip,
         )
 
     def step_at(self, ctx: StepContext) -> EventBatch:
         if not self._job_done:
             self._recruit_job_victims(ctx)
         rng, s = ctx.rng, SETTINGS
-        rows: list[tuple[int, int, int, int, int, int]] = []
+        rows: list[tuple[int, ...]] = []  # ts, kind, payer, payee, cents, rail, device, ip
+        network = dict(zip(self.roster.account.tolist(), self.roster.network.tolist(), strict=True))
         # 1. Scam money that reached a mule in the previous step: plan each forward.
         arrived = ctx.payments_into(self.roster.account)
         for k in range(len(arrived)):
@@ -188,16 +215,9 @@ class MulesPlugin(Plugin):
         in_ts, in_payer, in_payee, in_cents, in_rail = self.inbound
         lo, hi = np.searchsorted(in_ts, [ctx.start, ctx.end])
         for k in range(lo, hi):
-            row = (
-                int(in_ts[k]),
-                int(in_payer[k]),
-                int(in_payee[k]),
-                int(in_cents[k]),
-                int(in_rail[k]),
-                -1,
-            )
-            rows.append(row)
-            self.expected.add(row[:4])
+            row = (int(in_ts[k]), int(in_payer[k]), int(in_payee[k]), int(in_cents[k]))
+            rows.append((row[0], int(EventType.PAYMENT), *row[1:], int(in_rail[k]), -1, -1))
+            self.expected.add(row)
         # 3. Forwards due this step (from mules still open; a closed recruit's money is stuck).
         due_now = [p for p in self.pending if p[0] < ctx.end]
         self.pending = [p for p in self.pending if p[0] >= ctx.end]
@@ -207,23 +227,57 @@ class MulesPlugin(Plugin):
                 continue
             if not accounts.is_open(np.array([to]), ctx.day)[0]:
                 to = int(rng.choice(self.cashout))
-            row = (max(due, ctx.start), mule, to, amount, r, when)
-            rows.append(row)
-            self.holds.append(row[0] - when)
+            ts = max(due, ctx.start)
+            # Before moving money the account is logged in to, often by the controller.
+            is_new = mule in self.own_index
+            share = s.controller_logins_new if is_new else s.controller_logins_recruited
+            if rng.random() < share:
+                net = network[mule]
+                rows.append(
+                    (
+                        max(ts - 120, ctx.start),
+                        int(EventType.LOGIN),
+                        mule,
+                        -1,
+                        0,
+                        -1,
+                        CONTROLLER_DEVICE + net,
+                        CONTROLLER_IP + net,
+                    )
+                )
+            elif is_new:
+                i = self.own_index[mule]
+                rows.append(
+                    (
+                        max(ts - 120, ctx.start),
+                        int(EventType.LOGIN),
+                        mule,
+                        -1,
+                        0,
+                        -1,
+                        MULE_DEVICE + i,
+                        MULE_IP + i,
+                    )
+                )
+            row = (ts, mule, to, amount)
+            rows.append((ts, int(EventType.PAYMENT), mule, to, amount, r, -1, -1))
+            self.holds.append(ts - when)
             self.forwarded_cents += amount
             if to in set(self.roster.account.tolist()):
                 self.chained += 1
                 self.expected.add(row[:4])  # the next mule forwards it on in turn
         if not rows:
             return EventBatch.empty()
-        cols = np.array([r[:5] for r in rows], dtype=np.int64)
+        cols = np.array(rows, dtype=np.int64)
         return EventBatch.of(
             ts=cols[:, 0],
-            event_type=np.full(len(rows), int(EventType.PAYMENT)),
-            account_id=cols[:, 1],
-            counterparty_id=cols[:, 2],
-            amount_cents=cols[:, 3],
-            rail=cols[:, 4],
+            event_type=cols[:, 1],
+            account_id=cols[:, 2],
+            counterparty_id=cols[:, 3],
+            amount_cents=cols[:, 4],
+            rail=cols[:, 5],
+            device=cols[:, 6],
+            ip=cols[:, 7],
         )
 
     def figures(self, bank_account_years: float) -> dict[str, float]:

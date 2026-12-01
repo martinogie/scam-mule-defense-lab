@@ -56,7 +56,12 @@ DTYPES: dict[str, type[np.generic]] = {
     "counterparty_id": np.int64,
     "amount_cents": np.int64,
     "rail": np.int8,
+    # Who was behind the screen (Phase 2 step 5): the device and internet address (IP) used, for
+    # logins. -1 when unknown or not applicable (a salary paid in, a card payment at a shop).
+    "device": np.int64,
+    "ip": np.int64,
 }
+OPTIONAL = {"device": -1, "ip": -1}  # columns a producer may leave out
 
 
 @dataclass(frozen=True)
@@ -69,6 +74,8 @@ class Event:
     counterparty_id: int = NO_ACCOUNT
     amount_cents: int = 0
     rail: int = NO_RAIL
+    device: int = -1
+    ip: int = -1
 
 
 @dataclass(frozen=True, eq=False)
@@ -81,6 +88,8 @@ class EventBatch:
     counterparty_id: Int64Array
     amount_cents: Int64Array
     rail: Int8Array
+    device: Int64Array
+    ip: Int64Array
 
     def __post_init__(self) -> None:
         lengths = {len(getattr(self, name)) for name in DTYPES}
@@ -92,12 +101,18 @@ class EventBatch:
 
     @classmethod
     def of(cls, **columns: Any) -> EventBatch:
-        """Build a batch from any array-likes, converting each column to its proper type."""
-        missing = set(DTYPES) - set(columns)
+        """Build a batch from any array-likes, converting each column to its proper type.
+
+        `device` and `ip` may be left out; they are then -1 (unknown) for every event.
+        """
+        missing = set(DTYPES) - set(columns) - set(OPTIONAL)
         unknown = set(columns) - set(DTYPES)
         if missing or unknown:
             raise ValueError(f"missing columns {sorted(missing)}, unknown {sorted(unknown)}")
-        return cls(**{n: np.asarray(columns[n], dtype=d) for n, d in DTYPES.items()})
+        n = len(np.asarray(columns["ts"]))
+        for name, default in OPTIONAL.items():
+            columns.setdefault(name, np.full(n, default))
+        return cls(**{k: np.asarray(columns[k], dtype=d) for k, d in DTYPES.items()})
 
     @classmethod
     def empty(cls) -> EventBatch:

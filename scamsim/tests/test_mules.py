@@ -40,11 +40,11 @@ RUN = replace(load_config("dev"), customers=20_000, businesses=1_000, months=3)
 
 @pytest.fixture(scope="module")
 def run() -> dict[str, Any]:
-    mules = MulesPlugin()
-    plugins = [CustomersPlugin(), BusinessesPlugin(), OutsidePlugin(), ScammersPlugin(), mules]
+    mules, customers = MulesPlugin(), CustomersPlugin()
+    plugins = [customers, BusinessesPlugin(), OutsidePlugin(), ScammersPlugin(), mules]
     sink = MemorySink()
     world = Simulation(RUN, plugins).run(sink)
-    return {"world": world, "days": sink.days, "mules": mules}
+    return {"world": world, "days": sink.days, "mules": mules, "behaviour": customers.behaviour}
 
 
 # --- The settings --------------------------------------------------------------------------------
@@ -190,7 +190,13 @@ def test_the_review_command(capsys: pytest.CaptureFixture[str]) -> None:
     tuesday = datetime(2026, 12, 1, 9, 0, tzinfo=CHICAGO)
     assert main(["--size", "dev", "--months", "1"], now=tuesday) == 0
     out = capsys.readouterr().out
-    for heading in ("1. Who the mules are", "2. Against the targets", "4. Money flow"):
+    for heading in (
+        "1. Who the mules are",
+        "2. Against the targets",
+        "4. Money flow",
+        "5. Shared identifiers",
+        "Simple rule",
+    ):
         assert heading in out
     assert main(["--size", "full"], now=datetime(2026, 12, 2, 9, 0, tzinfo=CHICAGO)) == 0
     assert "not started" in capsys.readouterr().out
@@ -224,3 +230,57 @@ def test_no_mule_ever_forwards_more_than_the_scam_money_it_received(run: dict[st
                 sent[payer] = sent.get(payer, 0) + cents
                 assert sent[payer] <= 0.97 * received.get(payer, 0) + 1, payer
     assert sent
+
+
+def test_mule_networks_share_their_controller_while_customers_mostly_dont(
+    run: dict[str, Any],
+) -> None:
+    from scamsim.identity import CONTROLLER_DEVICE, CUSTOMER_DEVICE
+
+    mules = run["mules"]
+    new = set(mules.new_accounts.account.tolist())
+    controller_logins = customer_logins = 0
+    for d in run["days"]:
+        e = d.events
+        login = e.event_type == EventType.LOGIN
+        is_new = np.isin(e.account_id, list(new))
+        controller_logins += int((login & is_new & (e.device >= CONTROLLER_DEVICE)).sum())
+        customer_logins += int(
+            (login & (e.device >= CUSTOMER_DEVICE) & (e.device < CUSTOMER_DEVICE + 10**9)).sum()
+        )
+    assert controller_logins > 0
+    assert customer_logins > 1_000
+
+
+def test_some_accounts_opened_for_muling_share_the_network_phone() -> None:
+    from scamsim.identity import CONTROLLER_PHONE
+
+    config = replace(load_config("dev"), customers=50_000, businesses=2_500, months=24)
+    mules = MulesPlugin()
+    world = Simulation(config, [CustomersPlugin(), OutsidePlugin(), mules]).run(
+        MemorySink(), days=0
+    )
+    phones = world.accounts.phone(mules.new_accounts.account)
+    shared = phones >= CONTROLLER_PHONE
+    assert 0.15 < shared.mean() < 0.45
+    assert len(np.unique(phones[shared])) < int(shared.sum())  # several accounts on one phone
+    assert (
+        len(set(mules.roster.network.tolist())) > 10
+    )  # many controllers, each with a few accounts
+
+
+def test_honest_accounts_also_get_money_from_many_senders(run: dict[str, Any]) -> None:
+    b = run["world"].table("customers")
+    from scamsim.agents.population import CustomersPlugin  # noqa: F401
+
+    senders: dict[int, set[int]] = {}
+    rent_payees = set(b.account[np.unique(run["behaviour"].rent_payee)].tolist())
+    for d in run["days"]:
+        e = d.events
+        p2p = (e.event_type == EventType.PAYMENT) & np.isin(e.counterparty_id, list(rent_payees))
+        for a, payer in zip(
+            e.counterparty_id[p2p].tolist(), e.account_id[p2p].tolist(), strict=True
+        ):
+            senders.setdefault(a, set()).add(payer)
+    assert senders
+    assert max(len(v) for v in senders.values()) >= 3  # a landlord with several tenants

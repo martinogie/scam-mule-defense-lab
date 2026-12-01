@@ -17,8 +17,10 @@ from datetime import datetime
 import numpy as np
 
 from scamsim.engine import DayResult, Sink
-from scamsim.events import EventType
+from scamsim.events import EventType, Rail
+from scamsim.identity import MOBILE_IP
 from scamsim.mules import KIND_NAMES, YOUNG_DAYS, checks
+from scamsim.world import AccountKind, World
 
 
 class MoneySink:
@@ -66,12 +68,116 @@ class MoneySink:
         pass
 
 
+MANY_SENDERS = 5  # the simple rule: money in from this many different senders in a month
+
+
+class SignalSink:
+    """Collects logins (device, address) and incoming non-card payments, for two network signals."""
+
+    def __init__(self) -> None:
+        self.logins: list[np.ndarray] = []  # rows of (account, device, ip)
+        self.incoming: list[np.ndarray] = []  # rows of (payee, payer)
+
+    def write_day(self, r: DayResult) -> None:
+        e = r.events
+        login = (e.event_type == EventType.LOGIN) & (e.device >= 0)
+        self.logins.append(np.stack([e.account_id[login], e.device[login], e.ip[login]], axis=1))
+        pay = (e.event_type == EventType.PAYMENT) & ~np.isin(
+            e.rail, [int(Rail.CARD), int(Rail.CREDIT_CARD)]
+        )
+        self.incoming.append(np.stack([e.counterparty_id[pay], e.account_id[pay]], axis=1))
+
+    def end_month(self, month: int) -> None:
+        pass
+
+    def close(self) -> None:
+        pass
+
+
+def _shares_with_others(owner: np.ndarray, key: np.ndarray) -> set[int]:
+    """Accounts that use a key (device, address, phone) also used by another account."""
+    if not len(owner):
+        return set()
+    pairs = np.unique(np.stack([key, owner], axis=1), axis=0)
+    keys, counts = np.unique(pairs[:, 0], return_counts=True)
+    shared_keys = keys[counts > 1]
+    return set(pairs[np.isin(pairs[:, 0], shared_keys), 1].tolist())
+
+
+def signal_lines(
+    sink: SignalSink,
+    world: World,
+    genuine: np.ndarray,
+    mules: np.ndarray,
+    roles: dict[str, set[int]] | None = None,
+) -> list[str]:
+    """Shared identifiers and the many-senders rule, genuine customers next to mules."""
+    logins = np.concatenate(sink.logins) if sink.logins else np.empty((0, 3), np.int64)
+    accounts = world.accounts
+    everyone = accounts.ids()
+    phones = accounts.phone(everyone)
+    has_phone = phones >= 0
+    by_phone = _shares_with_others(everyone[has_phone], phones[has_phone])
+    by_device = _shares_with_others(logins[:, 0], logins[:, 1])
+    # Phone-carrier addresses are shared by strangers, so they are left out here.
+    home = (logins[:, 2] < MOBILE_IP) | (logins[:, 2] >= MOBILE_IP + 10**9)
+    by_ip = _shares_with_others(logins[home, 0], logins[home, 2])
+    lines = ["  Share of accounts that share ... with another account   genuine customers   mules"]
+    for name, group in (
+        ("a phone number", by_phone),
+        ("a login device", by_device),
+        ("a home internet address", by_ip),
+    ):
+        g = np.isin(genuine, list(group)).mean() if len(genuine) else 0
+        m = np.isin(mules, list(group)).mean() if len(mules) else 0
+        lines.append(f"  {name:<55} {g:15.1%} {m:9.1%}")
+    any_g = np.isin(genuine, list(by_phone | by_device | by_ip)).mean() if len(genuine) else 0
+    any_m = np.isin(mules, list(by_phone | by_device | by_ip)).mean() if len(mules) else 0
+    lines.append(f"  {'any of these':<55} {any_g:15.1%} {any_m:9.1%}")
+    # The many-senders rule.
+    inc = np.concatenate(sink.incoming) if sink.incoming else np.empty((0, 2), np.int64)
+    at_bank = np.isin(
+        accounts.kind(inc[:, 0]), [int(AccountKind.CUSTOMER), int(AccountKind.BUSINESS)]
+    )
+    payer_kind = accounts.kind(inc[:, 1])
+    not_pay = ~np.isin(
+        payer_kind, [int(AccountKind.EMPLOYER), int(AccountKind.GOVERNMENT)]
+    )  # salaries, pensions
+    inc = np.unique(inc[at_bank & not_pay], axis=0)
+    payees, senders = np.unique(inc[:, 0], return_counts=True)
+    flagged = set(payees[senders >= MANY_SENDERS].tolist())
+    mule_set = set(mules.tolist())
+    genuine_flagged = len(flagged - mule_set)
+    mule_flagged = len(flagged & mule_set)
+    lines += [
+        "",
+        f"  Simple rule: money in (not by card, not salary or pension) from {MANY_SENDERS}+ different senders:",
+        f"    genuine accounts flagged: {genuine_flagged:,}   real mules flagged: {mule_flagged:,} of {len(mules):,}",
+        f"    so {genuine_flagged / max(1, genuine_flagged + mule_flagged):.1%} of the accounts the rule flags are honest",
+    ]
+    honest = flagged - mule_set
+    business = {a for a in honest if accounts.kind(np.array([a]))[0] == AccountKind.BUSINESS}
+    left = honest - business
+    lines.append(f"    honest ones flagged: small businesses {len(business):,}")
+    for name, members in (roles or {}).items():
+        lines.append(f"                         {name} {len(left & members):,}")
+        left -= members
+    lines.append(
+        f"                         other customers (many friends paying them) {len(left):,}"
+    )
+    n_g = int(np.isin(genuine, list(by_phone | by_device | by_ip)).sum())
+    n_m = int(np.isin(mules, list(by_phone | by_device | by_ip)).sum())
+    lines.insert(5, f"  {'(in accounts)':<55} {n_g:15,} {n_m:9,}")
+    return lines
+
+
 def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
     """Print the step 5 mule review."""
     import scamsim.agents  # noqa: F401 - registers the built-in plug-ins
     from scamsim.agents.mules import MulesPlugin
+    from scamsim.agents.population import CustomersPlugin
     from scamsim.config import load_config
-    from scamsim.engine import Simulation
+    from scamsim.engine import Simulation, TeeSink
     from scamsim.schedule_guard import run_heavy_job
 
     parser = argparse.ArgumentParser(description=main.__doc__)
@@ -99,7 +205,8 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
                 pass
 
         watch: Sink = Watch()
-        sim.run(watch)
+        signals = SignalSink()
+        world = sim.run(TeeSink(watch, signals))
         people_open = config.customers + config.businesses + len(mules.new_accounts)
         years = config.days / 365.25
         f = mules.figures(people_open * years)
@@ -137,6 +244,17 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
             f"  Forwarded by mules: {money.forward_payments:,} payments, ${money.forward_cents / 100:,.0f}"
             f" ({mules.chained:,} of them to another mule here, a chain)"
         )
+
+        people = next(p for p in sim.plugins if isinstance(p, CustomersPlugin)).table
+        genuine = np.setdiff1d(people.account[people.open_on(0)], r.account)
+        print("\n5. Shared identifiers (from logins and registered phones)")
+        b = next(p for p in sim.plugins if isinstance(p, CustomersPlugin)).behaviour
+        roles = {
+            "landlords": set(people.account[np.unique(b.rent_payee)].tolist()),
+            "online sellers": set(people.account[b.seller].tolist()),
+            "event organisers": set(b.organisers),
+        }
+        print("\n".join(signal_lines(signals, world, genuine, used, roles)))
 
     return run_heavy_job(f"mule review ({config.name})", work, now)
 

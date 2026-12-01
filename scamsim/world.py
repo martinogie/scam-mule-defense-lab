@@ -94,6 +94,7 @@ class Accounts:
         self._opened_day = np.empty(capacity, dtype=np.int64)
         self._owner = np.empty(capacity, dtype=np.int16)
         self._closed_day = np.empty(capacity, dtype=np.int64)
+        self._phone = np.empty(capacity, dtype=np.int64)  # registered phone number id (-1: none)
         self._owners: dict[str, int] = {}  # plug-in name -> prefix code
         self._owner_names: list[str] = []
         self._opened: dict[str, int] = {}  # plug-in name -> accounts opened so far
@@ -138,6 +139,7 @@ class Accounts:
         self._opened_day[rows] = np.broadcast_to(np.asarray(opened_day, dtype=np.int64), (count,))
         self._owner[rows] = self._owner_names.index(owner)
         self._closed_day[rows] = np.broadcast_to(np.asarray(closed_day, dtype=np.int64), (count,))
+        self._phone[rows] = -1
         self._count += count
         self._opened[owner] += count
         self._index = None
@@ -148,7 +150,7 @@ class Accounts:
         if needed <= len(self._id):
             return
         size = max(needed, 2 * len(self._id))
-        for name in ("_id", "_kind", "_opened_day", "_owner", "_closed_day"):
+        for name in ("_id", "_kind", "_opened_day", "_owner", "_closed_day", "_phone"):
             old = getattr(self, name)
             new = np.empty(size, dtype=old.dtype)
             new[: self._count] = old[: self._count]
@@ -194,6 +196,13 @@ class Accounts:
 
     def opened_day(self, ids: Int64Array) -> Int64Array:
         return self._opened_day[self._rows(ids)]
+
+    def set_phone(self, ids: Int64Array, phones: Int64Array) -> None:
+        """Record the phone number each account registered (shared numbers are a network signal)."""
+        self._phone[self._rows(ids)] = phones
+
+    def phone(self, ids: Int64Array) -> Int64Array:
+        return self._phone[self._rows(ids)]
 
     def closed_day(self, ids: Int64Array) -> Int64Array:
         return self._closed_day[self._rows(ids)]

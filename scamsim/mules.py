@@ -84,6 +84,13 @@ class MuleSettings:
         0.15  # of this bank's victims' instant/P2P scam payments, to a mule here
     )
     cashout_accounts: int = 40  # crypto exchanges, overseas accounts and the like (other banks)
+    # Networks: a controller runs several mule accounts (shared identifiers, scamsim.identity).
+    accounts_per_network: int = 5
+    network_phone_share: float = (
+        0.3  # accounts opened for muling, registered with the network's phone
+    )
+    controller_logins_new: float = 0.6  # their logins made from the controller's device and address
+    controller_logins_recruited: float = 0.2  # recruits mostly log in from their own devices
 
 
 SETTINGS = MuleSettings()
@@ -98,12 +105,13 @@ class Roster:
     opened_day: Int64Array = field(default_factory=lambda: np.empty(0, np.int64))
     active_from: Int64Array = field(default_factory=lambda: np.empty(0, np.int64))  # day
     active_to: Int64Array = field(default_factory=lambda: np.empty(0, np.int64))  # day (excluded)
+    network: Int64Array = field(default_factory=lambda: np.empty(0, np.int64))  # controller
 
     def __len__(self) -> int:
         return len(self.account)
 
     def add(self, other: Roster) -> None:
-        for name in ("account", "kind", "opened_day", "active_from", "active_to"):
+        for name in ("account", "kind", "opened_day", "active_from", "active_to", "network"):
             setattr(self, name, np.concatenate([getattr(self, name), getattr(other, name)]))
 
     def active_at(self, day: int, kinds: tuple[int, ...] | None = None) -> Int64Array:
