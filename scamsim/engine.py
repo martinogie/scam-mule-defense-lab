@@ -175,6 +175,8 @@ class Simulation:
     def _check(
         self, world: World, name: str, batch: EventBatch, day: int, window: tuple[int, int] | None
     ) -> None:
+        if len(batch) == 0:  # most plug-ins do nothing in most hours: nothing to check
+            return
         problems = batch.problems(day)
         if window is not None and np.any((batch.ts < window[0]) | (batch.ts >= window[1])):
             problems.append(f"times outside step {self._step_label(window[0])}")

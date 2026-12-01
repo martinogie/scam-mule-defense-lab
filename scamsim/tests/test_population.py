@@ -246,7 +246,7 @@ def test_the_full_size_bank_meets_every_target_too() -> None:
 def test_both_run_sizes_share_the_seed_and_the_plug_ins() -> None:
     full = load_config("full")
     assert (full.seed, full.plugins) == (DEV.seed, DEV.plugins)
-    assert set(DEV.plugins) == {"customers", "businesses", "outside", "scammers"}
+    assert set(DEV.plugins) == {"customers", "businesses", "outside", "scammers", "mules"}
 
 
 def test_outside_accounts_are_long_established(dev: tuple[World, Customers, Any]) -> None:
