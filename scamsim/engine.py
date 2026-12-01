@@ -136,8 +136,10 @@ class Simulation:
             world.accounts.add_owner(p.name, p.prefix)
         for p in self.plugins:
             p.setup(SetupContext(world, stream(cfg.seed, "setup", p.name)))
+        world.phase = "link"
         for p in self.plugins:
             p.link(SetupContext(world, stream(cfg.seed, "link", p.name)))
+        world.phase = "run"
         next_id = 0
         carry = EventBatch.empty()  # the previous day's last step, shown at step 0
         for day in range(cfg.days if days is None else min(days, cfg.days)):

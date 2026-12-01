@@ -252,6 +252,45 @@ targets:
      source: "The Clearing House, RTP Annual Statistics (cited)", source_date: 2026-11-29,
      where: "intel/reference/rtp_totals.yaml", derivation: "2025 value / settled payments = $3,252"}
 
+  # --- Who the customers are: US adults by age (Census, 1 July 2025) ---------------------------------
+  # The simulated bank's retail customers follow the US adult age profile. The bands line up with IC3
+  # (60+) and the FTC Data Book (60-69, 70-79, 80+), so Phase 4 can check friction by age.
+  - {id: census_adult_share_18_29, group: population, kind: published, unit: share,
+     value: 0.2049, tolerance: {abs: 0.02},
+     description: "Share of US adults (18+) aged 18-29",
+     source: "US Census Bureau, Vintage 2025 population estimates (nc-est2025-agesex-res.csv)", source_date: 2026-11-30,
+     where: "POPESTIMATE2025, SEX=0, ages 18-29", derivation: "55,279,224 / 269,763,509 adults"}
+  - {id: census_adult_share_30_39, group: population, kind: published, unit: share,
+     value: 0.1720, tolerance: {abs: 0.02},
+     description: "Share of US adults (18+) aged 30-39",
+     source: "US Census Bureau, Vintage 2025 population estimates (nc-est2025-agesex-res.csv)", source_date: 2026-11-30,
+     where: "POPESTIMATE2025, SEX=0, ages 30-39", derivation: "46,392,985 / 269,763,509 adults"}
+  - {id: census_adult_share_40_49, group: population, kind: published, unit: share,
+     value: 0.1576, tolerance: {abs: 0.02},
+     description: "Share of US adults (18+) aged 40-49",
+     source: "US Census Bureau, Vintage 2025 population estimates (nc-est2025-agesex-res.csv)", source_date: 2026-11-30,
+     where: "POPESTIMATE2025, SEX=0, ages 40-49", derivation: "42,505,814 / 269,763,509 adults"}
+  - {id: census_adult_share_50_59, group: population, kind: published, unit: share,
+     value: 0.1479, tolerance: {abs: 0.02},
+     description: "Share of US adults (18+) aged 50-59",
+     source: "US Census Bureau, Vintage 2025 population estimates (nc-est2025-agesex-res.csv)", source_date: 2026-11-30,
+     where: "POPESTIMATE2025, SEX=0, ages 50-59", derivation: "39,891,581 / 269,763,509 adults"}
+  - {id: census_adult_share_60_69, group: population, kind: published, unit: share,
+     value: 0.1520, tolerance: {abs: 0.02},
+     description: "Share of US adults (18+) aged 60-69",
+     source: "US Census Bureau, Vintage 2025 population estimates (nc-est2025-agesex-res.csv)", source_date: 2026-11-30,
+     where: "POPESTIMATE2025, SEX=0, ages 60-69", derivation: "40,998,276 / 269,763,509 adults"}
+  - {id: census_adult_share_70_79, group: population, kind: published, unit: share,
+     value: 0.1102, tolerance: {abs: 0.02},
+     description: "Share of US adults (18+) aged 70-79",
+     source: "US Census Bureau, Vintage 2025 population estimates (nc-est2025-agesex-res.csv)", source_date: 2026-11-30,
+     where: "POPESTIMATE2025, SEX=0, ages 70-79", derivation: "29,726,283 / 269,763,509 adults"}
+  - {id: census_adult_share_80plus, group: population, kind: published, unit: share,
+     value: 0.0555, tolerance: {abs: 0.02},
+     description: "Share of US adults (18+) aged 80+",
+     source: "US Census Bureau, Vintage 2025 population estimates (nc-est2025-agesex-res.csv)", source_date: 2026-11-30,
+     where: "POPESTIMATE2025, SEX=0, ages 80-100 (100 = 100 and over)", derivation: "14,969,346 / 269,763,509 adults"}
+
   # --- Assumptions: no published figure. All approved by Martins (29-30 Nov 2026) ----------------
   - {id: annual_scam_victim_rate, group: prevalence, kind: assumption, unit: share,
      value: 0.015, tolerance: {range: [0.005, 0.03]}, status: approved,
@@ -346,3 +385,20 @@ targets:
      description: "Share of mule accounts opened within the 12 months before their first scam payment (young = under 12 months old; scamsim.calibration.YOUNG_ACCOUNT_MONTHS)",
      reason: "The blueprint's stylised fact says MOST mule accounts are young, so above half; no public US figure.",
      source: Assumption (approved by Martins), source_date: 2026-11-30}
+
+  # --- Population assumptions (Phase 2 step 2): PROPOSED, awaiting Martins' approval -------------
+  - {id: customer_young_account_share, group: population, kind: assumption, unit: share,
+     value: 0.10, tolerance: {range: [0.05, 0.15]}, status: proposed,
+     description: "Share of the bank's retail customer accounts opened within the last 12 months (as many close as open each year, so this stays steady through the run)",
+     reason: "No public figure for a mid-sized US bank; a working guess of about one account in ten turning over a year, kept well below the 60% of mule accounts so 'young' is a real but imperfect signal.",
+     source: Assumption (proposed), source_date: 2026-11-30}
+  - {id: digital_primary_share, group: population, kind: assumption, unit: share,
+     value: 0.70, tolerance: {range: [0.6, 0.8]}, status: proposed,
+     description: "Share of retail customers who mainly bank by mobile app or online rather than at a branch or by phone (lower for older customers)",
+     reason: "FDIC household surveys show most US households now bank mainly by mobile app or online; that survey isn't loaded as data here, so this stays an assumption until checked.",
+     source: Assumption (proposed), source_date: 2026-11-30}
+  - {id: business_share_under_5_staff, group: population, kind: assumption, unit: share,
+     value: 0.60, tolerance: {range: [0.5, 0.7]}, status: proposed,
+     description: "Share of the bank's small-business customers with 1-4 staff (the rest have 5-99)",
+     reason: "Census business statistics show most US employer firms have fewer than 5 employees; those tables aren't loaded as data here, so this stays an assumption until checked.",
+     source: Assumption (proposed), source_date: 2026-11-30}

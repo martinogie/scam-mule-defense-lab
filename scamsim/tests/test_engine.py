@@ -166,7 +166,7 @@ def test_a_plug_in_listed_twice_is_refused() -> None:
 
 def test_with_no_plug_ins_the_run_is_empty_but_complete() -> None:
     sink = SummarySink()
-    Simulation(CONFIG).run(sink)  # the dev config lists no plug-ins yet
+    Simulation(replace(CONFIG, plugins=())).run(sink)
     assert sorted(sink.months) == [0, 1]
     assert all(t.events == 0 for t in sink.months.values())
 

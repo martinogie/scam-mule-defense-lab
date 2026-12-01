@@ -256,6 +256,10 @@ class CleanData:
     def rtp(self, column: str, year: str = "2025") -> float:
         return float(next(r[column] for r in self.rows("fed/rtp_totals.csv") if r["year"] == year))
 
+    def census_share(self, age_band: str) -> float:
+        rows = self.rows("census/adult_population_by_age.csv")
+        return float(next(r["share_of_adults"] for r in rows if r["age_band"] == age_band))
+
 
 Recipe = Callable[[CleanData], float]
 
@@ -286,6 +290,10 @@ def _frps_share(payment_type: str, column: str) -> Recipe:
 
 def _headline_share(top: str, bottom: str) -> Recipe:
     return lambda d: d.ic3_headline(top) / d.ic3_headline(bottom)
+
+
+def _census(age_band: str) -> Recipe:
+    return lambda d: d.census_share(age_band)
 
 
 def _ftc(category: str, column: str, scale: float = 1.0) -> Recipe:
@@ -327,6 +335,10 @@ RECIPES: dict[str, Recipe] = {
     "frps_average_ach": lambda d: d.frps("Automated clearinghouse (ACH)", "average_usd"),
     "frps_average_check": lambda d: d.frps("Checks", "average_usd"),
     "rtp_average_payment": lambda d: d.rtp("value_usd") / d.rtp("settled_payments"),
+    **{
+        f"census_adult_share_{band.replace('-', '_').replace('+', 'plus')}": _census(band)
+        for band in ("18-29", "30-39", "40-49", "50-59", "60-69", "70-79", "80+")
+    },
 }
 
 
