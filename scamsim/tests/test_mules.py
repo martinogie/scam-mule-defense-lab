@@ -14,7 +14,7 @@ from scamsim.agents.population import BusinessesPlugin, CustomersPlugin, Outside
 from scamsim.agents.scammers import ScammersPlugin
 from scamsim.config import load_config
 from scamsim.engine import MemorySink, Simulation
-from scamsim.events import EventType
+from scamsim.events import EventType, Rail
 from scamsim.mule_report import main
 from scamsim.mules import (
     JOB_VICTIM,
@@ -194,3 +194,31 @@ def test_the_review_command(capsys: pytest.CaptureFixture[str]) -> None:
         assert heading in out
     assert main(["--size", "full"], now=datetime(2026, 12, 2, 9, 0, tzinfo=CHICAGO)) == 0
     assert "not started" in capsys.readouterr().out
+
+
+def test_no_mule_ever_forwards_more_than_the_scam_money_it_received(run: dict[str, Any]) -> None:
+    # At every moment, each mule has passed on at most 97% of the scam money that reached it (it
+    # keeps a 3-10% cut). A single day's totals can look the other way round, because mules hold
+    # money for hours, often overnight: today's forwards can be yesterday's scam money.
+    mules = run["mules"]
+    roster = set(mules.roster.account.tolist())
+    received: dict[int, int] = {}
+    sent: dict[int, int] = {}
+    for d in run["days"]:
+        e = d.events
+        scam_side = (d.source == d.plugins.index("mules")) | (
+            d.source == d.plugins.index("scammers")
+        )
+        for k in np.flatnonzero((e.event_type == EventType.PAYMENT) & scam_side):
+            payer, payee, cents = (
+                int(e.account_id[k]),
+                int(e.counterparty_id[k]),
+                int(e.amount_cents[k]),
+            )
+            fake_check = int(e.rail[k]) == Rail.CHECK  # a job scam's fake check, not scam money
+            if payee in roster and not fake_check:
+                received[payee] = received.get(payee, 0) + cents
+            if payer in roster:
+                sent[payer] = sent.get(payer, 0) + cents
+                assert sent[payer] <= 0.97 * received.get(payer, 0) + 1, payer
+    assert sent
