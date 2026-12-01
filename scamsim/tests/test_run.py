@@ -16,9 +16,7 @@ SATURDAY_2AM = datetime(2026, 12, 5, 2, 0, tzinfo=CHICAGO)
 def test_runs_the_dev_size(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["--size", "dev", "--months", "1", "--seed", "3"], now=TUESDAY_MORNING) == 0
     out = capsys.readouterr().out
-    assert (
-        "dev: 1 month(s), 31 days, seed 3, plug-ins ['customers', 'businesses', 'outside']" in out
-    )
+    assert "seed 3, plug-ins ['customers', 'businesses', 'outside', 'scammers']" in out
     assert "payments, $" in out  # the population makes payments from step 3
     assert "Payment rails against the Federal Reserve targets" in out
     assert "OUT " not in out

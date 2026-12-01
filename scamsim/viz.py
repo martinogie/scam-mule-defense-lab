@@ -45,6 +45,7 @@ GROUPS = (
     "supplier",
     "person_elsewhere",
     "government",
+    "scam_account",
 )
 _KIND_GROUP = {
     AccountKind.CUSTOMER: "customer",
@@ -122,6 +123,15 @@ def build_nodes(
             if metro is not None:
                 rec["m"] = int(metro[j])
             records.append(rec)
+    # Scammers' receiving accounts (at other banks), placed in cities in proportion to population.
+    scam_ids = world.accounts.ids(kind=AccountKind.EXTERNAL)
+    if len(scam_ids):
+        metros = load_metros()
+        rng = np.random.default_rng(len(scam_ids))  # placement only; doesn't affect the simulation
+        homes = rng.choice(len(metros), size=len(scam_ids), p=metros.weights)
+        for a, m in zip(scam_ids, homes, strict=True):
+            index[int(a)] = len(records)
+            records.append({"g": "scam_account", "id": account_label(int(a)), "m": int(m)})
     return Nodes(records, index)
 
 
@@ -237,7 +247,12 @@ def day_events(
     """A real simulated day in the animation's format (used once the simulator makes payments)."""
     e = result.events
     pay = np.flatnonzero(e.event_type == EventType.PAYMENT)
-    flags = np.zeros(len(e), dtype=np.int64) if scam_flags is None else scam_flags
+    if scam_flags is not None:
+        flags = scam_flags
+    elif "scammers" in result.plugins:  # every payment the scammers plug-in makes is a scam
+        flags = (result.source == result.plugins.index("scammers")).astype(np.int64) * SCAM
+    else:
+        flags = np.zeros(len(e), dtype=np.int64)
     out = []
     for k in pay:
         payer, payee = int(e.account_id[k]), int(e.counterparty_id[k])
@@ -340,7 +355,11 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
                 "simulated",
                 f"{sink.last.date:%A} {sink.last.date.day} {sink.last.date:%B %Y}",
             )
-            note = "ordinary payments only: scams and mules join in Phase 2 steps 4-5"
+            note = (
+                "everyday payments and scams (step 4); mules join in step 5"
+                if "scammers" in sink.last.plugins
+                else "ordinary payments only: scams and mules join in Phase 2 steps 4-5"
+            )
         meta = export(
             args.out,
             nodes,
