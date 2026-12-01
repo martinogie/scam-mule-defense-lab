@@ -218,7 +218,9 @@ def test_no_mule_ever_forwards_more_than_the_scam_money_it_received(run: dict[st
             fake_check = int(e.rail[k]) == Rail.CHECK  # a job scam's fake check, not scam money
             if payee in roster and not fake_check:
                 received[payee] = received.get(payee, 0) + cents
-            if payer in roster:
+            # A forward is a payment the mules plug-in makes from a mule (a former job-scam victim's
+            # own scam payment, before they became a mule, is not one).
+            if payer in roster and d.source[k] == d.plugins.index("mules"):
                 sent[payer] = sent.get(payer, 0) + cents
                 assert sent[payer] <= 0.97 * received.get(payer, 0) + 1, payer
     assert sent
