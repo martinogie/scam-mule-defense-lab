@@ -27,6 +27,7 @@ from typing import Protocol
 import numpy as np
 import numpy.typing as npt
 
+from scamsim.behaviour import draw_gaps
 from scamsim.events import EventType, Rail
 from scamsim.population import Businesses, Customers, age_band_of
 from scamsim.rails import RULES, is_business_day, next_business_day
@@ -45,6 +46,14 @@ ACCOUNTS_PER_GANG = 4
 CASES_PER_GANG = 25
 CONTACT_HOURS = (9.0, 21.0)  # scammers call and message in waking hours
 NEVER = 1 << 62
+# How long before the first payment the scammer has the victim add the payee (share, shortest,
+# longest seconds). Overlaps with genuine customers (scamsim.behaviour.GENUINE_PAYEE_GAPS).
+SCAM_PAYEE_GAPS = (
+    (0.62, 60, 20 * 60),
+    (0.13, 20 * 60, HOUR),
+    (0.15, HOUR, 6 * HOUR),
+    (0.10, 24 * HOUR, 3 * 24 * HOUR),
+)
 
 
 class OpenAccounts(Protocol):
@@ -231,10 +240,17 @@ def plan(
             when = max(when, check_ts + HOUR)
         for j, amount in enumerate(amounts):
             rail = rails[int(rng.choice(len(rails), p=p / p.sum()))]
+            if j == 0:
+                first_rail = rail
+            elif first_rail in (Rail.CARD, Rail.CREDIT_CARD):
+                rail = first_rail  # a scam paid by card stays on the card (no new payee needed)
             ts = cal.business_time(when) if RULES[rail].business_days_only else when
             payee = int(payees[min(j * len(payees) // n, len(payees) - 1)])
             if rail not in (Rail.CARD, Rail.CREDIT_CARD) and payee not in seen:
-                new_ts = max(ts - int(rng.uniform(5, 30) * 60), (ts // DAY) * DAY)  # same day
+                # Usually added minutes before (the victim is coached on the phone), sometimes
+                # hours or days before, during grooming; never before the first contact.
+                gap = int(draw_gaps(rng, 1, SCAM_PAYEE_GAPS)[0])
+                new_ts = max(ts - gap, contact_ts)
                 add(new_ts, EventType.NEW_PAYEE, int(victim[k]), payee, 0, -1, k)
                 seen.add(payee)
             add(ts, EventType.PAYMENT, int(victim[k]), payee, amount, int(rail), k)

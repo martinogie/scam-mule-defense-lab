@@ -244,3 +244,23 @@ def test_the_review_command(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["--size", "full"], now=datetime(2026, 12, 5, 2, 0, tzinfo=CHICAGO)) == 0
     assert "not started" in capsys.readouterr().out
     assert date(2025, 1, 1) == load_config("dev").start_date
+
+
+def test_scam_new_payee_gaps_overlap_genuine_ones(year: dict[str, Any]) -> None:
+    plan = year["plan"]
+    s, c = plan.schedule, plan.cases
+    gaps = []
+    for k in range(len(c)):
+        rows = np.flatnonzero(s.case == k)
+        added = {int(s.payee[r]): int(s.ts[r]) for r in rows if s.kind[r] == EventType.NEW_PAYEE}
+        for r in rows:
+            if (
+                s.kind[r] == EventType.PAYMENT
+                and int(s.payee[r]) in added
+                and s.payer[r] == c.victim[k]
+            ):
+                gaps.append(int(s.ts[r]) - added.pop(int(s.payee[r])))
+    g = np.array(gaps)
+    assert g.min() >= 0
+    assert 0.55 < np.mean(g < 30 * 60) < 0.85  # usually coached to pay at once...
+    assert np.mean(g >= 2 * 3600) > 0.08  # ...but not always, so the gap is no giveaway

@@ -109,6 +109,52 @@ def times(rng: np.random.Generator, n: int, profile: FloatArray, day_start: int)
     return (day_start + hour * HOUR + rng.integers(0, HOUR, size=n)).astype(np.int64)
 
 
+# --- How long after adding a new payee people pay it ---------------------------------------------
+# (share, shortest, longest) bands in seconds; within a band the gap is spread evenly on a log
+# scale. Genuine customers mostly pay at once too, so the gap overlaps with scams (whose victims are
+# usually coached to pay at once, but not always): it is a weak signal, not a giveaway.
+GENUINE_PAYEE_GAPS = (
+    (0.55, 60, 15 * 60),
+    (0.12, 15 * 60, HOUR),
+    (0.18, HOUR, 8 * HOUR),
+    (0.15, 24 * HOUR, 5 * 24 * HOUR),
+)
+HOUSE_DEPOSIT_GAPS = ((0.4, 10 * 60, HOUR), (0.6, 24 * HOUR, 7 * 24 * HOUR))
+
+
+def draw_gaps(
+    rng: np.random.Generator, n: int, bands: tuple[tuple[float, float, float], ...]
+) -> Int64Array:
+    share = np.array([b[0] for b in bands])
+    pick = rng.choice(len(bands), size=n, p=share / share.sum())
+    lo = np.log(np.array([b[1] for b in bands]))[pick]
+    hi = np.log(np.array([b[2] for b in bands]))[pick]
+    gaps: Int64Array = np.exp(lo + rng.random(n) * (hi - lo)).astype(np.int64)
+    return gaps
+
+
+def waking(ts: int) -> int:
+    """`ts` if between 07:00 and 23:00, else 08:00 the next morning (people pay while awake)."""
+    hour = ts % SECONDS_PER_DAY // HOUR
+    if 7 <= hour < 23:
+        return ts
+    day = ts // SECONDS_PER_DAY + (1 if hour >= 23 else 0)
+    return day * SECONDS_PER_DAY + 8 * HOUR
+
+
+def business_hours(ts: int, today: date, day: int) -> int:
+    """`ts` moved into business hours (09:00-17:00) on a business day, for wires (`day` = today's
+    run day, `today` its date)."""
+    offset = ts // SECONDS_PER_DAY - day
+    when = today + timedelta(days=int(offset))
+    hour = ts % SECONDS_PER_DAY // HOUR
+    if is_business_day(when) and 9 <= hour < 17:
+        return ts
+    if hour >= 17 or not is_business_day(when):
+        when = next_business_day(when + timedelta(days=1) if is_business_day(when) else when)
+    return (day + (when - today).days) * SECONDS_PER_DAY + 10 * HOUR
+
+
 def _on_or_before_business_day(d: date) -> date:
     while not is_business_day(d):
         d -= timedelta(days=1)
@@ -338,6 +384,12 @@ class CustomerBehaviour:
         self.house_age = (c.age_on(0) >= 25) & (c.age_on(0) <= 65)
         self.base = int(c.account[0]) if n else 0  # customer accounts are numbered in row order
         self.skip_salary = np.zeros(n, dtype=bool)
+        # Payments decided on one day but due on a later one (a first payment to a new payee).
+        self.pending_ts: list[int] = []
+        self.pending_payer: list[int] = []
+        self.pending_payee: list[int] = []
+        self.pending_cents: list[int] = []
+        self.pending_rail: list[int] = []
 
     def exclude_from_salary(self, accounts: Int64Array) -> None:
         """Customers paid by a small business here (its payroll) get no outside salary."""
@@ -448,23 +500,19 @@ class CustomerBehaviour:
                 15_000 * rng.lognormal(0, 0.9, len(cr)),
                 Rail.CHECK,
             )
-            # House deposits: a new payee, then a large wire within the hour.
+            # House deposits: the title company is added as a new payee, then a large wire, often
+            # within the hour, often days later once the closing date is set.
             hr = rows[
                 self.house_age[rows] & (rng.random(len(rows)) < s.house_deposits_per_year / 252)
             ]
             if len(hr):
                 title = rng.choice(self.pools[AccountKind.SUPPLIER], size=len(hr))
-                t0 = times(rng, len(hr), BUSINESS_HOURS, start)
-                t0 = np.minimum(t0, start + SECONDS_PER_DAY - 2 * HOUR)
+                t0 = np.minimum(times(rng, len(hr), BUSINESS_HOURS, start), start + 15 * HOUR)
                 out.add(t0, EventType.NEW_PAYEE, c.account[hr], title, np.zeros(len(hr)), Rail.WIRE)
-                out.add(
-                    t0 + rng.integers(10 * 60, HOUR, len(hr)),
-                    EventType.PAYMENT,
-                    c.account[hr],
-                    title,
-                    s.house_deposit_median_cents * rng.lognormal(0, 0.5, len(hr)),
-                    Rail.WIRE,
-                )
+                gaps = draw_gaps(rng, len(hr), HOUSE_DEPOSIT_GAPS)
+                wire_ts = np.array([business_hours(int(t), d, day) for t in t0 + gaps])
+                cents = s.house_deposit_median_cents * rng.lognormal(0, 0.5, len(hr))
+                self._later(wire_ts, c.account[hr], title, cents, np.full(len(hr), int(Rail.WIRE)))
         # Transfers to friends and family.
         fr = np.repeat(rows, rng.poisson(self.friend_rate[rows]))
         nfr = self.friend_owner_start[fr + 1] - self.friend_owner_start[fr]
@@ -505,21 +553,62 @@ class CustomerBehaviour:
             s.move_money_median_cents * rng.lognormal(0, 1.0, len(mr)),
             rail,
         )
-        # Genuine new payees: someone new, then a first payment minutes later.
+        # Genuine new payees: someone new, then a first payment. Most people pay straight away,
+        # some later that day, some days later (the gap is no shortcut for the scam model).
         nr = rows[rng.random(len(rows)) < s.new_payees_per_month / 30]
         if len(nr):
             who = rng.choice(self.pools[AccountKind.PERSON_ELSEWHERE], size=len(nr))
-            t0 = np.minimum(times(rng, len(nr), P2P_HOURS, start), start + SECONDS_PER_DAY - HOUR)
+            t0 = times(rng, len(nr), P2P_HOURS, start)
             out.add(t0, EventType.NEW_PAYEE, c.account[nr], who, np.zeros(len(nr)), Rail.P2P)
-            out.add(
-                t0 + rng.integers(60, 30 * 60, len(nr)),
-                EventType.PAYMENT,
-                c.account[nr],
-                who,
-                9_000 * rng.lognormal(0, 0.9, len(nr)),
-                Rail.P2P,
+            pay_ts = np.array(
+                [waking(int(t)) for t in t0 + draw_gaps(rng, len(nr), GENUINE_PAYEE_GAPS)]
             )
+            cents = 9_000 * rng.lognormal(0, 0.9, len(nr))
+            self._later(pay_ts, c.account[nr], who, cents, np.full(len(nr), int(Rail.P2P)))
+        # Payments set up on earlier days that fall due today (if the payer is still a customer).
+        if self.pending_ts:
+            ts = np.array(self.pending_ts, dtype=np.int64)
+            due = (ts >= start) & (ts < start + SECONDS_PER_DAY)
+            if due.any():
+                payer = np.array(self.pending_payer, dtype=np.int64)[due]
+                ok = open_now[payer - self.base]
+                cols = [
+                    np.array(x, dtype=np.int64)[due][ok]
+                    for x in (
+                        self.pending_ts,
+                        self.pending_payee,
+                        self.pending_cents,
+                        self.pending_rail,
+                    )
+                ]
+                out.add(cols[0], EventType.PAYMENT, payer[ok], cols[1], cols[2], cols[3])
+                keep = ~due & (ts >= start)
+                for name in (
+                    "pending_ts",
+                    "pending_payer",
+                    "pending_payee",
+                    "pending_cents",
+                    "pending_rail",
+                ):
+                    setattr(
+                        self, name, np.array(getattr(self, name), dtype=np.int64)[keep].tolist()
+                    )
         return out.build()
+
+    def _later(
+        self,
+        ts: Int64Array,
+        payer: Int64Array,
+        payee: Int64Array,
+        cents: FloatArray,
+        rail: Int64Array,
+    ) -> None:
+        """Queue payments for their due time (today's are sent at the end of today's draw)."""
+        self.pending_ts += ts.tolist()
+        self.pending_payer += payer.tolist()
+        self.pending_payee += payee.tolist()
+        self.pending_cents += np.round(cents).astype(np.int64).tolist()
+        self.pending_rail += rail.tolist()
 
 
 class BusinessBehaviour:
