@@ -261,13 +261,82 @@ class OverlapSink:
         }
 
 
+GAP_BUCKETS = (
+    ("under 5 minutes", 0, 5 * 60),
+    ("5-30 minutes", 5 * 60, 30 * 60),
+    ("30 minutes-2 hours", 30 * 60, 2 * 3600),
+    ("2-24 hours", 2 * 3600, 86_400),
+    ("1-7 days", 86_400, 7 * 86_400),
+    ("over 7 days", 7 * 86_400, 1 << 62),
+)
+
+
+@dataclass
+class GapSink:
+    """For every new payee: how long until the first payment to it, and whether it was a scam.
+
+    The gap between adding a payee and paying it must not be a shortcut: genuine customers often
+    pay straight away too, and scammers sometimes have the payee added well before the money moves.
+    """
+
+    scam_source: str = "scammers"
+    pending: dict[tuple[int, int], int] = field(default_factory=dict)
+    gaps: list[tuple[int, bool, str]] = field(default_factory=list)  # seconds, scam, payee kind
+
+    def write_day(self, r: DayResult) -> None:
+        e = r.events
+        scam_idx = r.plugins.index(self.scam_source) if self.scam_source in r.plugins else -1
+        for k in np.flatnonzero(e.event_type == EventType.NEW_PAYEE):
+            self.pending[(int(e.account_id[k]), int(e.counterparty_id[k]))] = int(e.ts[k])
+        if not self.pending:
+            return
+        payers = np.fromiter({a for a, _ in self.pending}, dtype=np.int64)
+        pay = (e.event_type == EventType.PAYMENT) & np.isin(e.account_id, payers)
+        for k in np.flatnonzero(pay):
+            key = (int(e.account_id[k]), int(e.counterparty_id[k]))
+            added = self.pending.pop(key, None)
+            if added is not None:
+                self.gaps.append((int(e.ts[k]) - added, bool(r.source[k] == scam_idx), ""))
+
+    def end_month(self, month: int) -> None:
+        pass
+
+    def close(self) -> None:
+        pass
+
+    def table(self) -> list[str]:
+        g = np.array([x[0] for x in self.gaps], dtype=np.int64)
+        scam = np.array([x[1] for x in self.gaps], dtype=bool)
+        lines = [f"  {'gap from new payee to first payment':<36} {'scam':>8} {'genuine':>9}"]
+        for name, lo, hi in GAP_BUCKETS:
+            inside = (g >= lo) & (g < hi)
+            lines.append(
+                f"  {name:<36} {np.mean(inside[scam]) if scam.any() else 0:8.1%} {np.mean(inside[~scam]) if (~scam).any() else 0:9.1%}"
+            )
+        lines.append(
+            f"  {'median':<36} {_duration(np.median(g[scam])) if scam.any() else '-':>8} {_duration(np.median(g[~scam])) if (~scam).any() else '-':>9}"
+        )
+        lines.append(
+            f"  {'first payments measured':<36} {int(scam.sum()):>8,} {int((~scam).sum()):>9,}"
+        )
+        return lines
+
+
+def _duration(seconds: float) -> str:
+    if seconds < 3600:
+        return f"{seconds / 60:.0f} min"
+    if seconds < 86_400:
+        return f"{seconds / 3600:.1f} h"
+    return f"{seconds / 86_400:.1f} d"
+
+
 def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
     """Print the step 4 review figures."""
     import scamsim.agents  # noqa: F401 - registers the built-in plug-ins
     from scamsim.agents.population import BusinessesPlugin, CustomersPlugin
     from scamsim.agents.scammers import ScammersPlugin
     from scamsim.config import load_config
-    from scamsim.engine import MemorySink, Simulation
+    from scamsim.engine import MemorySink, Simulation, TeeSink
     from scamsim.schedule_guard import run_heavy_job
 
     parser = argparse.ArgumentParser(description=main.__doc__)
@@ -353,8 +422,8 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
                 ]  # a typical case, not an extreme
                 print("   - " + journey(p, int(mid), people, firms, config.start_date))
         months = args.months or min(config.months, 3)
-        overlap = OverlapSink()
-        Simulation(replace(config, months=months)).run(overlap)
+        overlap, gaps = OverlapSink(), GapSink()
+        Simulation(replace(config, months=months)).run(TeeSink(overlap, gaps))
         o = overlap.summary()
         print(f"\n6. Overlap: scam and genuine payments ({months} month(s) run day by day)")
         print(
@@ -374,6 +443,9 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
         print(
             f"  Of all payments that look like scams, {o['genuine_look_alike'] / max(1, alike):.0%} are genuine"
         )
+
+        print("\n7. Timing: from 'new payee added' to the first payment (same run)")
+        print("\n".join(gaps.table()))
 
     return run_heavy_job(f"scam review ({config.name})", work, now)
 

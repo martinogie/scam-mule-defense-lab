@@ -159,3 +159,40 @@ def test_businesses_without_customers_still_run() -> None:
     config = replace(DEV_MONTH, businesses=20)
     Simulation(config, [BusinessesPlugin(), OutsidePlugin()]).run(sink, days=3)
     assert sum(len(d.events) for d in sink.days) > 0
+
+
+# --- New-payee timing: no shortcut between scams and genuine first payments ----------------------
+
+
+def test_genuine_first_payments_follow_new_payees_over_minutes_hours_and_days(
+    month: dict[str, Any],
+) -> None:
+    added: dict[tuple[int, int], int] = {}
+    gaps = []
+    for d in month["days"]:
+        e = d.events
+        for k in np.flatnonzero(e.event_type == EventType.NEW_PAYEE):
+            added[(int(e.account_id[k]), int(e.counterparty_id[k]))] = int(e.ts[k])
+        payers = {a for a, _ in added}
+        for k in np.flatnonzero(
+            (e.event_type == EventType.PAYMENT) & np.isin(e.account_id, list(payers))
+        ):
+            t0 = added.pop((int(e.account_id[k]), int(e.counterparty_id[k])), None)
+            if t0 is not None:
+                gaps.append(int(e.ts[k]) - t0)
+    g = np.array(gaps)
+    assert len(g) > 2_000
+    assert np.mean(g < 30 * 60) == pytest.approx(0.57, abs=0.08)  # most pay straight away
+    assert np.mean(g >= 2 * 3600) > 0.2  # but many pay hours or days later
+    assert np.mean(g >= 86_400) > 0.08
+    assert g.min() >= 0
+
+
+def test_gap_bands_are_drawn_as_set() -> None:
+    from scamsim.behaviour import GENUINE_PAYEE_GAPS, draw_gaps
+    from scamsim.randomness import stream
+
+    g = draw_gaps(stream(1, "gaps"), 100_000, GENUINE_PAYEE_GAPS)
+    assert np.mean(g < 15 * 60) == pytest.approx(0.55, abs=0.01)
+    assert g.min() >= 60
+    assert g.max() <= 5 * 86_400

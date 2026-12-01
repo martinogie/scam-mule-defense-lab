@@ -106,3 +106,37 @@ and the Phase 2 stylised-fact test both use, so they can't drift apart.
 | `customer_young_account_share` | 10% of customer accounts opened within the last 12 months | 5%-15% | No public figure for a mid-sized US bank; a working guess of about one account in ten turning over a year, kept well below the 60% of mule accounts so "young" is a real but imperfect signal. As many customers leave as join, so the share stays steady for all 24 months. |
 | `digital_primary_share` | 70% bank mainly by app or online | 60%-80% | FDIC household surveys show most US households now bank mainly by mobile app or online; that survey isn't loaded as data here. Lower for older customers. |
 | `business_share_under_5_staff` | 60% of small-business customers have 1-4 staff | 50%-70% | Census business statistics show most US employer firms have fewer than 5 employees; those tables aren't loaded as data here. |
+
+## How the targets are checked (Martins' decision, 1 Dec 2026, for Phase 2 step 8)
+
+- **In CI, the calibration settings are checked exactly**, with no randomness: a large fixed
+  calibration sample (for example 400,000 simulated scam victims) is drawn from the settings and
+  every target is compared with its tolerance.
+- **CI also runs a small dev-size simulation** for structure and stylised facts: the same seed gives
+  the same run, ACH, wires and checks move only in business hours on business days, mule accounts
+  are mostly young, new payees come before first payments, and so on. **Tail-driven figures (below)
+  are never tested on a single small run.**
+- **The full run uses 5 seeds.** Each target is judged by the **average across the 5 seeds**, and the
+  min-max spread across seeds is reported as a range.
+- **Tolerances are not widened** to make single runs pass.
+
+### Tail-driven figures, and why they swing between seeds
+
+Scam losses have a very long tail: in a full 24-month run, the top 1% of victims carry about half of
+all scam dollars and the top 10% about 90%. A figure built from **sums or averages of dollars** is
+therefore decided by a handful of very large cases (up to the $3 million cap), and moves noticeably
+from one seed to the next even though the settings are unchanged. Medians and counts are not.
+
+| Figure (target id) | Why it swings |
+|---|---|
+| Average loss per case, by type (`ic3_average_loss_*`, 6) | One very large case moves the average of a few hundred to a few thousand victims |
+| Share of losses by type (`ic3_loss_share_*`, 6) | The same: the biggest few cases decide which type holds the most dollars |
+| 60+ share of losses (`ic3_60plus_share_of_losses`) | Depends on whether the largest cases happen to fall on older or younger victims |
+| 60+ who lost over $100,000 (`ic3_60plus_share_lost_over_100k`) | Counts the top of the tail among a few hundred older victims |
+| Business / government impersonation losses (`ftc_business_to_government_impersonation_ratio`) | A ratio of two tail-driven sums |
+| Bank share of business impersonation (the FTC ranking) | Also a ratio of sums, though the ranking itself held on every seed tried |
+| Average ACH and check payment (`frps_average_ach`, `frps_average_check`) | Driven by large supplier invoices from the bigger small businesses (milder) |
+
+Robust figures (checked on single runs where useful): every count share, every median, the shares
+of reports with a loss, the 60+ share of complaints, the rail count shares and card averages, and
+the population figures.
