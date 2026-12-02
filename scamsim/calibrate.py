@@ -99,6 +99,8 @@ class SessionSink:
         self.pasted: dict[str, list[npt.NDArray[np.int8]]] = {g: [] for g in self.GROUPS}
         self.confirm: dict[str, list[npt.NDArray[np.int16]]] = {g: [] for g in self.GROUPS}
         self._case_of: dict[int, int] | None = None
+        # Per scam payment: type index, on_call, remote_access, pasted, confirm_s (for reviews).
+        self.scam_rows: list[npt.NDArray[np.int64]] = []
 
     def _add(self, group: str, e: Any, rows: npt.NDArray[np.intp]) -> None:
         if len(rows):
@@ -133,6 +135,17 @@ class SessionSink:
             self._add("coached", e, scam[coached])
             self._add("scam_other", e, scam[~coached])
             self._add("tech_support", e, scam[tech])
+            self.scam_rows.append(
+                np.column_stack(
+                    [
+                        sc.plan.cases.type[cases],
+                        e.on_call[scam],
+                        e.remote_access[scam],
+                        e.pasted[scam],
+                        e.confirm_s[scam],
+                    ]
+                ).astype(np.int64)
+            )
 
     def end_month(self, month: int) -> None:
         pass

@@ -473,9 +473,9 @@ targets:
      reason: "Victims hesitate, read warnings or wait for the scammer's go-ahead, so they linger; spread as above.",
      source: Assumption (proposed), source_date: 2026-12-02}
   - {id: session_payee_pasted_genuine, group: session, kind: assumption, unit: share,
-     value: 0.15, tolerance: {range: [0.05, 0.30]}, status: proposed,
+     value: 0.35, tolerance: {range: [0.20, 0.50]}, status: proposed,
      description: "Share of genuine online payments where the payee details were pasted, not typed",
-     reason: "Mostly known payees picked from a list; pasting happens for new payees and invoices.",
+     reason: "Copying details from invoices, messages and P2P handles is common, so pasting alone says little (heavy overlap).",
      source: Assumption (proposed), source_date: 2026-12-02}
   - {id: session_payee_pasted_scam, group: session, kind: assumption, unit: share,
      value: 0.60, tolerance: {range: [0.40, 0.85]}, status: proposed,

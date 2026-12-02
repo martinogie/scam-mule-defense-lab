@@ -51,6 +51,72 @@ def lines_for(sink: SessionSink) -> list[str]:
     if len(cg) and len(cs):
         g, s = float(np.mean(cg > 60)), float(np.mean(cs > 60))
         out.append(f"  {'over 60 s on the confirm screen':<34} {g:8.1%} {s:8.1%} {s / g:6.1f}")
+    out.append("")
+    out += by_type_lines(sink)
+    return out
+
+
+def expected(type_id: str) -> tuple[float, float, float, float]:
+    """Settings-level rates for one scam type: on call, remote access, pasted, median confirm s."""
+    from scamsim.session import SETTINGS as S
+    from scamsim.truth import load_effects
+
+    effects = load_effects()
+    coached = effects.share_of_cases_coached if type_id in effects.coached_types else 0.0
+    on_call = coached * S.on_call_coached + (1 - coached) * S.on_call_scam
+    remote = S.remote_tech_support if type_id == "tech_support" else S.remote_scam
+    return on_call, remote, S.pasted_scam, S.confirm_scam_s
+
+
+def by_type_lines(sink: SessionSink) -> list[str]:
+    """Each signal by scam type and for genuine payments: expected from the settings, measured."""
+    from scamsim.scams import TYPES
+    from scamsim.session import SETTINGS as S
+
+    rows = np.concatenate(sink.scam_rows) if sink.scam_rows else np.empty((0, 5), np.int64)
+    head = f"  {'payments by':<26} {'n':>9} {'on a call':>16} {'remote app':>16} {'pasted':>16} {'confirm s (median)':>19}"
+    out = [
+        "  Each cell: expected from the settings / measured in this run.",
+        head,
+    ]
+
+    def cell(exp: float, got: object) -> str:
+        return f"{exp:5.1%} / {float(got):5.1%}"  # type: ignore[arg-type]
+
+    g = {
+        k: (np.concatenate(v) if v else np.empty(0)).astype(np.float64)
+        for k, v in (
+            ("on_call", sink.flags["genuine"]),
+            ("remote", sink.remote["genuine"]),
+            ("pasted", sink.pasted["genuine"]),
+            ("confirm", sink.confirm["genuine"]),
+        )
+    }
+    out.append(
+        f"  {'genuine customers':<26} {len(g['on_call']):>9,} {cell(S.on_call_genuine, g['on_call'].mean()):>14} "
+        f"{cell(S.remote_genuine, g['remote'].mean()):>14} {cell(S.pasted_genuine, g['pasted'].mean()):>14} "
+        f"{S.confirm_genuine_s:>8g} / {np.median(g['confirm']):>6.0f}"
+    )
+    for i, ty in enumerate(TYPES):
+        k = rows[rows[:, 0] == i]
+        e = expected(ty.id)
+        if len(k) == 0:
+            out.append(f"  {ty.id:<26} {0:>9}  (no online payments in this run)")
+            continue
+        out.append(
+            f"  {ty.id:<26} {len(k):>9,} {cell(e[0], k[:, 1].mean()):>14} {cell(e[1], k[:, 2].mean()):>14} "
+            f"{cell(e[2], k[:, 3].mean()):>14} {e[3]:>8g} / {np.median(k[:, 4]):>6.0f}"
+        )
+    if len(g["confirm"]) and len(rows):
+        gc, sc = g["confirm"], rows[:, 4].astype(np.float64)
+        out += [
+            "",
+            "  Confirm-screen overlap:",
+            f"    scam payments faster than the genuine median ({np.median(gc):.0f} s): {np.mean(sc < np.median(gc)):.0%}",
+            f"    genuine payments slower than the scam median ({np.median(sc):.0f} s): {np.mean(gc > np.median(sc)):.0%}",
+            f"    scam payments inside the genuine middle 80% ({np.quantile(gc, 0.1):.0f}-{np.quantile(gc, 0.9):.0f} s): "
+            f"{np.mean((sc >= np.quantile(gc, 0.1)) & (sc <= np.quantile(gc, 0.9))):.0%}",
+        ]
     return out
 
 

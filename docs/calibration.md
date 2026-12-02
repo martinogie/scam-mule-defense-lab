@@ -137,7 +137,7 @@ rates are loaded, so all ten are assumptions. Review: `docs/reviews/phase3_step1
 | `session_remote_access_scam_other` | 5% | 1%-15% | Some bank-impersonation and investment scams use screen sharing. |
 | `session_confirm_median_seconds_genuine` | 20 s | 10-40 s | A quick check, then confirm (log-normal, sigma 0.6). |
 | `session_confirm_median_seconds_scam` | 40 s | 20-90 s | Victims hesitate or wait for the scammer's go-ahead. |
-| `session_payee_pasted_genuine` | 15% | 5%-30% | Mostly saved payees; pasting for invoices and new payees. |
+| `session_payee_pasted_genuine` | 35% | 20%-50% | Copying details from invoices, messages and P2P handles is common, so pasting alone says little (heavy overlap). Revised from 15% on 2 Dec 2026 after Martins' review. |
 | `session_payee_pasted_scam` | 60% | 40%-85% | Scammers send details to copy; mules and takeover criminals paste too. |
 
 ## How the targets are checked (Martins' decision, 1 Dec 2026, for Phase 2 step 8)
