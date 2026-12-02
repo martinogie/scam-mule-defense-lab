@@ -30,6 +30,8 @@ dependencies = [
     # Time-zone rules for zoneinfo. Linux has them built in; Windows doesn't, so without this
     # the quiet-window guard (scamsim/schedule_guard.py) can't find America/Chicago on the PC.
     "tzdata>=2026.6",
+    # Writes the simulator's output as Parquet, day by day into monthly folders (Phase 2 step 7).
+    "pyarrow>=26.0.1",
 ]
 
 [dependency-groups]
@@ -89,6 +91,9 @@ select = [
 "scamsim/scam_report.py" = ["E501"]
 "scamsim/mule_report.py" = ["E501"]
 "scamsim/reaction_report.py" = ["E501"]
+"scamsim/repeat.py" = ["E501"]
+"scamsim/journeys.py" = ["E501"]
+"scamsim/calibrate.py" = ["E501"]
 
 # --- mypy: type checks ------------------------------------------------------------------------
 [tool.mypy]
@@ -98,7 +103,7 @@ packages = ["common", "scamsim", "intel", "features", "models", "serving", "stre
 
 [[tool.mypy.overrides]]
 # scikit-learn ships without type information; check our code, not its internals.
-module = ["sklearn", "sklearn.*", "joblib"]
+module = ["sklearn", "sklearn.*", "joblib", "pyarrow", "pyarrow.*"]
 ignore_missing_imports = true
 
 # --- pytest and coverage ----------------------------------------------------------------------
