@@ -74,8 +74,16 @@ DTYPES: dict[str, type[np.generic]] = {
     "device": np.int64,
     "ip": np.int64,
     "claim": np.int8,  # REPORT and BANK_NOTICE only (Claim); -1 otherwise
+    # Session signals (Phase 3 step 1, scamsim.session): online payments by this bank's own
+    # customers only; -1 everywhere else. 1/0 flags, and seconds on the confirm screen.
+    "on_call": np.int8,
+    "remote_access": np.int8,
+    "confirm_s": np.int16,
+    "pasted": np.int8,
 }
-OPTIONAL = {"device": -1, "ip": -1, "claim": -1}  # columns a producer may leave out
+SESSION_COLUMNS = ("on_call", "remote_access", "confirm_s", "pasted")
+# Columns a producer may leave out (then -1 for every event).
+OPTIONAL = {"device": -1, "ip": -1, "claim": -1, **dict.fromkeys(SESSION_COLUMNS, -1)}
 
 
 @dataclass(frozen=True)
@@ -91,6 +99,10 @@ class Event:
     device: int = -1
     ip: int = -1
     claim: int = -1
+    on_call: int = -1
+    remote_access: int = -1
+    confirm_s: int = -1
+    pasted: int = -1
 
 
 @dataclass(frozen=True, eq=False)
@@ -106,6 +118,10 @@ class EventBatch:
     device: Int64Array
     ip: Int64Array
     claim: Int8Array
+    on_call: Int8Array
+    remote_access: Int8Array
+    confirm_s: npt.NDArray[np.int16]
+    pasted: Int8Array
 
     def __post_init__(self) -> None:
         lengths = {len(getattr(self, name)) for name in DTYPES}
@@ -200,4 +216,11 @@ class EventBatch:
             out.append("claim on an event that isn't a report or notice")
         if np.any((self.event_type == EventType.LOGIN) & (self.counterparty_id != NO_ACCOUNT)):
             out.append("login with a counterparty")
+        flags = (self.on_call, self.remote_access, self.pasted)
+        if any(np.any(~pay & (f != -1)) for f in (*flags, self.confirm_s)):
+            out.append("session signals on an event that isn't a payment")
+        if any(np.any(~np.isin(f, [-1, 0, 1])) for f in flags) or np.any(
+            (self.confirm_s != -1) & ((self.confirm_s < 1) | (self.confirm_s > 3_600))
+        ):
+            out.append("session signal out of range")
         return out

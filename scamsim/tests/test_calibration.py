@@ -37,7 +37,7 @@ def test_the_file_covers_mix_amounts_ages_rails_and_assumptions() -> None:
         "population",
     }
     assert "aml" not in groups  # AML belongs to the AML Lab (ADR 0006)
-    assert len(TARGETS.of_kind("assumption")) == 24
+    assert len(TARGETS.of_kind("assumption")) == 34
     assert len(TARGETS.of_kind("ranking")) == 1
 
 
@@ -349,7 +349,7 @@ def test_command_line(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert cal.main([]) == 0
-    assert "72 targets OK" in capsys.readouterr().out
+    assert "82 targets OK" in capsys.readouterr().out
     fake_clean_data(tmp_path / "data")
     matching = _targets_matching(tmp_path / "data", tmp_path)
     off = _targets_matching(tmp_path / "data", tmp_path, nudge="frps_average_check")
@@ -367,7 +367,12 @@ def test_command_line(
 def test_every_assumption_is_approved() -> None:
     """Martins approved the first 18 on 29-30 Nov 2026, the three population ones on 30 Nov and the
     three step 6 ones (stolen cards, account takeover, wrong disputes) on 1 Dec."""
-    assert {t.status for t in TARGETS.of_kind("assumption")} == {"approved"}
+    status = {t.id: t.status for t in TARGETS.of_kind("assumption")}
+    # The ten session-signal assumptions (Phase 3 step 1) await Martins' approval (2 Dec 2026).
+    assert {k for k, v in status.items() if v == "proposed"} == {
+        k for k in status if k.startswith("session_")
+    }
+    assert {v for k, v in status.items() if not k.startswith("session_")} == {"approved"}
     assert "share_reported_after_30_days" not in {t.id for t in TARGETS.targets}  # dropped
 
 

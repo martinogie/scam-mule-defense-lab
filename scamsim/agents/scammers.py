@@ -33,7 +33,9 @@ from scamsim.plugins import DayContext, Plugin, PluginError, SetupContext, StepC
 from scamsim.population import Businesses, Customers
 from scamsim.rails import RULES
 from scamsim.scam_plan import ACCOUNTS_PER_GANG, Plan, plan
-from scamsim.scams import TYPES
+from scamsim.scams import TYPE_IDS, TYPES
+from scamsim.session import SETTINGS as SESSION
+from scamsim.session import Profile, session_rng, with_sessions
 from scamsim.truth import load_effects
 from scamsim.world import AccountKind
 
@@ -222,7 +224,7 @@ class ScammersPlugin(Plugin):
         for i, (ts, kind, payer, payee, cents, rail, case, _) in enumerate(events):
             if kind == EventType.PAYMENT and payer == int(c.victim[case]):
                 self._last_rows.append((i, case, payee, cents, rail, ts))
-        return EventBatch.of(
+        batch = EventBatch.of(
             ts=cols[:, 0],
             event_type=cols[:, 1],
             account_id=cols[:, 2],
@@ -230,6 +232,20 @@ class ScammersPlugin(Plugin):
             amount_cents=cols[:, 4],
             rail=cols[:, 5],
             claim=cols[:, 7],
+        )
+        return with_sessions(
+            batch, ctx.world, session_rng(ctx, self.name), self._session(cols[:, 6])
+        )
+
+    def _session(self, cases: npt.NDArray[np.int64]) -> Profile:
+        """Coached victims are on the phone; tech-support victims often let the scammer in."""
+        s, c = SESSION, self.plan.cases
+        tech = TYPE_IDS.index("tech_support")
+        return Profile(
+            on_call=np.where(self.coached[cases], s.on_call_coached, s.on_call_scam),
+            remote_access=np.where(c.type[cases] == tech, s.remote_tech_support, s.remote_scam),
+            confirm_median_s=s.confirm_scam_s,
+            pasted=s.pasted_scam,
         )
 
     def react(
