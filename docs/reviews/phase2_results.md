@@ -13,6 +13,19 @@ Federal Reserve, Census) or are assumptions Martins approved.
 | A 24-month run repeats exactly from a seed | Yes | Full size, 24 months: two runs, identical fingerprint over 248,796,374 events; another seed differs (PR #33). |
 | Martins reviews 100 journeys | **Waiting for Martins** | `phase2_journeys.md` (50 ordinary, 50 scam victims across the types); verdicts go in `data/reviews/phase2_journeys_review.csv`. |
 
+## Recorded miss: romance share of losses (5-seed full run)
+
+Kept as a miss, as decided by Martins on 2 December 2026. The tolerance is not changed.
+- **Result:** `ic3_loss_share_romance` averaged **8.15%** over seeds 20261129-20261133 (range 6.5%-9.6%), against a
+  target of 5.84% and a tolerance of 3.84%-7.84%.
+- **The settings give 5.8%:** 5.8% on a 6-million-case sample, and 5.5%-6.4% across 12 samples of 300,000. The planned
+  cases of 20 further seeds average 6.0%.
+- **Why the five seeds came out high:** a few losses near the $3 million cap drive the figure. Seed 20261129, for
+  example, drew two capped romance losses where about 0.4 are expected.
+- **Rule adopted after this miss (2 Dec 2026):** tail-driven targets are judged on the average of 20 seeds,
+  all other targets on 5 seeds (docs/calibration.md). The 20-seed check of the 18 tail-driven targets is
+  reported in `phase2_calibration_20seeds_tail.md`, beside the 5-seed table, which stays as it is.
+
 ## What the simulated bank is (full size)
 
 - **Size:** 200,000 retail customers and 10,000 small businesses at one mid-sized US bank, over 24 months.
@@ -32,9 +45,8 @@ strata and run in its own deployment period (decided 1 Dec 2026).
 ## Open items for Martins
 
 1. Review the 100 journeys.
-2. Romance share of losses: accept it as tail noise on the 5-seed average, or judge tail-driven
-   figures on more seeds.
-3. Merge #33 (Step 7) and the Step 8 PR.
+2. The 20-seed check of the tail-driven targets (runs Wednesday 2 Dec from 18:05, outside the quiet window).
+3. Merge #34 (Step 8). #33 (Step 7) is merged.
 
 ## Limits (stated first in any write-up)
 
@@ -42,4 +54,4 @@ strata and run in its own deployment period (decided 1 Dec 2026).
 - **Fraud volumes:** unauthorised-fraud and wrong-dispute volumes are approved assumptions; the FTC figures are only a lower bound.
 - **Tail figures:** tail-driven figures (dollar sums and averages) swing between seeds and are judged on the average.
 - **Mule learning:** only notices and traced reports are modelled.
-- **Disk space:** the PC has about 18 GB free, so the full run is written to disk once at most, never for every seed.
+- **Disk space:** at most one full run's Parquet output (about 6 GB) is kept on Martins' PC at a time (his rule, 2 Dec 2026).

@@ -13,7 +13,15 @@ from scamsim.agents.fraudsters import SETTINGS as FRAUD
 from scamsim.agents.fraudsters import report_delay_median_days
 from scamsim.agents.scammers import report_delays, target
 from scamsim.behaviour import SETTINGS as BEHAVIOUR
-from scamsim.calibrate import CI_CHECKS, NOT_SIMULATED, ci_check_for, main
+from scamsim.calibrate import (
+    CI_CHECKS,
+    NOT_SIMULATED,
+    SEEDS_FOR_REST,
+    SEEDS_FOR_TAIL,
+    TAIL_DRIVEN,
+    ci_check_for,
+    main,
+)
 from scamsim.calibration import load_targets, within
 from scamsim.mules import hold_seconds
 from scamsim.randomness import stream
@@ -101,3 +109,24 @@ def test_the_seed_runner_stops_in_a_quiet_window(
     assert main(args, now=WEDNESDAY_MORNING) == 0
     assert not out.exists()
     assert "quiet" in capsys.readouterr().out.lower()
+
+
+def test_the_tail_driven_list_names_real_targets_and_matches_the_docs() -> None:
+    ids = {t.id for t in TARGETS.targets}
+    assert set(TAIL_DRIVEN) <= ids
+    assert len(TAIL_DRIVEN) == len(set(TAIL_DRIVEN)) == 18
+    assert (SEEDS_FOR_TAIL, SEEDS_FOR_REST) == (20, 5)
+    docs = Path("docs/calibration.md").read_text("utf-8")
+    assert "20 seeds" in docs
+    assert "2 December 2026" in docs
+
+
+def test_the_tail_only_check_reports_only_tail_targets(tmp_path: Path) -> None:
+    out = tmp_path / "tail.md"
+    args = ["--size", "dev", "--months", "1", "--seeds", "2", "--tail-only", "--out", str(out)]
+    assert main(args, now=TUESDAY_MORNING) == 0
+    text = out.read_text("utf-8")
+    assert "tail-driven targets on 20 seeds" in text
+    assert "| ic3_loss_share_romance |" in text
+    assert "| frps_average_ach |" in text
+    assert "| census_adult_share_18_29 |" not in text

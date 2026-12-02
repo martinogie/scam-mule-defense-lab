@@ -134,6 +134,22 @@ several times higher. No published figure exists for wrong disputes.
 - **The full run uses 5 seeds.** Each target is judged by the **average across the 5 seeds**, and the
   min-max spread across seeds is reported as a range.
 - **Tolerances are not widened** to make single runs pass.
+- **Rule adopted 2 December 2026 (Martins), after the 5-seed full run missed one tail-driven target**
+  (romance share of losses, 8.15% against 3.84%-7.84%, while the settings give 5.8%): **tail-driven
+  targets are judged on the average of 20 seeds; all other targets on the average of 5 seeds.** The
+  tail-driven targets are the 18 below (also `TAIL_DRIVEN` in `scamsim/calibrate.py`):
+  - average loss per case by type: `ic3_average_loss_investment`, `_bec`, `_tech_support`, `_romance`,
+    `_government_impersonation`, `_job`;
+  - share of losses by type: `ic3_loss_share_investment`, `_bec`, `_tech_support`, `_romance`,
+    `_government_impersonation`, `_job`;
+  - `ic3_60plus_share_of_losses`, `ic3_60plus_share_lost_over_100k`;
+  - `ftc_business_to_government_impersonation_ratio` and the bank-impersonation ranking
+    (`ftc_bank_impersonation_largest_business_share`);
+  - `frps_average_ach`, `frps_average_check`.
+
+  The 20-seed check: `uv run python -m scamsim.calibrate --size full --seeds 20 --tail-only` (no
+  output files, outside the quiet windows) writes `docs/reviews/phase2_calibration_20seeds_tail.md`
+  beside the 5-seed report, which is kept as it is. Tolerances are still never widened.
 
 **How it is built (step 8):**
 - `scamsim/calibrate.py` maps every target to its CI check (`CI_CHECKS`), and

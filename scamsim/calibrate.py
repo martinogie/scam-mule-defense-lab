@@ -1,6 +1,7 @@
 """Calibration across seeds (Phase 2 step 8): every target, judged by the average of full runs.
 
     uv run python -m scamsim.calibrate --size full --seeds 5
+    uv run python -m scamsim.calibrate --size full --seeds 20 --tail-only   # tail-driven targets
 
 Martins' rule (1 Dec 2026): CI checks the calibration SETTINGS exactly on a fixed large sample,
 plus a small dev run for structure only (every target is mapped to its CI check in CI_CHECKS, and a
@@ -37,6 +38,22 @@ from scamsim.scams import figures as scam_figures
 
 DAY = 86_400
 OUT_FILE = Path("docs/reviews/phase2_calibration_5seeds.md")
+TAIL_OUT_FILE = Path("docs/reviews/phase2_calibration_20seeds_tail.md")
+# Tail-driven targets (sums or averages of dollars, decided by a few very large cases). Martins'
+# rule of 2 Dec 2026, adopted after the romance miss on 5 seeds: these are judged on the average of
+# 20 seeds; every other target on 5 seeds (docs/calibration.md).
+_IC3 = ("investment", "bec", "tech_support", "romance", "government_impersonation", "job")
+TAIL_DRIVEN: tuple[str, ...] = (
+    *(f"ic3_average_loss_{s}" for s in _IC3),
+    *(f"ic3_loss_share_{s}" for s in _IC3),
+    "ic3_60plus_share_of_losses",
+    "ic3_60plus_share_lost_over_100k",
+    "ftc_business_to_government_impersonation_ratio",
+    "ftc_bank_impersonation_largest_business_share",
+    "frps_average_ach",
+    "frps_average_check",
+)
+SEEDS_FOR_TAIL, SEEDS_FOR_REST = 20, 5
 NOT_SIMULATED = {"median_reporting_delay_days_other_scam"}  # "other scam" is not a simulated type
 
 # Where CI checks each target's settings (fixed large sample) or structure (small dev run).
@@ -185,10 +202,13 @@ def figures_of(
     return out, ranking_ok
 
 
-def report(config: SimConfig, results: list[SeedResult], targets: Targets) -> list[str]:
+def report(
+    config: SimConfig, results: list[SeedResult], targets: Targets, tail_only: bool = False
+) -> list[str]:
     seeds = [r.seed for r in results]
+    title = "tail-driven targets on 20 seeds" if tail_only else "calibration across seeds"
     lines = [
-        "# Phase 2 step 8: calibration across seeds",
+        f"# Phase 2 step 8: {title}",
         "",
         f"`uv run python -m scamsim.calibrate --size {config.name} --seeds {len(results)}`: "
         f"{config.months} months, {config.customers:,} customers, seeds {seeds}.",
@@ -203,6 +223,8 @@ def report(config: SimConfig, results: list[SeedResult], targets: Targets) -> li
     ]
     ok = out_ = 0
     for t in targets.targets:
+        if tail_only and t.id not in TAIL_DRIVEN:
+            continue
         if t.kind == "ranking":
             passed = sum(r.ranking_ok for r in results)
             judged = "OK" if passed == len(results) else f"OUT ({passed}/{len(results)} seeds)"
@@ -265,8 +287,10 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
     parser.add_argument("--size", default="dev")
     parser.add_argument("--months", type=int)
     parser.add_argument("--seeds", type=int, default=5)
-    parser.add_argument("--out", type=Path, default=OUT_FILE)
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--tail-only", action="store_true", help="judge only tail-driven targets")
     args = parser.parse_args(argv)
+    out = args.out or (TAIL_OUT_FILE if args.tail_only else OUT_FILE)
     config = load_config(args.size)
     if args.months:
         config = replace(config, months=args.months)
@@ -282,15 +306,15 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
         results.append(r)
     if not results:
         return 0
-    lines = report(config, results, load_targets())
+    lines = report(config, results, load_targets(), tail_only=args.tail_only)
     if len(results) < args.seeds:
         lines.insert(
             2, f"**Partial: {len(results)} of {args.seeds} seeds (a quiet window began).**\n"
         )
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(lines[3])
-    print(f"Wrote {args.out.as_posix()}")
+    print(f"Wrote {out.as_posix()}")
     return 0
 
 
