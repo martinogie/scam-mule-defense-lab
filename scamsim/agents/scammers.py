@@ -13,14 +13,25 @@ may stop, and its remaining payments are cancelled.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import numpy as np
 
 from scamsim.calibration import load_targets
 from scamsim.events import EventBatch
+from scamsim.mules import SETTINGS as MULE_SETTINGS
+from scamsim.mules import Roster
 from scamsim.plugins import Plugin, PluginError, SetupContext, StepContext, register
 from scamsim.population import Businesses, Customers
 from scamsim.scam_plan import Plan, plan
 from scamsim.world import AccountKind
+
+
+@dataclass
+class ScamBook:
+    """The scam plan, published for other plug-ins to read during the run."""
+
+    plan: Plan | None = None
 
 
 def victim_rate() -> float:
@@ -33,6 +44,12 @@ def victim_rate() -> float:
 class ScammersPlugin(Plugin):
     name = "scammers"
     prefix = "S"
+
+    def setup(self, ctx: SetupContext) -> None:
+        # Published now, filled in `link`; the mules plug-in reads it from the run phase on (to find
+        # job-scam victims to recruit), when every plug-in's link is finished.
+        self.book = ScamBook()
+        ctx.world.publish(self.name, self.book)
 
     def link(self, ctx: SetupContext) -> None:
         people = ctx.world.table("customers")
@@ -54,7 +71,10 @@ class ScammersPlugin(Plugin):
             victim_rate(),
             ctx.rng,
             open_accounts,
+            roster if isinstance(roster := ctx.world.table("mules"), Roster) else None,
+            MULE_SETTINGS.own_victim_share,
         )
+        self.book.plan = self.plan
 
     def step_at(self, ctx: StepContext) -> EventBatch:
         s = self.plan.schedule

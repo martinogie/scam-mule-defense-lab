@@ -42,6 +42,7 @@ import numpy as np
 import numpy.typing as npt
 
 from scamsim.calibration import YOUNG_ACCOUNT_MONTHS, Targets, load_targets
+from scamsim.identity import Identities
 from scamsim.names import BusinessNames, PersonNames, draw_businesses, draw_people
 from scamsim.world import NEVER, AccountKind, Accounts
 
@@ -213,6 +214,7 @@ class Customers:
     usual_payee_count: Int64Array  # how many usual payees they will be given in `link`
     names: PersonNames
     metro: npt.NDArray[np.int16]  # home metro or micro area (index into load_metros())
+    identity: Identities | None = None  # phones, devices, home address (scamsim.identity)
     account: Int64Array = field(default_factory=lambda: np.empty(0, dtype=np.int64))
     # Usual payees, packed: customer i's are payee_id[payee_start[i]:payee_start[i + 1]].
     payee_start: Int64Array = field(default_factory=lambda: np.zeros(1, dtype=np.int64))

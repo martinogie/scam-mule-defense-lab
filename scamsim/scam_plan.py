@@ -29,6 +29,7 @@ import numpy.typing as npt
 
 from scamsim.behaviour import draw_gaps
 from scamsim.events import EventType, Rail
+from scamsim.mules import Roster
 from scamsim.population import Businesses, Customers, age_band_of
 from scamsim.rails import RULES, is_business_day, next_business_day
 from scamsim.scams import (
@@ -46,6 +47,7 @@ ACCOUNTS_PER_GANG = 4
 CASES_PER_GANG = 25
 CONTACT_HOURS = (9.0, 21.0)  # scammers call and message in waking hours
 NEVER = 1 << 62
+INSTANT = (Rail.P2P, Rail.RTP, Rail.FEDNOW)
 # How long before the first payment the scammer has the victim add the payee (share, shortest,
 # longest seconds). Overlaps with genuine customers (scamsim.behaviour.GENUINE_PAYEE_GAPS).
 SCAM_PAYEE_GAPS = (
@@ -145,8 +147,14 @@ def plan(
     rate: float,
     rng: np.random.Generator,
     open_accounts: OpenAccounts,
+    mules: Roster | None = None,
+    mule_share: float = 0.0,
 ) -> Plan:
-    """All scam cases of a `days`-long run starting on `start`, with every event scheduled."""
+    """All scam cases of a `days`-long run starting on `start`, with every event scheduled.
+
+    With `mules` (this bank's mule accounts opened for the purpose, from the mules plug-in), a share
+    `mule_share` of cases that pay by an instant rail send those payments to a mule here instead.
+    """
     c = customers
     per_year = victims_per_year(int(c.open_on(0).sum()), rate)
     counts = rng.poisson(per_year * days / 365.25)
@@ -226,6 +234,8 @@ def plan(
         rails = list(t.rails)
         p = np.array(list(t.rails.values()))
         seen: set[int] = set()
+        mule_payee: int | None = None  # a mule at this bank receiving this case's instant payments
+        mule_decided = False
         if t.id == "job":  # a fake check arrives first; the victim sends money on before it bounces
             check_ts = cal.business_time(max(0, when - int(rng.uniform(1, 2) * DAY)))
             add(
@@ -246,6 +256,14 @@ def plan(
                 rail = first_rail  # a scam paid by card stays on the card (no new payee needed)
             ts = cal.business_time(when) if RULES[rail].business_days_only else when
             payee = int(payees[min(j * len(payees) // n, len(payees) - 1)])
+            if rail in INSTANT and mules is not None and len(mules):
+                if mule_payee is None and not mule_decided:
+                    mule_decided = True
+                    live = mules.active_at(int(ts // DAY))
+                    if len(live) and rng.random() < mule_share:
+                        mule_payee = int(rng.choice(live))
+                if mule_payee is not None:
+                    payee = mule_payee
             if rail not in (Rail.CARD, Rail.CREDIT_CARD) and payee not in seen:
                 # Usually added minutes before (the victim is coached on the phone), sometimes
                 # hours or days before, during grooming; never before the first contact.

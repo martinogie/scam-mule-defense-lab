@@ -46,6 +46,7 @@ GROUPS = (
     "person_elsewhere",
     "government",
     "scam_account",
+    "mule",
 )
 _KIND_GROUP = {
     AccountKind.CUSTOMER: "customer",
@@ -123,6 +124,18 @@ def build_nodes(
             if metro is not None:
                 rec["m"] = int(metro[j])
             records.append(rec)
+    # Accounts opened for muling (this bank), placed by population like everyone else.
+    try:
+        mule_ids = world.accounts.ids(kind=AccountKind.CUSTOMER, owner="mules")
+    except ValueError:  # no mules plug-in in this run
+        mule_ids = np.empty(0, dtype=np.int64)
+    if len(mule_ids):
+        metros = load_metros()
+        rng_m = np.random.default_rng(len(mule_ids) + 1)  # placement only
+        homes = rng_m.choice(len(metros), size=len(mule_ids), p=metros.weights)
+        for a, m in zip(mule_ids, homes, strict=True):
+            index[int(a)] = len(records)
+            records.append({"g": "mule", "id": account_label(int(a)), "m": int(m)})
     # Scammers' receiving accounts (at other banks), placed in cities in proportion to population.
     scam_ids = world.accounts.ids(kind=AccountKind.EXTERNAL)
     if len(scam_ids):
@@ -249,10 +262,18 @@ def day_events(
     pay = np.flatnonzero(e.event_type == EventType.PAYMENT)
     if scam_flags is not None:
         flags = scam_flags
-    elif "scammers" in result.plugins:  # every payment the scammers plug-in makes is a scam
-        flags = (result.source == result.plugins.index("scammers")).astype(np.int64) * SCAM
     else:
         flags = np.zeros(len(e), dtype=np.int64)
+        if "scammers" in result.plugins:  # every payment the scammers plug-in makes is a scam
+            flags[result.source == result.plugins.index("scammers")] = SCAM
+        if "mules" in result.plugins:
+            # Money from victims at other banks into a mule is a scam payment; the rest is the
+            # mules passing it on.
+            from_mules = np.flatnonzero(result.source == result.plugins.index("mules"))
+            for k in from_mules:
+                payer = nodes.index.get(int(e.account_id[k]))
+                elsewhere = payer is not None and nodes.records[payer]["g"] == "person_elsewhere"
+                flags[k] = SCAM if elsewhere else MULE_FORWARD
     out = []
     for k in pay:
         payer, payee = int(e.account_id[k]), int(e.counterparty_id[k])
@@ -356,7 +377,9 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
                 f"{sink.last.date:%A} {sink.last.date.day} {sink.last.date:%B %Y}",
             )
             note = (
-                "everyday payments and scams (step 4); mules join in step 5"
+                "everyday payments, scams and money mules (steps 3-5)"
+                if "mules" in sink.last.plugins
+                else "everyday payments and scams (step 4); mules join in step 5"
                 if "scammers" in sink.last.plugins
                 else "ordinary payments only: scams and mules join in Phase 2 steps 4-5"
             )

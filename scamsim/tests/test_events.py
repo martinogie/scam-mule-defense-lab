@@ -25,7 +25,10 @@ def test_events_become_columns_of_the_right_type() -> None:
         "counterparty_id",
         "amount_cents",
         "rail",
+        "device",
+        "ip",
     }
+    assert list(batch.device) == [-1, -1, -1]  # left out, so unknown
 
 
 def test_concat_take_and_empty() -> None:

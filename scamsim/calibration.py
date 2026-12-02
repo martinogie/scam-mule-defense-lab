@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import functools
 import math
 import re
 import sys
@@ -86,6 +87,14 @@ class Targets:
 
 
 def load_targets(path: Path = TARGETS_FILE) -> Targets:
+    """Read and check the targets file. Remembered per file and version, since many parts of the
+    simulator ask for targets during a run (the file is parsed once, not every time)."""
+    return _load_targets(str(path), path.stat().st_mtime_ns)
+
+
+@functools.lru_cache(maxsize=32)
+def _load_targets(name: str, _version: int) -> Targets:
+    path = Path(name)
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict) or not isinstance(data.get("targets"), list):
         raise CalibrationError(f"{path.name} must be a mapping with a 'targets' list")

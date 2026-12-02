@@ -23,6 +23,8 @@ import numpy as np
 
 from scamsim.behaviour import BusinessBehaviour, CustomerBehaviour
 from scamsim.events import EventBatch
+from scamsim.identity import BUSINESS_PHONE
+from scamsim.identity import assign as assign_identities
 from scamsim.plugins import DayContext, Plugin, PluginError, SetupContext, register
 from scamsim.population import (
     PAYEE_MIX,
@@ -56,6 +58,8 @@ class CustomersPlugin(Plugin):
         t.account = ctx.world.accounts.open(
             len(t), AccountKind.CUSTOMER, t.opened_day, self.name, t.closed_day
         )
+        t.identity = assign_identities(t.metro, t.devices, ctx.rng)
+        ctx.world.accounts.set_phone(t.account, t.identity.phone)
         ctx.world.publish(self.name, t)
 
     def link(self, ctx: SetupContext) -> None:
@@ -111,6 +115,7 @@ class BusinessesPlugin(Plugin):
         )
         t = self.table
         t.account = ctx.world.accounts.open(len(t), AccountKind.BUSINESS, t.opened_day, self.name)
+        ctx.world.accounts.set_phone(t.account, BUSINESS_PHONE + np.arange(len(t), dtype=np.int64))
         ctx.world.publish(self.name, t)
 
     def link(self, ctx: SetupContext) -> None:

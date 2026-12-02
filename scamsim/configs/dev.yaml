@@ -6,5 +6,5 @@ start_date: 2025-01-01  # must be the 1st of a month, so output splits cleanly i
 months: 2
 customers: 10000        # ordinary retail customers, simulated in bulk
 businesses: 500         # small businesses, simulated in bulk (same 20:1 ratio as the full size)
-plugins: [customers, businesses, outside, scammers]  # agent plug-ins (their order doesn't matter)
+plugins: [customers, businesses, outside, scammers, mules]  # agent plug-ins (their order doesn't matter)
 steps_per_day: 24       # intra-day steps for scammers and mules: 24 = hourly (ADR 0007)

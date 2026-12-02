@@ -94,7 +94,7 @@ def test_command_line_writes_a_simulated_day_or_a_demo(
     assert "simulated payments (Friday 3 January 2025)" in capsys.readouterr().out
     meta = json.loads((tmp_path / "sim" / "meta.json").read_text(encoding="utf-8"))
     assert meta["events_source"] == "simulated"
-    assert "scams (step 4)" in meta["note"]
+    assert "money mules" in meta["note"]
     metros = json.loads((tmp_path / "sim" / "metros.json").read_text(encoding="utf-8"))
     assert len(metros) == 925
     assert metros[0][0].startswith("New York")

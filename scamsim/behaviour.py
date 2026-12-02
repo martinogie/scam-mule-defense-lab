@@ -39,6 +39,7 @@ import numpy as np
 import numpy.typing as npt
 
 from scamsim.events import SECONDS_PER_DAY, EventBatch, EventType, Rail
+from scamsim.identity import BUSINESS_DEVICE, BUSINESS_IP
 from scamsim.population import Businesses, Customers, Employment, age_band_of, load_metros
 from scamsim.rails import is_business_day, next_business_day
 from scamsim.world import AccountKind
@@ -84,6 +85,18 @@ class Settings:
     business_instant_median_cents: int = 330_000
     payroll_median_cents: int = 170_000  # per member of staff, every other week
     payroll_tax_share: float = 0.25
+    # Honest accounts that receive money from many unrelated people ("mule lookalikes"), so
+    # "many senders" alone is no proof: landlords, online sellers, event organisers, and small
+    # businesses that customers sometimes pay by P2P.
+    landlord_share: float = 0.01  # customers who let out property
+    tenants: tuple[int, int] = (2, 8)
+    rent_median_cents: int = 120_000
+    seller_share: float = 0.02  # customers selling things online
+    sales_per_week: float = 2.0
+    sale_median_cents: int = 8_000
+    organiser_events_per_year: float = 0.02  # collecting for a trip, a gift, a team
+    organiser_payers: tuple[int, int] = (8, 40)
+    local_business_p2p: float = 0.12  # of payments to local businesses, made by P2P
 
 
 SETTINGS = Settings()
@@ -216,6 +229,8 @@ class _Batch:
         payee: Int64Array,
         cents: Int64Array | FloatArray,
         rail: Rail | Int64Array,
+        device: Int64Array | None = None,
+        ip: Int64Array | None = None,
     ) -> None:
         n = len(ts)
         if n == 0:
@@ -232,13 +247,15 @@ class _Batch:
                 np.broadcast_to(np.asarray(rail, dtype=np.int64), (n,))
                 if kind == EventType.PAYMENT
                 else np.full(n, -1),
+                np.full(n, -1, dtype=np.int64) if device is None else device,
+                np.full(n, -1, dtype=np.int64) if ip is None else ip,
             )
         )
 
     def build(self) -> EventBatch:
         if not self.parts:
             return EventBatch.empty()
-        cols = [np.concatenate([p[i] for p in self.parts]) for i in range(6)]
+        cols = [np.concatenate([p[i] for p in self.parts]) for i in range(8)]
         return EventBatch.of(
             ts=cols[0],
             event_type=cols[1],
@@ -246,6 +263,8 @@ class _Batch:
             counterparty_id=cols[3],
             amount_cents=cols[4],
             rail=cols[5],
+            device=cols[6],
+            ip=cols[7],
         )
 
 
@@ -390,6 +409,27 @@ class CustomerBehaviour:
         self.pending_payee: list[int] = []
         self.pending_cents: list[int] = []
         self.pending_rail: list[int] = []
+        # Mule lookalikes (genuine). Senders: people at other banks and other customers here.
+        self.strangers = pools[AccountKind.PERSON_ELSEWHERE]
+        self.neighbours = c.account[c.opened_day <= 0]
+        landlords = np.flatnonzero(rng.random(n) < s.landlord_share)
+        k_t = rng.integers(s.tenants[0], s.tenants[1] + 1, size=len(landlords))
+        self.rent_payee = np.repeat(landlords, k_t)
+        local = rng.random(len(self.rent_payee)) < 0.3
+        self.rent_payer = np.where(
+            local & (len(self.neighbours) > 0),
+            rng.choice(self.neighbours, size=len(self.rent_payee)) if len(self.neighbours) else 0,
+            rng.choice(self.strangers, size=len(self.rent_payee)),
+        )
+        self_pay = self.rent_payer == c.account[self.rent_payee]  # nobody pays rent to themselves
+        self.rent_payer[self_pay] = rng.choice(self.strangers, size=int(self_pay.sum()))
+        self.rent_cents = s.rent_median_cents * rng.lognormal(0, 0.3, len(self.rent_payee))
+        self.rent_day = rng.integers(1, 6, size=len(self.rent_payee))
+        self.rent_rail = np.where(
+            rng.random(len(self.rent_payee)) < 0.5, int(Rail.ACH), int(Rail.P2P)
+        )
+        self.seller = rng.random(n) < s.seller_share
+        self.organisers: set[int] = set()  # accounts that have collected for a group event
 
     def exclude_from_salary(self, accounts: Int64Array) -> None:
         """Customers paid by a small business here (its payroll) get no outside salary."""
@@ -434,10 +474,16 @@ class CustomerBehaviour:
             c.account[payer_rows],
             payee,
             cents,
-            np.where(credit, Rail.CREDIT_CARD, Rail.CARD),
+            np.where(
+                at_local & (rng.random(k) < s.local_business_p2p),
+                Rail.P2P,
+                np.where(credit, Rail.CREDIT_CARD, Rail.CARD),
+            ),
         )
         # Logins.
         login_rows = np.repeat(rows, rng.poisson(c.logins_per_week[rows] / 7))
+        no_id = np.full(len(login_rows), -1, dtype=np.int64)
+        device, ip = c.identity.login(login_rows, rng) if c.identity is not None else (no_id, no_id)
         out.add(
             times(rng, len(login_rows), LOGIN_HOURS, start),
             EventType.LOGIN,
@@ -445,6 +491,8 @@ class CustomerBehaviour:
             np.full(len(login_rows), -1),
             np.zeros(len(login_rows)),
             Rail.CARD,
+            device,
+            ip,
         )
         # Card bills run on their day even at weekends; ACH and check bills wait for a business day.
         due_today = np.isin(self.bill_day, [d.day] if d.day <= 28 else [])
@@ -565,13 +613,16 @@ class CustomerBehaviour:
             )
             cents = 9_000 * rng.lognormal(0, 0.9, len(nr))
             self._later(pay_ts, c.account[nr], who, cents, np.full(len(nr), int(Rail.P2P)))
+        self._lookalikes(day, d, rng, open_now, rows, start, out)
         # Payments set up on earlier days that fall due today (if the payer is still a customer).
         if self.pending_ts:
             ts = np.array(self.pending_ts, dtype=np.int64)
             due = (ts >= start) & (ts < start + SECONDS_PER_DAY)
             if due.any():
                 payer = np.array(self.pending_payer, dtype=np.int64)[due]
-                ok = open_now[payer - self.base]
+                # Payers at other banks are always open; customers must still be with the bank.
+                here = (payer >= self.base) & (payer < self.base + len(c))
+                ok = ~here | open_now[np.where(here, payer - self.base, 0)]
                 cols = [
                     np.array(x, dtype=np.int64)[due][ok]
                     for x in (
@@ -594,6 +645,71 @@ class CustomerBehaviour:
                         self, name, np.array(getattr(self, name), dtype=np.int64)[keep].tolist()
                     )
         return out.build()
+
+    def _lookalikes(
+        self,
+        day: int,
+        d: date,
+        rng: np.random.Generator,
+        open_now: npt.NDArray[np.bool_],
+        rows: Int64Array,
+        start: int,
+        out: _Batch,
+    ) -> None:
+        """Genuine accounts paid by many people: rent, online sales, money for a group event."""
+        c, s = self.c, self.s
+
+        def open_payer(payer: Int64Array) -> npt.NDArray[np.bool_]:
+            here = (payer >= self.base) & (payer < self.base + len(c))
+            return ~here | open_now[np.where(here, payer - self.base, 0)]
+
+        # Rent: each tenant pays on their day (P2P any day; ACH waits for a business day).
+        due = np.where(
+            self.rent_rail == int(Rail.P2P),
+            self.rent_day == d.day,
+            np.isin(self.rent_day, due_days_covered(d)),
+        )
+        r = np.flatnonzero(due & open_now[self.rent_payee] & open_payer(self.rent_payer))
+        out.add(
+            times(rng, len(r), P2P_HOURS, start),
+            EventType.PAYMENT,
+            self.rent_payer[r],
+            c.account[self.rent_payee[r]],
+            self.rent_cents[r],
+            self.rent_rail[r],
+        )
+        # Online sales: strangers pay the seller by P2P.
+        sellers = rows[self.seller[rows]]
+        buyers_of = np.repeat(sellers, rng.poisson(s.sales_per_week / 7, len(sellers)))
+        if len(buyers_of):
+            payer = rng.choice(self.strangers, size=len(buyers_of))
+            out.add(
+                times(rng, len(buyers_of), P2P_HOURS, start),
+                EventType.PAYMENT,
+                payer,
+                c.account[buyers_of],
+                s.sale_median_cents * rng.lognormal(0, 0.9, len(buyers_of)),
+                Rail.P2P,
+            )
+        # Event organisers: 8-40 friends and acquaintances pay their share over the next few days.
+        organisers = rows[rng.random(len(rows)) < s.organiser_events_per_year / 365]
+        for o in organisers.tolist():
+            self.organisers.add(int(c.account[o]))
+            k = int(rng.integers(s.organiser_payers[0], s.organiser_payers[1] + 1))
+            local = rng.random(k) < 0.5
+            payer = np.where(
+                local, rng.choice(self.neighbours, size=k), rng.choice(self.strangers, size=k)
+            )
+            payer = payer[payer != c.account[o]]
+            when = start + (rng.random(len(payer)) * 4 * SECONDS_PER_DAY).astype(np.int64)
+            ts = np.array([waking(int(t)) for t in when], dtype=np.int64)
+            self._later(
+                ts,
+                payer,
+                np.full(len(payer), c.account[o]),
+                6_000 * rng.lognormal(0, 0.5, len(payer)),
+                np.full(len(payer), int(Rail.P2P)),
+            )
 
     def _later(
         self,
@@ -698,6 +814,7 @@ class BusinessBehaviour:
                     monthly_payroll * s.payroll_tax_share,
                     Rail.ACH,
                 )
+            rows_b = np.arange(n, dtype=np.int64)
             out.add(
                 times(rng, n, BUSINESS_HOURS, start),
                 EventType.LOGIN,
@@ -705,6 +822,8 @@ class BusinessBehaviour:
                 np.full(n, -1),
                 np.zeros(n),
                 Rail.CARD,
+                BUSINESS_DEVICE + rows_b,
+                BUSINESS_IP + rows_b,
             )
         ir = np.repeat(np.arange(n), rng.poisson(s.business_instant_per_month / 30, n))
         payee = rng.choice(self.pools[AccountKind.SUPPLIER], size=len(ir))
