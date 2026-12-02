@@ -135,6 +135,19 @@ several times higher. No published figure exists for wrong disputes.
   min-max spread across seeds is reported as a range.
 - **Tolerances are not widened** to make single runs pass.
 
+**How it is built (step 8):**
+- `scamsim/calibrate.py` maps every target to its CI check (`CI_CHECKS`), and
+  `scamsim/tests/test_calibrate.py::test_every_target_has_a_ci_check` fails if a target has none.
+  Scam figures and the bank-impersonation ranking: `test_scams.py` (large sample). Rails:
+  `test_behaviour.py` (dev month). Population: `test_population.py`. Mules: `test_mules.py` and
+  `test_calibrate.py` (hold times, large sample). Labels, unauthorised fraud and wrong disputes:
+  `test_calibrate.py` and `test_reactions_labels.py` (large samples). `median_reporting_delay_days_other_scam`
+  is not simulated ("other scam" is not one of the nine simulated types).
+- `uv run python -m scamsim.calibrate --size full --seeds 5` runs the 5 seeds (base seed and the next
+  four), measures every target in each run, and writes `docs/reviews/phase2_calibration_5seeds.md`:
+  average, min-max and OK/OUT per target, plus the warning experiment's eligible scam cases per arm
+  for every seed. It checks the quiet windows before each seed and writes a partial report if one begins.
+
 ### Tail-driven figures, and why they swing between seeds
 
 Scam losses have a very long tail: in a full 24-month run, the top 1% of victims carry about half of
