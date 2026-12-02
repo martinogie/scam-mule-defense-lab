@@ -130,3 +130,11 @@ def test_the_tail_only_check_reports_only_tail_targets(tmp_path: Path) -> None:
     assert "| ic3_loss_share_romance |" in text
     assert "| frps_average_ach |" in text
     assert "| census_adult_share_18_29 |" not in text
+
+
+def test_on_pc_runs_even_in_a_quiet_window(tmp_path: Path) -> None:
+    """The windows protect the shared VM and Databricks; Martins allowed PC runs (2 Dec 2026)."""
+    out = tmp_path / "pc.md"
+    args = ["--size", "dev", "--months", "1", "--seeds", "1", "--on-pc", "--out", str(out)]
+    assert main(args, now=WEDNESDAY_MORNING) == 0
+    assert out.exists()

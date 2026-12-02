@@ -8,7 +8,7 @@ Federal Reserve, Census) or are assumptions Martins approved.
 
 | Criterion | Status | Evidence |
 |---|---|---|
-| All calibration tests pass | **Yes in CI**; 70 of 71 targets on the 5-seed full-run average | Every target is mapped to a CI check (`scamsim/tests/test_calibrate.py`); the full run is in `phase2_calibration_5seeds.md`. The one miss, romance share of losses, is tail noise in these five seeds (20 more seeds average 6.0% against 5.8%). |
+| All calibration tests pass | **Yes in CI**; 5-seed full run 70 of 71 (romance miss recorded); under the 2 Dec rule, all 18 tail-driven targets OK on 20 seeds | Every target is mapped to a CI check (`scamsim/tests/test_calibrate.py`); the full run is in `phase2_calibration_5seeds.md`. The one miss, romance share of losses, is tail noise in these five seeds (20 more seeds average 6.0% against 5.8%). |
 | Stylised facts hold | Yes | Scams rare by count but large by dollars; long-tailed losses; scam and genuine payments overlap (new-payee timing, house deposits, lookalike mule patterns); labels late and incomplete; criminals adapt after blocks; mule money moves within hours (Step 4-6 reviews). |
 | A 24-month run repeats exactly from a seed | Yes | Full size, 24 months: two runs, identical fingerprint over 248,796,374 events; another seed differs (PR #33). |
 | Martins reviews 100 journeys | **Waiting for Martins** | `phase2_journeys.md` (50 ordinary, 50 scam victims across the types); verdicts go in `data/reviews/phase2_journeys_review.csv`. |
@@ -25,6 +25,8 @@ Kept as a miss, as decided by Martins on 2 December 2026. The tolerance is not c
 - **Rule adopted after this miss (2 Dec 2026):** tail-driven targets are judged on the average of 20 seeds,
   all other targets on 5 seeds (docs/calibration.md). The 20-seed check of the 18 tail-driven targets is
   reported in `phase2_calibration_20seeds_tail.md`, beside the 5-seed table, which stays as it is.
+- **20-seed result (2 Dec 2026):** all 18 tail-driven targets are within tolerance on the average. Romance share of
+  losses is 6.66%, with seeds ranging 4.3%-10.4%.
 
 ## What the simulated bank is (full size)
 
@@ -39,14 +41,14 @@ Kept as a miss, as decided by Martins on 2 December 2026. The tolerance is not c
 ## Phase 4 sample size (warning experiment)
 
 With the stand-in policy, each full-size seed gives 969-1,027 eligible scam cases. The smallest arm
-has **303-328** across the five seeds, against about 275 needed. Phase 4 will assign arms evenly within
+has **303-328** across the five seeds, and **290-340** across all 20, against about 275 needed. Phase 4 will assign arms evenly within
 strata and run in its own deployment period (decided 1 Dec 2026).
 
 ## Open items for Martins
 
 1. Review the 100 journeys.
-2. The 20-seed check of the tail-driven targets (runs Wednesday 2 Dec from 18:05, outside the quiet window).
-3. Merge #34 (Step 8). #33 (Step 7) is merged.
+2. Done: the 20-seed check, 18 of 18 tail-driven targets OK (run on Martins' PC on 2 Dec).
+3. Merge the 20-seed PR. #33 and #34 are merged.
 
 ## Limits (stated first in any write-up)
 
