@@ -150,6 +150,9 @@ several times higher. No published figure exists for wrong disputes.
   The 20-seed check: `uv run python -m scamsim.calibrate --size full --seeds 20 --tail-only` (no
   output files, outside the quiet windows) writes `docs/reviews/phase2_calibration_20seeds_tail.md`
   beside the 5-seed report, which is kept as it is. Tolerances are still never widened.
+- **Where the quiet windows apply (Martins, 2 Dec 2026):** they protect the shared Oracle VM and
+  Databricks. A run on Martins' own PC may go ahead inside a window with `--on-pc`, which is never
+  used on the VM or Databricks. The 20-seed check was run this way.
 
 **How it is built (step 8):**
 - `scamsim/calibrate.py` maps every target to its CI check (`CI_CHECKS`), and

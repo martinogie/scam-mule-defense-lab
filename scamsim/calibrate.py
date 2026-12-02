@@ -206,14 +206,16 @@ def report(
     config: SimConfig, results: list[SeedResult], targets: Targets, tail_only: bool = False
 ) -> list[str]:
     seeds = [r.seed for r in results]
+    flags = " --tail-only" if tail_only else ""
     title = "tail-driven targets on 20 seeds" if tail_only else "calibration across seeds"
     lines = [
         f"# Phase 2 step 8: {title}",
         "",
-        f"`uv run python -m scamsim.calibrate --size {config.name} --seeds {len(results)}`: "
+        f"`uv run python -m scamsim.calibrate --size {config.name} --seeds {len(results)}{flags}`: "
         f"{config.months} months, {config.customers:,} customers, seeds {seeds}.",
         "All figures come from the **calibrated simulation**. Each target is judged by the **average**",
-        "across seeds (Martins' rule, 1 Dec 2026); the min-max across seeds is shown as a range.",
+        "across seeds (Martins' rule, 1 Dec 2026; tail-driven targets on 20 seeds, rule of 2 Dec 2026);",
+        "the min-max across seeds is shown as a range.",
         "Tolerances are the approved ones, never widened. Run time per seed: "
         + ", ".join(f"{r.seconds / 60:.1f} min" for r in results)
         + ".",
@@ -289,6 +291,11 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
     parser.add_argument("--seeds", type=int, default=5)
     parser.add_argument("--out", type=Path)
     parser.add_argument("--tail-only", action="store_true", help="judge only tail-driven targets")
+    parser.add_argument(
+        "--on-pc",
+        action="store_true",
+        help="running on Martins' PC (never the VM or Databricks): quiet windows do not apply",
+    )
     args = parser.parse_args(argv)
     out = args.out or (TAIL_OUT_FILE if args.tail_only else OUT_FILE)
     config = load_config(args.size)
@@ -297,7 +304,8 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
     results: list[SeedResult] = []
     for i in range(args.seeds):
         try:  # checked before every seed, so a long job stops when a quiet window begins
-            ensure_not_quiet(f"calibration run ({config.name}, seed {config.seed + i})", now)
+            if not args.on_pc:  # the windows protect the shared VM and Databricks, not the PC
+                ensure_not_quiet(f"calibration run ({config.name}, seed {config.seed + i})", now)
         except QuietWindowError as skipped:
             print(skipped)
             break
