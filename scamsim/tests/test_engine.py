@@ -9,7 +9,7 @@ import pytest
 
 from scamsim.config import load_config
 from scamsim.engine import MemorySink, Simulation, SimulationError, SummarySink
-from scamsim.events import Event, EventBatch, EventType, Rail
+from scamsim.events import Claim, Event, EventBatch, EventType, Rail
 from scamsim.plugins import DayContext, Plugin, PluginError, SetupContext, StepContext
 from scamsim.tests.toy_plugins import (
     HOUR,
@@ -295,3 +295,37 @@ class PaysAClosedAccount(Plugin):
 def test_paying_an_account_that_isnt_open_yet_is_stopped() -> None:
     with pytest.raises(SimulationError, match="isn't open that day"):
         run(PaysAClosedAccount(), days=1)
+
+
+class ReportsAClosedAccount(Plugin):
+    """A victim reports a payment to an account that has since closed (common for mule accounts)."""
+
+    name = "reporter"
+    prefix = "K"
+
+    def setup(self, ctx: SetupContext) -> None:
+        accounts = ctx.world.accounts
+        self.a = int(accounts.open(1, AccountKind.CUSTOMER, 0, self.name)[0])
+        self.gone = int(accounts.open(1, AccountKind.CUSTOMER, -30, self.name, closed_day=0)[0])
+
+    def step(self, ctx: DayContext) -> EventBatch:
+        report = Event(
+            ctx.day_start + 10, EventType.REPORT, self.a, self.gone, 500, Rail.P2P, claim=Claim.SCAM
+        )
+        return EventBatch.from_events([report])
+
+
+def test_a_report_may_name_an_account_that_has_closed() -> None:
+    sink = run(ReportsAClosedAccount(), days=1)
+    assert len(sink.days[0].events) == 1
+
+
+class PaysAnAccountThatClosed(ReportsAClosedAccount):
+    def step(self, ctx: DayContext) -> EventBatch:
+        pay = Event(ctx.day_start + 10, EventType.PAYMENT, self.a, self.gone, 500, Rail.P2P)
+        return EventBatch.from_events([pay])
+
+
+def test_paying_an_account_that_has_closed_is_stopped() -> None:
+    with pytest.raises(SimulationError, match="isn't open that day"):
+        run(PaysAnAccountThatClosed(), days=1)

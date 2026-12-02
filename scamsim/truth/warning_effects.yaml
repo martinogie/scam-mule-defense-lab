@@ -1,0 +1,78 @@
+# HIDDEN TRUTH: the real effect of the bank's warnings and calls (Phase 2 step 6).
+#
+# These are the "true answers" the Phase 4 warning experiment must recover. They are read ONLY by
+# the simulator's agents (to decide how people react) and by the final check that compares the
+# experiment's estimates with the truth. Analysis code (models/, features/) must never read this
+# file or import scamsim.truth: scamsim/tests/test_truth.py fails if it does.
+#
+# Arms (assigned once per customer by the bank, scamsim/bank.py):
+#   generic          A: today's generic "is this a scam?" warning (control)
+#   specific         B: a warning written for the likely scam type
+#   specific_delay   C: B plus a 30-minute delay before the payment goes
+#
+# The values are model settings, not published figures. They follow the blueprint's power
+# calculation (about 18% of warned scam victims stop under the generic warning, 28% under a better
+# one) and are varied by scam type: victims of fast, frightening scams (bank or government
+# impersonation) respond more to a specific warning; long, emotional scams (romance, investment)
+# respond least, because the victim trusts the scammer more than the bank.
+
+version: 1
+
+# Chance that a warned scam victim stops this payment, by arm and scam type.
+stop_when_warned:
+  generic:
+    investment: 0.12
+    romance: 0.10
+    impersonation_government: 0.22
+    impersonation_bank: 0.24
+    impersonation_business: 0.20
+    tech_support: 0.20
+    job: 0.18
+    purchase_non_delivery: 0.22
+    invoice_redirection_bec: 0.25
+  specific:
+    investment: 0.18
+    romance: 0.15
+    impersonation_government: 0.36
+    impersonation_bank: 0.40
+    impersonation_business: 0.32
+    tech_support: 0.32
+    job: 0.28
+    purchase_non_delivery: 0.30
+    invoice_redirection_bec: 0.38
+  specific_delay:
+    investment: 0.24
+    romance: 0.20
+    impersonation_government: 0.45
+    impersonation_bank: 0.50
+    impersonation_business: 0.40
+    tech_support: 0.42
+    job: 0.34
+    purchase_non_delivery: 0.33
+    invoice_redirection_bec: 0.48
+
+# When the scammer is on the phone coaching the victim ("the bank will warn you; ignore it, it's
+# part of the security check"), the chance of stopping is multiplied by this.
+coaching:
+  coached_types: [impersonation_government, impersonation_bank, impersonation_business, tech_support]
+  share_of_cases_coached: 0.7
+  multiplier: 0.5
+
+# Older victims stop a little less often, by age band 18-29 ... 80+.
+age_multiplier: [1.05, 1.05, 1.0, 1.0, 0.95, 0.9, 0.85]
+
+# A victim who stops realises it is a scam (and the case ends) with this chance; otherwise the
+# scammer talks them round and they try again later.
+case_ends_after_stopping: 0.6
+
+# When the bank holds a payment and calls the customer, the chance the call uncovers a scam
+# (lower when the victim has been coached what to say).
+call_uncovers_scam: 0.5
+call_uncovers_scam_if_coached: 0.25
+
+# Genuine customers who are warned and give up a genuine payment (friction), by arm.
+genuine_gives_up:
+  generic: 0.03
+  specific: 0.04
+  specific_delay: 0.08
+genuine_released_after_call: 0.97

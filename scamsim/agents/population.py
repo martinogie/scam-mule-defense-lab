@@ -20,12 +20,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 import numpy as np
+import numpy.typing as npt
 
 from scamsim.behaviour import BusinessBehaviour, CustomerBehaviour
 from scamsim.events import EventBatch
 from scamsim.identity import BUSINESS_PHONE
 from scamsim.identity import assign as assign_identities
-from scamsim.plugins import DayContext, Plugin, PluginError, SetupContext, register
+from scamsim.plugins import DayContext, Plugin, PluginError, SetupContext, StepContext, register
 from scamsim.population import (
     PAYEE_MIX,
     SUPPLIER_HERE_SHARE,
@@ -41,6 +42,7 @@ from scamsim.population import (
     load_metros,
     outside_counts,
 )
+from scamsim.truth import ARMS, load_effects
 from scamsim.world import AccountKind
 
 
@@ -92,6 +94,25 @@ class CustomersPlugin(Plugin):
             ctx.rng,
         )
         self._staff_checked = False
+
+    def react(
+        self,
+        ctx: DayContext | StepContext,
+        rows: npt.NDArray[np.int64],
+        action: npt.NDArray[np.int8],
+        arm: npt.NDArray[np.int8],
+    ) -> npt.NDArray[np.bool_]:
+        """Genuine customers warned about a genuine payment: most go ahead, a few give up (the
+        friction cost of warnings); held payments are usually released after the call."""
+        truth = load_effects()
+        give_up = np.array([truth.genuine_gives_up[ARMS[max(int(a), 0)]] for a in arm])
+        u = ctx.rng.random(len(rows))
+        go = np.where(
+            action == 1,
+            u >= give_up,
+            np.where(action == 2, u < truth.genuine_released_after_call, False),
+        )
+        return np.asarray(go, dtype=bool)
 
     def step(self, ctx: DayContext) -> EventBatch:
         if not self._staff_checked:

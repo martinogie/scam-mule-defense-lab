@@ -7,8 +7,13 @@ that hour: new payees, payments, and job scams' fake checks.
 
 Rare agents with memory (ADR 0007): each case is one victim and one gang, and the plan is its
 memory. The events are sent in bulk from the time-ordered schedule, instead of asking every case
-every hour, which keeps the 24 steps a day cheap. Step 6 adds reactions: a warned or blocked victim
-may stop, and its remaining payments are cancelled.
+every hour, which keeps the 24 steps a day cheap.
+
+Reactions (step 6): a warned victim may stop (and either realise, ending the case, or be talked
+round and try again later); a bank call may uncover the scam; after a block the scammer adapts (a
+new payee, smaller payments, maybe another rail), giving up after a second block. How likely each is
+comes from the hidden truth (scamsim.truth). About half of victims report, after a delay that
+depends on the scam type; some describe it as unauthorised fraud.
 """
 
 from __future__ import annotations
@@ -16,15 +21,24 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
+import numpy.typing as npt
 
+from scamsim.bank import Action
+from scamsim.behaviour import business_hours, waking
 from scamsim.calibration import load_targets
-from scamsim.events import EventBatch
+from scamsim.events import Claim, EventBatch, EventType, Rail
 from scamsim.mules import SETTINGS as MULE_SETTINGS
 from scamsim.mules import Roster
-from scamsim.plugins import Plugin, PluginError, SetupContext, StepContext, register
+from scamsim.plugins import DayContext, Plugin, PluginError, SetupContext, StepContext, register
 from scamsim.population import Businesses, Customers
-from scamsim.scam_plan import Plan, plan
+from scamsim.rails import RULES
+from scamsim.scam_plan import ACCOUNTS_PER_GANG, Plan, plan
+from scamsim.scams import TYPES
+from scamsim.truth import load_effects
 from scamsim.world import AccountKind
+
+HOUR, DAY = 3600, 86_400
+RESERVE_PER_GANG = 8  # fresh receiving accounts a gang can switch to after a block
 
 
 @dataclass
@@ -34,10 +48,27 @@ class ScamBook:
     plan: Plan | None = None
 
 
-def victim_rate() -> float:
-    value = load_targets().get("annual_scam_victim_rate").value
-    assert value is not None  # noqa: S101 - an approved numeric assumption
+def target(target_id: str) -> float:
+    value = load_targets().get(target_id).value
+    assert value is not None  # noqa: S101 - approved numeric assumptions
     return value
+
+
+def report_delays(
+    types: npt.NDArray[np.integer], rng: np.random.Generator
+) -> npt.NDArray[np.int64]:
+    """Seconds from a scam payment to the victim telling the bank, per case (if they ever do).
+
+    Log-normal: the median is the approved per-type assumption, the spread `reporting_delay_spread`.
+    """
+    spread = target("reporting_delay_spread")
+    medians = np.array([target(f"median_reporting_delay_days_{t.id}") for t in TYPES])
+    median = medians[np.asarray(types, dtype=np.int64)]
+    return (median * np.exp(spread * rng.standard_normal(len(median))) * DAY).astype(np.int64)
+
+
+def victim_rate() -> float:
+    return target("annual_scam_victim_rate")
 
 
 @register
@@ -75,17 +106,238 @@ class ScammersPlugin(Plugin):
             MULE_SETTINGS.own_victim_share,
         )
         self.book.plan = self.plan
+        # Each gang keeps a reserve of fresh receiving accounts for when one gets blocked.
+        gangs = len(self.plan.gang_accounts) // ACCOUNTS_PER_GANG
+        self.reserve = open_accounts(gangs * RESERVE_PER_GANG)
+        self.reserve_used = np.zeros(gangs, dtype=np.int64)
+        self._prepare_reactions(ctx)
+
+    def _prepare_reactions(self, ctx: SetupContext) -> None:
+        """Per case: coached by phone? will the victim report, after how long, and how?"""
+        c, rng, truth = self.plan.cases, ctx.rng, load_effects()
+        n = len(c)
+        self.truth = truth
+        coachable = np.isin([TYPES[int(t)].id for t in c.type], truth.coached_types)
+        self.coached = coachable & (rng.random(n) < truth.share_of_cases_coached)
+        self.will_report = rng.random(n) < target("scam_reporting_rate_to_bank")
+        self.report_delay = report_delays(c.type, rng)
+        unauthorised = rng.random(n) < target("mislabelled_as_unauthorised_rate")
+        self.claim = np.where(unauthorised, int(Claim.UNAUTHORISED), int(Claim.SCAM))
+        self.stopped = np.zeros(n, dtype=bool)
+        self.blocks = np.zeros(n, dtype=np.int64)
+        self.extra: list[
+            tuple[int, int, int, int, int, int, int]
+        ] = []  # ts, kind, payer, payee, cents, rail, case
+        self.paid: dict[
+            int, list[tuple[int, int, int]]
+        ] = {}  # case -> (payee, cents, rail) that went ahead
+        self.report_due: dict[int, int] = {}
+        self.reported: set[int] = set()
+        self.outcomes: list[
+            tuple[int, int, int, str]
+        ] = []  # case, action, arm, outcome (truth log)
+        self.adaptations: list[
+            tuple[int, int, int, int, int, int]
+        ] = []  # case, ts, old payee, new payee, parts, rail
+        self._last_case = np.empty(0, dtype=np.int64)
+        self._last_rows: list[
+            tuple[int, int, int, int, int, int]
+        ] = []  # row, case, payee, cents, rail, ts
+        self._rejected: set[int] = set()
+
+    def _commit_last(self) -> None:
+        """Payments from the previous step that the bank didn't stop now count as paid."""
+        for row, case, payee, cents, rail, ts in self._last_rows:
+            if row in self._rejected:
+                continue
+            self.paid.setdefault(case, []).append((payee, cents, rail))
+            if self.will_report[case] and case not in self.reported:
+                self.report_due[case] = ts + int(self.report_delay[case])
+        self._last_rows, self._rejected = [], set()
 
     def step_at(self, ctx: StepContext) -> EventBatch:
-        s = self.plan.schedule
-        lo, hi = np.searchsorted(s.ts, [ctx.start, ctx.end])
-        if lo == hi:
+        self._commit_last()
+        sch, c = self.plan.schedule, self.plan.cases
+        lo, hi = np.searchsorted(sch.ts, [ctx.start, ctx.end])
+        rows = [r for r in range(lo, hi) if not self.stopped[sch.case[r]]]
+        events = [
+            (
+                int(sch.ts[r]),
+                int(sch.kind[r]),
+                int(sch.payer[r]),
+                int(sch.payee[r]),
+                int(sch.cents[r]),
+                int(sch.rail[r]),
+                int(sch.case[r]),
+                -1,
+            )
+            for r in rows
+        ]
+        due_extra = [
+            x for x in self.extra if ctx.start <= x[0] < ctx.end and not self.stopped[x[6]]
+        ]
+        self.extra = [x for x in self.extra if x[0] >= ctx.end]
+        events += [(*x, -1) for x in due_extra]
+        # A retry or a post-block payment can fall after the victim (or the receiving account) has
+        # gone; it doesn't happen. Planned rows are already cut at the victim's account close.
+        if events:
+            ids = np.array([(e[2], e[3]) for e in events], dtype=np.int64)
+            moving = np.isin(
+                [e[1] for e in events], [int(EventType.PAYMENT), int(EventType.NEW_PAYEE)]
+            )
+            accounts = ctx.world.accounts
+            ok = ~moving | (
+                accounts.is_open(ids[:, 0], ctx.day) & accounts.is_open(ids[:, 1], ctx.day)
+            )
+            events = [e for e, keep in zip(events, ok.tolist(), strict=True) if keep]
+        # Reports due this step: the victim tells the bank about each payment that went ahead.
+        open_now = ctx.world.accounts
+        for case, when in list(self.report_due.items()):
+            if ctx.start <= when < ctx.end and case not in self.reported:
+                self.reported.add(case)
+                self.stopped[case] = True  # once reported, the victim stops paying
+                victim = int(c.victim[case])
+                if not open_now.is_open(np.array([victim]), ctx.day)[0]:
+                    continue
+                for payee, cents, rail in self.paid.get(case, []):
+                    events.append(
+                        (
+                            when,
+                            int(EventType.REPORT),
+                            victim,
+                            payee,
+                            cents,
+                            rail,
+                            case,
+                            int(self.claim[case]),
+                        )
+                    )
+            if case in self.reported:
+                self.report_due.pop(case, None)
+        if not events:
+            self._last_case = np.empty(0, dtype=np.int64)
             return EventBatch.empty()
+        cols = np.array(events, dtype=np.int64)
+        self._last_case = cols[:, 6]
+        for i, (ts, kind, payer, payee, cents, rail, case, _) in enumerate(events):
+            if kind == EventType.PAYMENT and payer == int(c.victim[case]):
+                self._last_rows.append((i, case, payee, cents, rail, ts))
         return EventBatch.of(
-            ts=s.ts[lo:hi],
-            event_type=s.kind[lo:hi],
-            account_id=s.payer[lo:hi],
-            counterparty_id=s.payee[lo:hi],
-            amount_cents=s.cents[lo:hi],
-            rail=s.rail[lo:hi],
+            ts=cols[:, 0],
+            event_type=cols[:, 1],
+            account_id=cols[:, 2],
+            counterparty_id=cols[:, 3],
+            amount_cents=cols[:, 4],
+            rail=cols[:, 5],
+            claim=cols[:, 7],
         )
+
+    def react(
+        self,
+        ctx: DayContext | StepContext,
+        rows: npt.NDArray[np.int64],
+        action: npt.NDArray[np.int8],
+        arm: npt.NDArray[np.int8],
+    ) -> npt.NDArray[np.bool_]:
+        """Victims react to the bank (hidden truth decides how); blocked scammers adapt."""
+        c, truth, rng = self.plan.cases, self.truth, ctx.rng
+        go = np.ones(len(rows), dtype=bool)
+        for j, row in enumerate(rows.tolist()):
+            k = int(self._last_case[row])
+            act, a = int(action[j]), int(arm[j])
+            type_id = TYPES[int(c.type[k])].id
+            payment = next((x for x in self._last_rows if x[0] == row), None)
+            if payment is None:
+                go[j] = act != Action.BLOCK
+                continue
+            _, _, payee, cents, rail, ts = payment
+            if act == Action.WARN:
+                if rng.random() < truth.stop_chance(
+                    a, type_id, bool(self.coached[k]), int(c.band[k])
+                ):
+                    go[j] = False
+                    if rng.random() < truth.case_ends_after_stopping:
+                        self.stopped[k] = True
+                        self.outcomes.append((k, act, a, "stopped: realised it was a scam"))
+                    else:
+                        retry = waking(ts + int(rng.uniform(2, 48) * HOUR))
+                        self.extra.append(
+                            (retry, int(EventType.PAYMENT), int(c.victim[k]), payee, cents, rail, k)
+                        )
+                        self.outcomes.append(
+                            (k, act, a, "stopped, but talked round: tries again later")
+                        )
+                else:
+                    self.outcomes.append((k, act, a, "went ahead despite the warning"))
+            elif act == Action.HOLD:
+                p = (
+                    truth.call_uncovers_scam_if_coached
+                    if self.coached[k]
+                    else truth.call_uncovers_scam
+                )
+                if rng.random() < p:
+                    go[j] = False
+                    self.stopped[k] = True
+                    self.outcomes.append((k, act, a, "bank's call uncovered the scam"))
+                else:
+                    self.outcomes.append((k, act, a, "released after the call"))
+            else:  # BLOCK: the scammer adapts (new payee, smaller payments, maybe another rail)
+                go[j] = False
+                self.blocks[k] += 1
+                if self.blocks[k] > 2:
+                    self.stopped[k] = True
+                    self.outcomes.append((k, act, a, "blocked: scammer gave up"))
+                else:
+                    self._adapt(ctx, k, ts, payee, cents, rail)
+                    self.outcomes.append((k, act, a, "blocked: scammer adapted"))
+            if not go[j]:
+                self._rejected.add(row)
+        return go
+
+    def _adapt(
+        self, ctx: DayContext | StepContext, k: int, ts: int, payee: int, cents: int, rail: int
+    ) -> None:
+        """After a block: a new payee, smaller payments, maybe another rail."""
+        c, rng = self.plan.cases, ctx.rng
+        earliest = getattr(ctx, "end", (ctx.day + 1) * DAY)  # from the next step on
+        t = TYPES[int(c.type[k])]
+        g = int(c.gang[k])
+        if self.reserve_used[g] < RESERVE_PER_GANG:  # a fresh account, not yet reported
+            new_payee = int(self.reserve[g * RESERVE_PER_GANG + self.reserve_used[g]])
+            self.reserve_used[g] += 1
+        else:
+            pool = self.plan.gang_accounts[g * ACCOUNTS_PER_GANG : (g + 1) * ACCOUNTS_PER_GANG]
+            choices = pool[pool != payee]
+            new_payee = int(rng.choice(choices)) if len(choices) else payee
+        rails = [
+            int(r) for r in t.rails if int(r) != rail and r not in (Rail.CARD, Rail.CREDIT_CARD)
+        ] or [rail]
+        new_rail = int(rng.choice(rails))
+        parts = int(rng.integers(2, 4))
+        when = waking(ts + int(rng.uniform(1, 24) * HOUR))
+        if RULES[Rail(new_rail)].business_days_only:
+            when = business_hours(when, ctx.date, ctx.day)
+        victim = int(c.victim[k])
+        self.extra.append(
+            (max(when - 600, earliest), int(EventType.NEW_PAYEE), victim, new_payee, 0, -1, k)
+        )
+        for i in range(parts):
+            self.extra.append(
+                (
+                    max(when, earliest) + i * 1800,
+                    int(EventType.PAYMENT),
+                    victim,
+                    new_payee,
+                    cents // parts,
+                    new_rail,
+                    k,
+                )
+            )
+        # The case's later planned payments go to the new payee too.
+        sch = self.plan.schedule
+        # The gang stops using the blocked account: its later planned payments and new payees,
+        # in this case and the gang's other cases, switch to the new account.
+        gang_cases = np.flatnonzero(c.gang == g)
+        later = np.flatnonzero(np.isin(sch.case, gang_cases) & (sch.ts > ts) & (sch.payee == payee))
+        sch.payee[later] = new_payee
+        self.adaptations.append((k, ts, payee, new_payee, parts, new_rail))

@@ -27,6 +27,7 @@ def test_events_become_columns_of_the_right_type() -> None:
         "rail",
         "device",
         "ip",
+        "claim",
     }
     assert list(batch.device) == [-1, -1, -1]  # left out, so unknown
 
