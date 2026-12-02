@@ -43,6 +43,7 @@ from datetime import date
 from typing import ClassVar, Protocol
 
 import numpy as np
+import numpy.typing as npt
 
 from scamsim.events import SECONDS_PER_DAY, Event, EventBatch, EventType
 from scamsim.world import PREFIX, World
@@ -124,6 +125,22 @@ class Plugin:
     def step_at(self, ctx: StepContext) -> EventBatch:
         """Intra-day mode: what the agents do during this step, after seeing `ctx.new_events`."""
         return EventBatch.empty()
+
+    def react(
+        self,
+        ctx: DayContext | StepContext,
+        rows: npt.NDArray[np.int64],
+        action: npt.NDArray[np.int8],
+        arm: npt.NDArray[np.int8],
+    ) -> npt.NDArray[np.bool_]:
+        """The bank warned, held or blocked some of the payments this plug-in just made.
+
+        `rows` index the batch this plug-in returned; `action` is the bank's decision for each
+        (scamsim.bank.Action: 1 warn, 2 hold and call, 3 block) and `arm` the warning arm. Return
+        which payments still go ahead. By default warned and held payments go ahead, blocked ones
+        don't; plug-ins override this to make their agents react (Phase 2 step 6).
+        """
+        return np.asarray(action != 3)
 
 
 class IndividualAgent(Protocol):

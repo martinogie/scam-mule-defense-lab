@@ -196,3 +196,16 @@ def test_gap_bands_are_drawn_as_set() -> None:
     assert np.mean(g < 15 * 60) == pytest.approx(0.55, abs=0.01)
     assert g.min() >= 60
     assert g.max() <= 5 * 86_400
+
+
+def test_payments_still_owed_skip_customers_who_have_left() -> None:
+    # An organiser may close their account while friends are still paying in (found in step 6).
+    from types import SimpleNamespace
+
+    from scamsim.behaviour import CustomerBehaviour
+
+    fake = SimpleNamespace(base=100, c=[0, 0, 0])
+    accounts = np.array([50, 100, 101, 102, 900], dtype=np.int64)
+    open_now = np.array([True, False, True])
+    ok = CustomerBehaviour._still_here(fake, accounts, open_now)  # type: ignore[arg-type]
+    assert ok.tolist() == [True, True, False, True, True]

@@ -22,7 +22,7 @@ from dataclasses import replace
 import numpy as np
 
 from scamsim.behaviour import business_hours
-from scamsim.events import EventBatch, EventType, Rail
+from scamsim.events import Claim, EventBatch, EventType, Rail
 from scamsim.identity import (
     CONTROLLER_DEVICE,
     CONTROLLER_IP,
@@ -111,6 +111,9 @@ class MulesPlugin(Plugin):
         self.forwarded_cents = 0
         self.chained = 0
         self._job_done = False
+        self.notices: list[
+            tuple[int, int, int]
+        ] = []  # when, mule account, amount (other banks' notices)
 
     def _set_inbound(self, inbound: tuple[np.ndarray, ...], start: object) -> None:
         ts, payer, payee, cents, rail = inbound
@@ -226,6 +229,29 @@ class MulesPlugin(Plugin):
             row = (int(in_ts[k]), int(in_payer[k]), int(in_payee[k]), int(in_cents[k]))
             rows.append((row[0], int(EventType.PAYMENT), *row[1:], int(in_rail[k]), -1, -1))
             self.expected.add(row)
+            if rng.random() < s.other_bank_victim_reports:  # that victim tells their own bank
+                delay = s.other_bank_victim_delay_days * np.exp(
+                    rng.standard_normal()
+                ) + rng.integers(*s.notice_lag_days)
+                self.notices.append((row[0] + int(delay * DAY), row[2], row[3]))
+        # Notices from other banks falling due this step (if the account is still open).
+        due_notices = [n for n in self.notices if ctx.start <= n[0] < ctx.end]
+        self.notices = [n for n in self.notices if n[0] >= ctx.end]
+        for when, mule, cents in due_notices:
+            if ctx.world.accounts.is_open(np.array([mule]), ctx.day)[0]:
+                rows.append(
+                    (
+                        when,
+                        int(EventType.BANK_NOTICE),
+                        mule,
+                        -1,
+                        cents,
+                        -1,
+                        -1,
+                        -1,
+                        int(Claim.RECEIVED_FRAUD),
+                    )
+                )
         # 3. Forwards due this step (from mules still open; a closed recruit's money is stuck).
         due_now = [p for p in self.pending if p[0] < ctx.end]
         self.pending = [p for p in self.pending if p[0] >= ctx.end]
@@ -275,8 +301,9 @@ class MulesPlugin(Plugin):
                 self.expected.add(row[:4])  # the next mule forwards it on in turn
         if not rows:
             return EventBatch.empty()
-        cols = np.array(rows, dtype=np.int64)
+        cols = np.array([(*r, -1) if len(r) == 8 else r for r in rows], dtype=np.int64)
         return EventBatch.of(
+            claim=cols[:, 8],
             ts=cols[:, 0],
             event_type=cols[:, 1],
             account_id=cols[:, 2],

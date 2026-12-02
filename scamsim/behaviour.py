@@ -97,6 +97,10 @@ class Settings:
     organiser_events_per_year: float = 0.02  # collecting for a trip, a gift, a team
     organiser_payers: tuple[int, int] = (8, 40)
     local_business_p2p: float = 0.12  # of payments to local businesses, made by P2P
+    # Wrong disputes (genuine payments reported as fraud: forgotten purchases, a family member's
+    # spending, "friendly fraud"). A model setting: no published rate is loaded.
+    wrong_disputes_per_year: float = 0.004  # per customer
+    wrong_dispute_unauthorised_share: float = 0.7  # the rest are claimed as scams
 
 
 SETTINGS = Settings()
@@ -231,8 +235,10 @@ class _Batch:
         rail: Rail | Int64Array,
         device: Int64Array | None = None,
         ip: Int64Array | None = None,
+        claim: Int64Array | None = None,
     ) -> None:
         n = len(ts)
+        keeps_amount = kind in (EventType.PAYMENT, EventType.REPORT)
         if n == 0:
             return
         self.parts.append(
@@ -242,20 +248,21 @@ class _Batch:
                 payer,
                 payee,
                 np.maximum(1, np.round(cents)).astype(np.int64)
-                if kind == EventType.PAYMENT
+                if keeps_amount
                 else np.zeros(n, np.int64),
                 np.broadcast_to(np.asarray(rail, dtype=np.int64), (n,))
-                if kind == EventType.PAYMENT
+                if keeps_amount
                 else np.full(n, -1),
                 np.full(n, -1, dtype=np.int64) if device is None else device,
                 np.full(n, -1, dtype=np.int64) if ip is None else ip,
+                np.full(n, -1, dtype=np.int64) if claim is None else claim,
             )
         )
 
     def build(self) -> EventBatch:
         if not self.parts:
             return EventBatch.empty()
-        cols = [np.concatenate([p[i] for p in self.parts]) for i in range(8)]
+        cols = [np.concatenate([p[i] for p in self.parts]) for i in range(9)]
         return EventBatch.of(
             ts=cols[0],
             event_type=cols[1],
@@ -265,6 +272,7 @@ class _Batch:
             rail=cols[5],
             device=cols[6],
             ip=cols[7],
+            claim=cols[8],
         )
 
 
@@ -402,6 +410,8 @@ class CustomerBehaviour:
         self.check_rate = np.array(s.consumer_checks_per_month)[band] / 21
         self.house_age = (c.age_on(0) >= 25) & (c.age_on(0) <= 65)
         self.base = int(c.account[0]) if n else 0  # customer accounts are numbered in row order
+        # Today's card payments (payer, shop, cents, rail), so a wrong dispute names a real one.
+        self._card_today: tuple[Int64Array, ...] = (np.empty(0, np.int64),) * 4
         self.skip_salary = np.zeros(n, dtype=bool)
         # Payments decided on one day but due on a later one (a first payment to a new payee).
         self.pending_ts: list[int] = []
@@ -430,6 +440,8 @@ class CustomerBehaviour:
         )
         self.seller = rng.random(n) < s.seller_share
         self.organisers: set[int] = set()  # accounts that have collected for a group event
+        # Wrong disputes waiting to be filed: (when, account, payee, cents, rail, claim).
+        self.disputes: list[tuple[int, int, int, int, int, int]] = []
 
     def exclude_from_salary(self, accounts: Int64Array) -> None:
         """Customers paid by a small business here (its payroll) get no outside salary."""
@@ -468,17 +480,25 @@ class CustomerBehaviour:
             payee[at_local] = _pick_local(
                 rng, self.local_metro[payer_rows[at_local]], self.locals, self.local_start, 1.0
             )
+        card_rail = np.where(
+            at_local & (rng.random(k) < s.local_business_p2p),
+            Rail.P2P,
+            np.where(credit, Rail.CREDIT_CARD, Rail.CARD),
+        )
         out.add(
             times(rng, k, CARD_HOURS, start),
             EventType.PAYMENT,
             c.account[payer_rows],
             payee,
             cents,
-            np.where(
-                at_local & (rng.random(k) < s.local_business_p2p),
-                Rail.P2P,
-                np.where(credit, Rail.CREDIT_CARD, Rail.CARD),
-            ),
+            card_rail,
+        )
+        on_card = card_rail != Rail.P2P
+        self._card_today = (
+            c.account[payer_rows][on_card],
+            np.asarray(payee)[on_card],
+            np.maximum(1, np.round(cents[on_card])).astype(np.int64),
+            card_rail[on_card].astype(np.int64),
         )
         # Logins.
         login_rows = np.repeat(rows, rng.poisson(c.logins_per_week[rows] / 7))
@@ -614,6 +634,7 @@ class CustomerBehaviour:
             cents = 9_000 * rng.lognormal(0, 0.9, len(nr))
             self._later(pay_ts, c.account[nr], who, cents, np.full(len(nr), int(Rail.P2P)))
         self._lookalikes(day, d, rng, open_now, rows, start, out)
+        self._wrong_disputes(day, rng, open_now, start, out)
         # Payments set up on earlier days that fall due today (if the payer is still a customer).
         if self.pending_ts:
             ts = np.array(self.pending_ts, dtype=np.int64)
@@ -621,8 +642,10 @@ class CustomerBehaviour:
             if due.any():
                 payer = np.array(self.pending_payer, dtype=np.int64)[due]
                 # Payers at other banks are always open; customers must still be with the bank.
-                here = (payer >= self.base) & (payer < self.base + len(c))
-                ok = ~here | open_now[np.where(here, payer - self.base, 0)]
+                # The same goes for a customer being paid (an organiser may close the account
+                # while friends are still paying in).
+                payee = np.array(self.pending_payee, dtype=np.int64)[due]
+                ok = self._still_here(payer, open_now) & self._still_here(payee, open_now)
                 cols = [
                     np.array(x, dtype=np.int64)[due][ok]
                     for x in (
@@ -645,6 +668,13 @@ class CustomerBehaviour:
                         self, name, np.array(getattr(self, name), dtype=np.int64)[keep].tolist()
                     )
         return out.build()
+
+    def _still_here(
+        self, accounts: Int64Array, open_now: npt.NDArray[np.bool_]
+    ) -> npt.NDArray[np.bool_]:
+        """True unless the account is one of our customers and not open today."""
+        here = (accounts >= self.base) & (accounts < self.base + len(self.c))
+        return ~here | open_now[np.where(here, accounts - self.base, 0)]
 
     def _lookalikes(
         self,
@@ -709,6 +739,41 @@ class CustomerBehaviour:
                 np.full(len(payer), c.account[o]),
                 6_000 * rng.lognormal(0, 0.5, len(payer)),
                 np.full(len(payer), int(Rail.P2P)),
+            )
+
+    def _wrong_disputes(
+        self,
+        day: int,
+        rng: np.random.Generator,
+        open_now: npt.NDArray[np.bool_],
+        start: int,
+        out: _Batch,
+    ) -> None:
+        """Now and then a customer disputes one of their own genuine card payments, days later."""
+        c, s = self.c, self.s
+        payer, shop, cents, rail = self._card_today
+        per_payment = s.wrong_disputes_per_year / 365 / max(1e-9, np.mean(c.payments_per_week) / 7)
+        for r in np.flatnonzero(rng.random(len(payer)) < per_payment).tolist():
+            claim = 2 if rng.random() < s.wrong_dispute_unauthorised_share else 1
+            when = (
+                start + int(rng.integers(1, 31)) * SECONDS_PER_DAY + int(rng.integers(9, 20)) * HOUR
+            )
+            self.disputes.append(
+                (when, int(payer[r]), int(shop[r]), int(cents[r]), int(rail[r]), claim)
+            )
+        due = [d for d in self.disputes if start <= d[0] < start + SECONDS_PER_DAY]
+        self.disputes = [d for d in self.disputes if d[0] >= start + SECONDS_PER_DAY]
+        due = [d for d in due if open_now[d[1] - self.base]]
+        if due:
+            cols = np.array(due, dtype=np.int64)
+            out.add(
+                cols[:, 0],
+                EventType.REPORT,
+                cols[:, 1],
+                cols[:, 2],
+                cols[:, 3],
+                cols[:, 4],
+                claim=cols[:, 5],
             )
 
     def _later(

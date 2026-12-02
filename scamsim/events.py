@@ -34,6 +34,19 @@ class EventType(IntEnum):
     PAYMENT = 0
     LOGIN = 1
     NEW_PAYEE = 2  # a customer adds someone new to pay: a classic early sign of a scam
+    # What the bank is told (Phase 2 step 6): bank-visible labels, arriving late or never.
+    REPORT = (
+        3  # a customer reports one of their payments (counterparty, amount, rail: that payment)
+    )
+    BANK_NOTICE = 4  # another bank says one of our accounts received money its customer reported
+
+
+class Claim(IntEnum):
+    """What a REPORT or BANK_NOTICE says (bank-visible; it can be wrong)."""
+
+    SCAM = 1  # "I was tricked into sending it"
+    UNAUTHORISED = 2  # "I didn't send it" (stolen card or login)
+    RECEIVED_FRAUD = 3  # another bank: this account received money reported to them
 
 
 class Rail(IntEnum):
@@ -60,8 +73,9 @@ DTYPES: dict[str, type[np.generic]] = {
     # logins. -1 when unknown or not applicable (a salary paid in, a card payment at a shop).
     "device": np.int64,
     "ip": np.int64,
+    "claim": np.int8,  # REPORT and BANK_NOTICE only (Claim); -1 otherwise
 }
-OPTIONAL = {"device": -1, "ip": -1}  # columns a producer may leave out
+OPTIONAL = {"device": -1, "ip": -1, "claim": -1}  # columns a producer may leave out
 
 
 @dataclass(frozen=True)
@@ -76,6 +90,7 @@ class Event:
     rail: int = NO_RAIL
     device: int = -1
     ip: int = -1
+    claim: int = -1
 
 
 @dataclass(frozen=True, eq=False)
@@ -90,6 +105,7 @@ class EventBatch:
     rail: Int8Array
     device: Int64Array
     ip: Int64Array
+    claim: Int8Array
 
     def __post_init__(self) -> None:
         lengths = {len(getattr(self, name)) for name in DTYPES}
@@ -160,13 +176,28 @@ class EventBatch:
             out.append("payment with no positive amount")
         if np.any(pay & ~np.isin(self.rail, [int(r) for r in Rail])):
             out.append("payment without a valid rail")
-        needs_other = pay | (self.event_type == EventType.NEW_PAYEE)
+        report = self.event_type == EventType.REPORT
+        notice = self.event_type == EventType.BANK_NOTICE
+        needs_other = pay | (self.event_type == EventType.NEW_PAYEE) | report
         if np.any(needs_other & (self.counterparty_id < 0)):
-            out.append("payment or new payee without a counterparty")
+            out.append("payment, new payee or report without a counterparty")
         if np.any(needs_other & (self.counterparty_id == self.account_id)):
             out.append("account paying itself")
-        if np.any(~pay & ((self.amount_cents != 0) | (self.rail != NO_RAIL))):
+        if np.any(
+            report & ((self.amount_cents <= 0) | ~np.isin(self.rail, [int(r) for r in Rail]))
+        ):
+            out.append("report without the reported payment's amount and rail")
+        if np.any(report & ~np.isin(self.claim, [int(Claim.SCAM), int(Claim.UNAUTHORISED)])):
+            out.append("report without a scam or unauthorised claim")
+        if np.any(
+            notice & ((self.claim != Claim.RECEIVED_FRAUD) | (self.counterparty_id != NO_ACCOUNT))
+        ):
+            out.append("bank notice must name only our account and say it received fraud money")
+        plain = ~pay & ~report & ~notice
+        if np.any(plain & ((self.amount_cents != 0) | (self.rail != NO_RAIL))):
             out.append("amount or rail on an event that isn't a payment")
+        if np.any(plain & (self.claim != -1)) or np.any(pay & (self.claim != -1)):
+            out.append("claim on an event that isn't a report or notice")
         if np.any((self.event_type == EventType.LOGIN) & (self.counterparty_id != NO_ACCOUNT)):
             out.append("login with a counterparty")
         return out

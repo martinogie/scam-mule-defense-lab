@@ -84,6 +84,11 @@ class MuleSettings:
         0.15  # of this bank's victims' instant/P2P scam payments, to a mule here
     )
     cashout_accounts: int = 40  # crypto exchanges, overseas accounts and the like (other banks)
+    # How this bank hears about its mules from outside (step 6): a victim at another bank reports
+    # the payment to their bank, which sends this bank a notice some days later.
+    other_bank_victim_reports: float = 0.5  # same as scam_reporting_rate_to_bank
+    other_bank_victim_delay_days: float = 5.0  # median days before that victim reports
+    notice_lag_days: tuple[int, int] = (2, 20)  # their bank's investigation, then the notice
     # Networks: a controller runs several mule accounts (shared identifiers, scamsim.identity).
     accounts_per_network: int = 5
     network_phone_share: float = (

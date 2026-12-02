@@ -28,6 +28,7 @@ CUSTOMER_PHONE, CUSTOMER_DEVICE, HOME_IP, MOBILE_IP = 10**9, 2 * 10**9, 3 * 10**
 BUSINESS_PHONE, BUSINESS_DEVICE, BUSINESS_IP = 5 * 10**9, 6 * 10**9, 7 * 10**9
 MULE_PHONE, MULE_DEVICE, MULE_IP = 8 * 10**9, 9 * 10**9, 10 * 10**9
 CONTROLLER_PHONE, CONTROLLER_DEVICE, CONTROLLER_IP = 11 * 10**9, 12 * 10**9, 13 * 10**9
+FRAUD_DEVICE, FRAUD_IP = 14 * 10**9, 15 * 10**9  # criminals behind account takeovers
 
 # Model settings for genuine sharing.
 HOUSEHOLD_SHARE = 0.25  # customers living with a partner who also banks here
