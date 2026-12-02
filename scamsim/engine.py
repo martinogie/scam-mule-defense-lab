@@ -198,7 +198,10 @@ class Simulation:
         ):
             problems.append("an account that was never opened")
         else:
-            others = batch.counterparty_id[pay_or_payee]
+            # Money moves (and new payees) need both accounts open that day. A report may name an
+            # account that has closed since: victims often report after the mule account is gone.
+            moving = np.isin(batch.event_type, [int(EventType.PAYMENT), int(EventType.NEW_PAYEE)])
+            others = batch.counterparty_id[moving]
             if (
                 not accounts.is_open(batch.account_id, day).all()
                 or not accounts.is_open(others, day).all()

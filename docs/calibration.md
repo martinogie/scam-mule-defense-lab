@@ -1,7 +1,7 @@
 # Calibration: which real figures the simulator must match
 
 The targets live in [`scamsim/calibration_targets.yaml`](../scamsim/calibration_targets.yaml):
-69 of them (47 published, 1 ranking, 21 assumptions, all approved). Each has a value, a tolerance, a source and
+72 of them (47 published, 1 ranking, 24 assumptions, all approved). Each has a value, a tolerance, a source and
 a date. In Phase 2 every target becomes a CI test of the simulator's output; in Phase 1 a CI test
 checks that every target is complete (`scamsim/tests/test_calibration.py`).
 
@@ -106,6 +106,21 @@ and the Phase 2 stylised-fact test both use, so they can't drift apart.
 | `customer_young_account_share` | 10% of customer accounts opened within the last 12 months | 5%-15% | No public figure for a mid-sized US bank; a working guess of about one account in ten turning over a year, kept well below the 60% of mule accounts so "young" is a real but imperfect signal. As many customers leave as join, so the share stays steady for all 24 months. |
 | `digital_primary_share` | 70% bank mainly by app or online | 60%-80% | FDIC household surveys show most US households now bank mainly by mobile app or online; that survey isn't loaded as data here. Lower for older customers. |
 | `business_share_under_5_staff` | 60% of small-business customers have 1-4 staff | 50%-70% | Census business statistics show most US employer firms have fewer than 5 employees; those tables aren't loaded as data here. |
+
+### Unauthorised fraud and wrong disputes (Phase 2 step 6): approved by Martins (1 Dec 2026)
+
+The FTC figures are **only a lower bound**, not an estimate: FTC Consumer Sentinel Data Book 2024, identity
+theft types (p. 14), divided by 269.8 million US adults (Census, 1 July 2025). Most card fraud is handled by
+the card issuer (the customer calls the number on the card, the charge is reversed and a new card is sent)
+and is never reported to the FTC; the same goes for most takeovers, which the bank deals with directly. So
+the true rates sit well above these floors, and the approved values (1% and 0.1% a year) are deliberately
+several times higher. No published figure exists for wrong disputes.
+
+| Target | Value | Range | Reason |
+|---|---|---|---|
+| `stolen_card_victims_per_year` | 1% of retail customers a year | 0.3%-3% | FTC floor 0.035% a year (existing credit cards 52,428 + debit card/EFT/ACH 42,041 reports in 2024); few victims report to the FTC. |
+| `account_takeover_victims_per_year` | 0.1% of online-banking customers a year | 0.03%-0.5% | FTC floor 0.007% (bank existing accounts 17,645), 0.014% with online payment accounts (37,442); rarer than card theft. |
+| `wrong_disputes_per_year` | 0.4% of retail customers a year | 0.1%-1% | No published figure (forgotten purchases, family members, "friendly fraud"); keeps wrong disputes under a tenth of all reports. |
 
 ## How the targets are checked (Martins' decision, 1 Dec 2026, for Phase 2 step 8)
 

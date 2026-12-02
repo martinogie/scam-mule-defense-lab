@@ -14,8 +14,9 @@ from scamsim.agents.fraudsters import SETTINGS as FRAUD
 from scamsim.agents.fraudsters import FraudstersPlugin
 from scamsim.agents.mules import MulesPlugin
 from scamsim.agents.population import BusinessesPlugin, CustomersPlugin, OutsidePlugin
-from scamsim.agents.scammers import ScammersPlugin
+from scamsim.agents.scammers import ScammersPlugin, report_delays
 from scamsim.bank import HOLD_CENTS, WARN_CENTS, Action, Bank, arm_of
+from scamsim.calibration import load_targets
 from scamsim.config import load_config
 from scamsim.engine import DayResult, MemorySink, Simulation
 from scamsim.events import Claim, EventBatch, EventType, Rail
@@ -38,7 +39,8 @@ from scamsim.labels import (
     bank_events,
     truth_events,
 )
-from scamsim.reaction_report import leak_problems, main
+from scamsim.randomness import stream
+from scamsim.reaction_report import leak_problems, learning_split, main, pending_learning
 from scamsim.scams import TYPES
 from scamsim.schedule_guard import CHICAGO
 from scamsim.world import NAMESPACE_SIZE, AccountKind, prefix_code
@@ -454,3 +456,31 @@ def test_the_review_runs(capsys: pytest.CaptureFixture[str]) -> None:
     for heading in ("1. The hidden true effect", "4. True vs bank-visible", "7. Leakage check"):
         assert heading in out
     assert "No truth found in any bank-visible table." in out
+
+
+# --- Review fixes (#32): settings-level delays, the mule-learning split ---------------------------
+
+
+def test_reporting_delay_medians_match_the_targets_at_the_settings_level() -> None:
+    """Checked on many simulated victims (a single run has too few romance victims to judge)."""
+    targets = load_targets()
+    for i, t in enumerate(TYPES):
+        d = report_delays(np.full(200_000, i), stream(1, f"delays-{t.id}")) / DAY
+        median = targets.get(f"median_reporting_delay_days_{t.id}").value
+        assert np.median(d) == pytest.approx(median, rel=0.02), t.id
+
+
+def test_mules_split_into_learned_later_and_never() -> None:
+    known = {1: (50, 2), 2: (150, 1), 3: (120, 2)}  # mule -> (when learned, how)
+    pending = {4: 300, 3: 110}
+    within, later, never = learning_split([1, 2, 3, 4, 5], known, pending, run_end=100)
+    assert within == [1]
+    assert later == [2, 3, 4]  # learned after the end, or a notice/report already on its way
+    assert never == [5]
+
+
+def test_pending_learning_finds_notices_and_reports_still_to_come(run: dict[str, Any]) -> None:
+    pending = pending_learning(run["mules"], run["scammers"], run["world"])
+    mules = set(run["mules"].roster.account.tolist())
+    assert set(pending) <= mules
+    assert all(when >= RUN.days * DAY - 30 * DAY for when in pending.values())

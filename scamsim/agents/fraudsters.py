@@ -13,13 +13,14 @@ taken-over online banking login. The differences matter for detection and for re
 - **Reactions:** a warning reaches the criminal, who ignores it; a hold-and-call reaches the real
   customer, who stops it at once and reports it.
 
-Volumes are model settings (no published rate is loaded): stolen-card fraud hits about 1% of
-customers a year, account takeover about 0.1%.
+Volumes are assumptions in calibration_targets.yaml (stolen_card_victims_per_year, about 1% of
+customers a year; account_takeover_victims_per_year, about 0.1%), with FTC identity theft reports
+as a lower bound.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 import numpy.typing as npt
@@ -37,10 +38,21 @@ CARD, TAKEOVER = 0, 1
 KIND_NAMES = ("stolen card", "account takeover")
 
 
+def _target(target_id: str) -> float:
+    value = load_targets().get(target_id).value
+    assert value is not None  # noqa: S101 - numeric assumptions
+    return value
+
+
 @dataclass(frozen=True)
 class FraudSettings:
-    card_victims_per_year: float = 0.01
-    takeover_victims_per_year: float = 0.001  # of customers who bank online
+    # Approved-or-proposed assumptions in calibration_targets.yaml (FTC figures are a lower bound).
+    card_victims_per_year: float = field(
+        default_factory=lambda: _target("stolen_card_victims_per_year")
+    )
+    takeover_victims_per_year: float = field(  # of customers who bank online
+        default_factory=lambda: _target("account_takeover_victims_per_year")
+    )
     card_payments: tuple[int, int] = (1, 6)
     card_median_cents: int = 9_000
     takeover_payments: tuple[int, int] = (1, 3)
@@ -53,9 +65,7 @@ SETTINGS = FraudSettings()
 
 
 def report_delay_median_days() -> float:
-    value = load_targets().get("median_reporting_delay_days_unauthorised_fraud").value
-    assert value is not None  # noqa: S101 - an approved numeric assumption
-    return value
+    return _target("median_reporting_delay_days_unauthorised_fraud")
 
 
 @register

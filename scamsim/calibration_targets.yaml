@@ -407,3 +407,23 @@ targets:
      description: "Share of the bank's small-business customers with 1-4 staff (the rest have 5-99)",
      reason: "Census business statistics show most US employer firms have fewer than 5 employees; those tables aren't loaded as data here, so this stays an assumption until checked.",
      source: Assumption (approved by Martins), source_date: 2026-11-30}
+
+  # --- Unauthorised fraud and wrong disputes (step 6; approved by Martins 1 Dec 2026) ----------
+  # Lower bound: FTC Consumer Sentinel Data Book 2024, identity theft types (p. 14), per US adult
+  # (Census, 1 July 2025: 269.8 million). Only a small share of victims report to the FTC (card
+  # issuers and banks handle most cases directly), so these are floors, not estimates.
+  - {id: stolen_card_victims_per_year, group: fraud, kind: assumption, unit: share,
+     value: 0.01, tolerance: {range: [0.003, 0.03]}, status: approved,
+     description: "Share of retail customers a year whose card details are stolen and used (unauthorised card payments)",
+     reason: "FTC 2024 floor 0.035%/yr (existing credit cards 52,428 + debit card/EFT/ACH 42,041 reports); few victims report to the FTC, so 1% sits well above it.",
+     source: Assumption (approved by Martins; FTC Data Book 2024 p. 14 as lower bound), source_date: 2026-12-01}
+  - {id: account_takeover_victims_per_year, group: fraud, kind: assumption, unit: share,
+     value: 0.001, tolerance: {range: [0.0003, 0.005]}, status: approved,
+     description: "Share of online-banking customers a year whose login is taken over and used to send money out",
+     reason: "Lower bound 0.007-0.014% a year from FTC 2024 reports (bank existing accounts 17,645; with online payment accounts 37,442); takeover is rarer than card theft, so 0.1%, ten times below cards.",
+     source: Assumption (approved by Martins; FTC Data Book 2024 p. 14 as lower bound), source_date: 2026-12-01}
+  - {id: wrong_disputes_per_year, group: labels, kind: assumption, unit: share,
+     value: 0.004, tolerance: {range: [0.001, 0.01]}, status: approved,
+     description: "Share of retail customers a year who dispute one of their own genuine card payments as fraud",
+     reason: "No public figure for a bank's own customers (forgotten purchases, family members, 'friendly fraud'); a working guess that keeps wrong disputes under a tenth of all reports, as real label noise.",
+     source: Assumption (approved by Martins; no published figure), source_date: 2026-12-01}

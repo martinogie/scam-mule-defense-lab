@@ -26,6 +26,7 @@ from scamsim.labels import (
     BANK_DECISION_COLUMNS,
     BANK_EVENT_COLUMNS,
     KNOWN_MULE_COLUMNS,
+    TRACE_DAYS,
     KnownMules,
     Pseudonyms,
     bank_decisions,
@@ -33,7 +34,7 @@ from scamsim.labels import (
 )
 from scamsim.population import AGE_BANDS
 from scamsim.scams import TYPES
-from scamsim.world import World
+from scamsim.world import AccountKind, World
 
 DAY = 86_400
 TRUTH_WORDS = ("source", "case", "scam", "mule", "truth", "effect", "coached", "plugin")
@@ -221,7 +222,7 @@ def label_lines(scammers: object, collector: Collector) -> list[str]:
         f"    from scam victims {scam_reports:,}; from unauthorised-fraud victims {fraud:,}; wrong disputes {wrong:,} ({wrong / max(1, total):.0%})"
     )
     lines.append(
-        "    Wrong disputes: genuine payments reported as fraud (a model setting, 0.4% of customers a year; no target)."
+        "    Wrong disputes: genuine payments reported as fraud (approved assumption wrong_disputes_per_year, 0.4% of customers a year)."
     )
     lines.append(
         "  Many reports arrive after the run ends (long delays): the bank never sees them in this window."
@@ -229,24 +230,85 @@ def label_lines(scammers: object, collector: Collector) -> list[str]:
     return lines
 
 
-def mule_lines(mules: object, known: KnownMules, run_end: int) -> list[str]:
+def pending_learning(mules: object, scammers: object, world: World) -> dict[int, int]:
+    """Mule -> earliest time the bank WILL learn of it from events already set in motion by the
+    end of the run: another bank's notice still on its way (if the account will still be open), or
+    a victim's report still to come that the bank can trace to one of its own accounts."""
+    out: dict[int, int] = {}
+
+    def soon(account: int, when: int) -> None:
+        if account not in out or when < out[account]:
+            out[account] = when
+
+    for when, mule, _ in mules.notices:  # type: ignore[attr-defined]
+        if world.accounts.is_open(np.array([mule]), when // DAY)[0]:
+            soon(int(mule), int(when))
+    roster = set(mules.roster.account.tolist())  # type: ignore[attr-defined]
+    ours = (int(AccountKind.CUSTOMER), int(AccountKind.BUSINESS))
+    for case, when in scammers.report_due.items():  # type: ignore[attr-defined]
+        for payee, _, _ in scammers.paid.get(case, []):  # type: ignore[attr-defined]
+            if payee in roster and int(world.accounts.kind(np.array([payee]))[0]) in ours:
+                soon(int(payee), int(when) + TRACE_DAYS * DAY)
+    return out
+
+
+def learning_split(
+    used: list[int], known: dict[int, tuple[int, int]], pending: dict[int, int], run_end: int
+) -> tuple[list[int], list[int], list[int]]:
+    """Mules that took scam money: (learned within the run, learned only after it, never learned).
+
+    "Never" means nothing already in motion will tell the bank: no notice on its way and no victim
+    report still to come about the money they received in the run.
+    """
+    within = [a for a in used if a in known and known[a][0] < run_end]
+    later = [a for a in used if a not in within and (a in known or a in pending)]
+    never = [a for a in used if a not in within and a not in later]
+    return within, later, never
+
+
+def mule_lines(
+    mules: object, scammers: object, known: KnownMules, world: World, run_end: int
+) -> list[str]:
     first_in = mules.first_in  # type: ignore[attr-defined]
     used = sorted(first_in)
-    learned = [a for a in used if a in known.first]
-    lines = [
-        f"  Mules that received scam money: {len(used):,}; the bank learned of {len(learned):,} by the end of the run"
-    ]
-    if used:
-        lines.append(f"  Never learned (in this window): {1 - len(learned) / len(used):.0%}")
-    how = Counter(known.first[a][1] for a in learned)
+    pending = pending_learning(mules, scammers, world)
+    within, later, never = learning_split(used, known.first, pending, run_end)
+    n = max(1, len(used))
+    lines = [f"  Mules that received scam money: {len(used):,}"]
+    lines.append(
+        f"    learned within the run window:            {len(within):5,} ({len(within) / n:.0%})"
+    )
+    lines.append(
+        f"    not learned within the window, but later: {len(later):5,} ({len(later) / n:.0%})  (a notice or report is already on its way)"
+    )
+    lines.append(
+        f"    would never be learned:                   {len(never):5,} ({len(never) / n:.0%})  (no notice or report will ever come)"
+    )
+    lines.append(
+        "  Why never: their victims at other banks did not report (half don't), a notice arrived after the account"
+    )
+    lines.append(
+        "  closed, or this bank's own victims never reported. More scam money later could still give them away."
+    )
+    how = Counter(known.first[a][1] for a in within)
     for code, name in ((1, "a customer's report, traced"), (2, "another bank's notice")):
-        lines.append(f"    learned from {name}: {how[code]:,}")
-    if learned:
-        delays = np.array([(known.first[a][0] - first_in[a]) / DAY for a in learned])
+        lines.append(f"    learned within the window from {name}: {how[code]:,}")
+    if within:
+        delays = np.array([(known.first[a][0] - first_in[a]) / DAY for a in within])
         q = np.quantile(delays, [0.1, 0.25, 0.5, 0.75, 0.9])
         lines.append(
             "  Days from the mule's first scam money to the bank knowing (10th/25th/50th/75th/90th): "
             + " / ".join(f"{x:.0f}" for x in q)
+        )
+    if within or later:
+        far = 1 << 62
+        every = [
+            (min(known.first.get(a, (far, 0))[0], pending.get(a, far)) - first_in[a]) / DAY
+            for a in within + later
+        ]
+        q = np.quantile(every, [0.5, 0.9])
+        lines.append(
+            f"  Including those learned after the window: median {q[0]:.0f} days, 90th percentile {q[1]:.0f} days"
         )
     return lines
 
@@ -342,7 +404,7 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
         print("\n4. True vs bank-visible scam labels")
         print("\n".join(label_lines(scammers, collector)))
         print("\n5. When the bank learns an account is a mule")
-        print("\n".join(mule_lines(mules, collector.known, config.days * DAY)))
+        print("\n".join(mule_lines(mules, scammers, collector.known, world, config.days * DAY)))
         print("\n6. Unauthorised fraud (the contrast case)")
         print("\n".join(fraud_lines(fraudsters)))
         print("\n7. Leakage check of the bank-visible tables")

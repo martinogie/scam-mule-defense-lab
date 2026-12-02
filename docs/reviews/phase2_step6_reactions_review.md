@@ -83,15 +83,20 @@ Reactions and labels in 'full' (seed 20261129, 4 months)
   Scam reports recorded as unauthorised: 12.4% (target 10%, range 5%-20%)
   Reports the bank received in the run (one per reported payment): 2,745
     from scam victims 575; from unauthorised-fraud victims 1,950; wrong disputes 220 (8%)
-    Wrong disputes: genuine payments reported as fraud (a model setting, 0.4% of customers a year; no target).
+    Wrong disputes: genuine payments reported as fraud (approved assumption wrong_disputes_per_year, 0.4% of customers a year).
   Many reports arrive after the run ends (long delays): the bank never sees them in this window.
 
 5. When the bank learns an account is a mule
-  Mules that received scam money: 145; the bank learned of 108 by the end of the run
-  Never learned (in this window): 26%
-    learned from a customer's report, traced: 16
-    learned from another bank's notice: 92
+  Mules that received scam money: 145
+    learned within the run window:              108 (74%)
+    not learned within the window, but later:    23 (16%)  (a notice or report is already on its way)
+    would never be learned:                      14 (10%)  (no notice or report will ever come)
+  Why never: their victims at other banks did not report (half don't), a notice arrived after the account
+  closed, or this bank's own victims never reported. More scam money later could still give them away.
+    learned within the window from a customer's report, traced: 16
+    learned within the window from another bank's notice: 92
   Days from the mule's first scam money to the bank knowing (10th/25th/50th/75th/90th): 7 / 10 / 17 / 23 / 34
+  Including those learned after the window: median 18 days, 90th percentile 34 days
 
 6. Unauthorised fraud (the contrast case)
   stolen card           669 cases,  2,359 payments, $     351,861; reported so far 584
@@ -126,10 +131,51 @@ Reactions and labels in 'full' (seed 20261129, 4 months)
    still owed now skip customers who have left, on both sides. Regression test in
    `scamsim/tests/test_behaviour.py`.
 
-## Settings with no published target (model settings, written down here)
-- Wrong disputes: 0.4% of customers a year dispute one of their own genuine card payments, 1-30 days
+## Review fixes (Martins, 1 Dec 2026)
+
+**Phase 4 sample size (24-month full run, seed 20261129, stand-in policy, 418 s without output).**
+"Eligible" = scam payments the stand-in flags in the warning band (first payment to a new payee, $1,000 to
+$9,999, on a final rail). Payments of $10,000+ are held and payees on the blocklist are blocked; neither is
+randomised. Arms are fixed per customer by a hash, so they are close to but not exactly a third each.
+
+| | Arm A (generic) | Arm B (specific) | Arm C (+ delay) | Total |
+|---|---|---|---|---|
+| Warned scam payments | 514 | 457 | 578 | 1,549 |
+| Distinct warned scam cases | 327 | 312 | 370 | 1,009 |
+
+Need: about 275 per arm (825 total plus margin). Both counts clear it; by distinct cases (the safer unit,
+since a talked-round victim can be warned twice) the smallest arm has 312, 13% above 275. One seed only.
+
+```text
+seed 20261129, 24 months, 418 s
+scam cases planned 6293 | victims paid anything 5650
+warned scam payments 1549 per arm {0: 514, 1: 457, 2: 578}
+distinct warned scam cases 1009 per arm {0: 327, 1: 312, 2: 370}
+held scam payments 597 | blocked 3035
+warned cases by type {'tech_support': 138, 'impersonation_bank': 165, 'impersonation_business': 164, 'job': 132, 'impersonation_government': 109, 'invoice_redirection_bec': 52, 'purchase_non_delivery': 20, 'investment': 183, 'romance': 46}
+all bank decisions: warned 6124 held 1002 blocked 3806
+planned scam victim payments 15402 share < $1k 0.6243994286456305 share >= $10k 0.13654070899883133
+```
+
+**Romance reporting delay at the settings level.** 200,000-400,000 simulated victims per type: romance median
+44.9 days (target 45), investment 59.8 (60), BEC 20.9 (21); every type within 2% of its target
+(`test_reporting_delay_medians_match_the_targets_at_the_settings_level`). The 28.4 days in the run above
+comes from about 26 romance victims and is noise. Share reporting after 60 days at the settings level:
+investment 50%, romance 39%, BEC 15%, job 7%, purchase 4%, impersonation and tech support 0%.
+
+**Mule learning split** (section 5): learned within the window, learned only later (a notice or report
+already on its way at the end of the run), and never learned (nothing in motion will tell the bank).
+
+**Reports may name closed accounts.** The first 24-month run stopped on day 726: a victim reported a payment
+to an account that had since closed, which the engine refused. Victims often report after a mule account is
+gone, so the engine now accepts reports naming closed accounts. Payments and new payees still need both
+accounts open, and retries and post-block payments are skipped once the victim or payee has gone.
+
+## Settings approved by Martins (1 Dec 2026) and other model settings
+- Wrong disputes (`wrong_disputes_per_year`, approved): 0.4% of customers a year dispute one of their own genuine card payments, 1-30 days
   later; 70% call it unauthorised.
-- Unauthorised fraud: stolen card 1% of customers a year (1-6 card payments, median $90, over 2
+- Unauthorised fraud (`stolen_card_victims_per_year`, `account_takeover_victims_per_year`, approved; FTC
+  figures only a lower bound): stolen card 1% of customers a year (1-6 card payments, median $90, over 2
   days); account takeover 0.1% of online customers a year (new device and address, new payee, 1-3
   instant/P2P payments, median $1,500 each); 92% reported; reporting delay uses the approved
   `median_reporting_delay_days_unauthorised_fraud` (3 days).

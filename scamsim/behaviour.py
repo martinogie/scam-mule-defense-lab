@@ -32,12 +32,13 @@ are business and government payments.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 import numpy as np
 import numpy.typing as npt
 
+from scamsim.calibration import load_targets
 from scamsim.events import SECONDS_PER_DAY, EventBatch, EventType, Rail
 from scamsim.identity import BUSINESS_DEVICE, BUSINESS_IP
 from scamsim.population import Businesses, Customers, Employment, age_band_of, load_metros
@@ -47,6 +48,12 @@ from scamsim.world import AccountKind
 Int64Array = npt.NDArray[np.int64]
 FloatArray = npt.NDArray[np.float64]
 HOUR = 3600
+
+
+def _target(target_id: str) -> float:
+    value = load_targets().get(target_id).value
+    assert value is not None  # noqa: S101 - numeric assumptions
+    return value
 
 
 @dataclass(frozen=True)
@@ -99,7 +106,9 @@ class Settings:
     local_business_p2p: float = 0.12  # of payments to local businesses, made by P2P
     # Wrong disputes (genuine payments reported as fraud: forgotten purchases, a family member's
     # spending, "friendly fraud"). A model setting: no published rate is loaded.
-    wrong_disputes_per_year: float = 0.004  # per customer
+    wrong_disputes_per_year: float = field(  # per customer (calibration_targets.yaml)
+        default_factory=lambda: _target("wrong_disputes_per_year")
+    )
     wrong_dispute_unauthorised_share: float = 0.7  # the rest are claimed as scams
 
 

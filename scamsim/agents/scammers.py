@@ -54,6 +54,19 @@ def target(target_id: str) -> float:
     return value
 
 
+def report_delays(
+    types: npt.NDArray[np.integer], rng: np.random.Generator
+) -> npt.NDArray[np.int64]:
+    """Seconds from a scam payment to the victim telling the bank, per case (if they ever do).
+
+    Log-normal: the median is the approved per-type assumption, the spread `reporting_delay_spread`.
+    """
+    spread = target("reporting_delay_spread")
+    medians = np.array([target(f"median_reporting_delay_days_{t.id}") for t in TYPES])
+    median = medians[np.asarray(types, dtype=np.int64)]
+    return (median * np.exp(spread * rng.standard_normal(len(median))) * DAY).astype(np.int64)
+
+
 def victim_rate() -> float:
     return target("annual_scam_victim_rate")
 
@@ -107,13 +120,7 @@ class ScammersPlugin(Plugin):
         coachable = np.isin([TYPES[int(t)].id for t in c.type], truth.coached_types)
         self.coached = coachable & (rng.random(n) < truth.share_of_cases_coached)
         self.will_report = rng.random(n) < target("scam_reporting_rate_to_bank")
-        spread = target("reporting_delay_spread")
-        median = np.array(
-            [target(f"median_reporting_delay_days_{TYPES[int(t)].id}") for t in c.type]
-        )
-        self.report_delay = (median * np.exp(spread * rng.standard_normal(n)) * DAY).astype(
-            np.int64
-        )
+        self.report_delay = report_delays(c.type, rng)
         unauthorised = rng.random(n) < target("mislabelled_as_unauthorised_rate")
         self.claim = np.where(unauthorised, int(Claim.UNAUTHORISED), int(Claim.SCAM))
         self.stopped = np.zeros(n, dtype=bool)
@@ -171,6 +178,18 @@ class ScammersPlugin(Plugin):
         ]
         self.extra = [x for x in self.extra if x[0] >= ctx.end]
         events += [(*x, -1) for x in due_extra]
+        # A retry or a post-block payment can fall after the victim (or the receiving account) has
+        # gone; it doesn't happen. Planned rows are already cut at the victim's account close.
+        if events:
+            ids = np.array([(e[2], e[3]) for e in events], dtype=np.int64)
+            moving = np.isin(
+                [e[1] for e in events], [int(EventType.PAYMENT), int(EventType.NEW_PAYEE)]
+            )
+            accounts = ctx.world.accounts
+            ok = ~moving | (
+                accounts.is_open(ids[:, 0], ctx.day) & accounts.is_open(ids[:, 1], ctx.day)
+            )
+            events = [e for e, keep in zip(events, ok.tolist(), strict=True) if keep]
         # Reports due this step: the victim tells the bank about each payment that went ahead.
         open_now = ctx.world.accounts
         for case, when in list(self.report_due.items()):
