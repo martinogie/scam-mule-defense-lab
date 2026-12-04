@@ -32,6 +32,10 @@ dependencies = [
     "tzdata>=2026.6",
     # Writes the simulator's output as Parquet, day by day into monthly folders (Phase 2 step 7).
     "pyarrow>=26.0.1",
+    # The scam model's challenger: gradient-boosted trees (Phase 3).
+    "lightgbm>=4.7.0",
+    # Plain-English reasons for each scam score (SHAP values, Phase 3).
+    "shap>=0.54.1",
 ]
 
 [dependency-groups]
@@ -95,6 +99,8 @@ select = [
 "scamsim/journeys.py" = ["E501"]
 "scamsim/calibrate.py" = ["E501"]
 "scamsim/session_report.py" = ["E501"]
+"models/scam/evaluate.py" = ["E501"]
+"models/scam/report.py" = ["E501"]
 
 # --- mypy: type checks ------------------------------------------------------------------------
 [tool.mypy]
@@ -104,7 +110,7 @@ packages = ["common", "scamsim", "intel", "features", "models", "serving", "stre
 
 [[tool.mypy.overrides]]
 # scikit-learn ships without type information; check our code, not its internals.
-module = ["sklearn", "sklearn.*", "joblib", "pyarrow", "pyarrow.*"]
+module = ["sklearn", "sklearn.*", "joblib", "pyarrow", "pyarrow.*", "lightgbm", "lightgbm.*", "shap", "shap.*", "airflow", "airflow.*"]
 ignore_missing_imports = true
 
 # --- pytest and coverage ----------------------------------------------------------------------
