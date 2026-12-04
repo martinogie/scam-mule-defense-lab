@@ -1,7 +1,7 @@
 # Calibration: which real figures the simulator must match
 
 The targets live in [`scamsim/calibration_targets.yaml`](../scamsim/calibration_targets.yaml):
-72 of them (47 published, 1 ranking, 24 assumptions, all approved). Each has a value, a tolerance, a source and
+82 of them (47 published, 1 ranking, 34 assumptions, all approved). Each has a value, a tolerance, a source and
 a date. In Phase 2 every target becomes a CI test of the simulator's output; in Phase 1 a CI test
 checks that every target is complete (`scamsim/tests/test_calibration.py`).
 
@@ -121,6 +121,24 @@ several times higher. No published figure exists for wrong disputes.
 | `stolen_card_victims_per_year` | 1% of retail customers a year | 0.3%-3% | FTC floor 0.035% a year (existing credit cards 52,428 + debit card/EFT/ACH 42,041 reports in 2024); few victims report to the FTC. |
 | `account_takeover_victims_per_year` | 0.1% of online-banking customers a year | 0.03%-0.5% | FTC floor 0.007% (bank existing accounts 17,645), 0.014% with online payment accounts (37,442); rarer than card theft. |
 | `wrong_disputes_per_year` | 0.4% of retail customers a year | 0.1%-1% | No published figure (forgotten purchases, family members, "friendly fraud"); keeps wrong disputes under a tenth of all reports. |
+
+### Session signals (Phase 3 step 1): approved by Martins (2 Dec 2026)
+
+Recorded on online payments (P2P, RTP, FedNow, wire) by this bank's own customers. No published US
+rates are loaded, so all ten are assumptions. Review: `docs/reviews/phase3_step1_session_review.md`.
+
+| Target | Value | Range | Reason |
+|---|---|---|---|
+| `session_on_call_genuine` | 5% | 2%-10% | People sometimes pay while talking to the person they pay. |
+| `session_on_call_scam_coached` | 85% | 60%-95% | The coaching scammer talks the victim through the payment. |
+| `session_on_call_scam_other` | 15% | 5%-30% | Message-led scams (romance, investment, purchase) sometimes include calls. |
+| `session_remote_access_genuine` | 0.5% | 0.1%-2% | IT help or a relative helping from afar; rare. |
+| `session_remote_access_tech_support` | 60% | 30%-80% | Tech-support scams usually start with a remote-access tool. |
+| `session_remote_access_scam_other` | 5% | 1%-15% | Some bank-impersonation and investment scams use screen sharing. |
+| `session_confirm_median_seconds_genuine` | 20 s | 10-40 s | A quick check, then confirm (log-normal, sigma 0.6). |
+| `session_confirm_median_seconds_scam` | 40 s | 20-90 s | Victims hesitate or wait for the scammer's go-ahead. |
+| `session_payee_pasted_genuine` | 35% | 20%-50% | Copying details from invoices, messages and P2P handles is common, so pasting alone says little (heavy overlap). Revised from 15% on 2 Dec 2026 after Martins' review. |
+| `session_payee_pasted_scam` | 60% | 40%-85% | Scammers send details to copy; mules and takeover criminals paste too. |
 
 ## How the targets are checked (Martins' decision, 1 Dec 2026, for Phase 2 step 8)
 

@@ -47,6 +47,8 @@ from scamsim.plugins import DayContext, Plugin, PluginError, SetupContext, StepC
 from scamsim.population import Customers
 from scamsim.rails import RULES
 from scamsim.scams import TYPE_IDS
+from scamsim.session import SETTINGS as SESSION
+from scamsim.session import session_rng, with_sessions
 from scamsim.world import AccountKind
 
 HOUR, DAY = 3600, 86_400
@@ -302,7 +304,7 @@ class MulesPlugin(Plugin):
         if not rows:
             return EventBatch.empty()
         cols = np.array([(*r, -1) if len(r) == 8 else r for r in rows], dtype=np.int64)
-        return EventBatch.of(
+        batch = EventBatch.of(
             claim=cols[:, 8],
             ts=cols[:, 0],
             event_type=cols[:, 1],
@@ -313,6 +315,8 @@ class MulesPlugin(Plugin):
             device=cols[:, 6],
             ip=cols[:, 7],
         )
+        # Only the forwards out of this bank's mule accounts are online sessions (has_session).
+        return with_sessions(batch, ctx.world, session_rng(ctx, self.name), SESSION.criminal())
 
     def figures(self, bank_account_years: float) -> dict[str, float]:
         used = np.array(sorted(self.first_in), dtype=np.int64)

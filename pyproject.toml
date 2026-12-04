@@ -94,6 +94,7 @@ select = [
 "scamsim/repeat.py" = ["E501"]
 "scamsim/journeys.py" = ["E501"]
 "scamsim/calibrate.py" = ["E501"]
+"scamsim/session_report.py" = ["E501"]
 
 # --- mypy: type checks ------------------------------------------------------------------------
 [tool.mypy]

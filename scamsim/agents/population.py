@@ -42,6 +42,8 @@ from scamsim.population import (
     load_metros,
     outside_counts,
 )
+from scamsim.session import SETTINGS as SESSION
+from scamsim.session import session_rng, with_sessions
 from scamsim.truth import ARMS, load_effects
 from scamsim.world import AccountKind
 
@@ -122,7 +124,8 @@ class CustomersPlugin(Plugin):
             if isinstance(firms, Businesses):
                 self.behaviour.exclude_from_salary(firms.staff_id)
             self._staff_checked = True
-        return self.behaviour.day(ctx.day, ctx.date, ctx.rng)
+        batch = self.behaviour.day(ctx.day, ctx.date, ctx.rng)
+        return with_sessions(batch, ctx.world, session_rng(ctx, self.name), SESSION.genuine())
 
 
 @register
@@ -172,7 +175,8 @@ class BusinessesPlugin(Plugin):
 
     def step(self, ctx: DayContext) -> EventBatch:
         staff_open = ctx.world.accounts.is_open(self.table.staff_id, ctx.day)
-        return self.behaviour.day(ctx.day, ctx.date, ctx.rng, staff_open)
+        batch = self.behaviour.day(ctx.day, ctx.date, ctx.rng, staff_open)
+        return with_sessions(batch, ctx.world, session_rng(ctx, self.name), SESSION.genuine())
 
 
 @dataclass(eq=False)

@@ -32,7 +32,7 @@ import numpy.typing as npt
 
 from scamsim.bank import Decisions
 from scamsim.engine import DayResult
-from scamsim.events import Claim, EventType
+from scamsim.events import SESSION_COLUMNS, Claim, EventType
 from scamsim.world import AccountKind, World
 
 Int64Array = npt.NDArray[np.int64]
@@ -50,6 +50,7 @@ BANK_EVENT_COLUMNS = (
     "device",
     "ip",
     "claim",
+    *SESSION_COLUMNS,  # what the app saw while the payment was made (Phase 3 step 1)
 )
 BANK_DECISION_COLUMNS = (
     "ts",
@@ -96,6 +97,7 @@ def bank_events(r: DayResult, ids: Pseudonyms) -> dict[str, np.ndarray]:
         "device": ids(e.device),
         "ip": ids(e.ip),
         "claim": e.claim,
+        **{name: getattr(e, name) for name in SESSION_COLUMNS},
     }
 
 
