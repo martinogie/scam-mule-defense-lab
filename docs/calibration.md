@@ -1,7 +1,7 @@
 # Calibration: which real figures the simulator must match
 
 The targets live in [`scamsim/calibration_targets.yaml`](../scamsim/calibration_targets.yaml):
-82 of them (47 published, 1 ranking, 34 assumptions: 24 approved, 10 session-signal ones proposed on 2 Dec 2026). Each has a value, a tolerance, a source and
+82 of them (47 published, 1 ranking, 34 assumptions, all approved). Each has a value, a tolerance, a source and
 a date. In Phase 2 every target becomes a CI test of the simulator's output; in Phase 1 a CI test
 checks that every target is complete (`scamsim/tests/test_calibration.py`).
 
@@ -122,7 +122,7 @@ several times higher. No published figure exists for wrong disputes.
 | `account_takeover_victims_per_year` | 0.1% of online-banking customers a year | 0.03%-0.5% | FTC floor 0.007% (bank existing accounts 17,645), 0.014% with online payment accounts (37,442); rarer than card theft. |
 | `wrong_disputes_per_year` | 0.4% of retail customers a year | 0.1%-1% | No published figure (forgotten purchases, family members, "friendly fraud"); keeps wrong disputes under a tenth of all reports. |
 
-### Session signals (Phase 3 step 1): PROPOSED, awaiting Martins (2 Dec 2026)
+### Session signals (Phase 3 step 1): approved by Martins (2 Dec 2026)
 
 Recorded on online payments (P2P, RTP, FedNow, wire) by this bank's own customers. No published US
 rates are loaded, so all ten are assumptions. Review: `docs/reviews/phase3_step1_session_review.md`.

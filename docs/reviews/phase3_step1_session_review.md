@@ -2,7 +2,7 @@
 
 Output of the session review on a full-size run, 4 months (seed 20261129, 2 Dec 2026), from
 `scamsim.session_report` (`lines_for`). All figures come from the **calibrated simulation**. The ten
-rates are **proposed assumptions** (no published US figures are loaded) awaiting Martins' approval.
+rates are **assumptions** (no published US figures are loaded), approved by Martins on 2 Dec 2026.
 
 What the signals are: on payments a customer of this bank makes online (P2P, RTP, FedNow, wire), the
 app records whether the phone was on a call, whether a remote-access app was running, the seconds on

@@ -367,12 +367,7 @@ def test_command_line(
 def test_every_assumption_is_approved() -> None:
     """Martins approved the first 18 on 29-30 Nov 2026, the three population ones on 30 Nov and the
     three step 6 ones (stolen cards, account takeover, wrong disputes) on 1 Dec."""
-    status = {t.id: t.status for t in TARGETS.of_kind("assumption")}
-    # The ten session-signal assumptions (Phase 3 step 1) await Martins' approval (2 Dec 2026).
-    assert {k for k, v in status.items() if v == "proposed"} == {
-        k for k in status if k.startswith("session_")
-    }
-    assert {v for k, v in status.items() if not k.startswith("session_")} == {"approved"}
+    assert {t.status for t in TARGETS.of_kind("assumption")} == {"approved"}
     assert "share_reported_after_30_days" not in {t.id for t in TARGETS.targets}  # dropped
 
 
