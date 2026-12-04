@@ -19,6 +19,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import numpy.typing as npt
@@ -42,7 +43,10 @@ class Reports:
 
     @staticmethod
     def load(folder: Path) -> Reports:
-        r = pq.read_table(folder / "bank" / "reports.parquet").to_pydict()
+        return Reports.from_table(pq.read_table(folder / "bank" / "reports.parquet").to_pydict())
+
+    @staticmethod
+    def from_table(r: dict[str, Any]) -> Reports:
         groups: dict[tuple[int, int, int, int], int] = {}
         keys = []
         for p, q, c, rail, ts in zip(
