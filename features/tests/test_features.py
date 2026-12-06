@@ -157,10 +157,12 @@ def test_the_build_writes_bank_and_truth_apart(
     days = sorted((out / "bank" / "features").rglob("*.parquet"))
     assert len(days) == 31
     assert tuple(pq.read_schema(days[0]).names) == (*ROW_COLUMNS, *NAMES)
-    truth = pq.read_table(out / "truth" / "scored.parquet")
+    truth = pq.read_table(out / "truth" / "scored" / "month=01.parquet")
     assert set(truth.column_names) == {"event_id", "kind", "case", "scam_type"}
     assert set(truth["kind"].to_pylist()) <= {1, 2, 3}
-    reports = pq.read_table(out / "bank" / "reports.parquet")
+    reports = pq.read_table(out / "bank" / "reports" / "month=01.parquet")
+    kinds = pq.read_table(out / "truth" / "accounts.parquet")
+    assert set(kinds.column_names) == {"account", "kind", "owner"}
     assert "report_ts" in reports.column_names
     accounts = pq.read_table(out / "bank" / "accounts.parquet")
     assert accounts.num_rows > 10_000

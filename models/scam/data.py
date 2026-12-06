@@ -25,6 +25,7 @@ import numpy as np
 import numpy.typing as npt
 import pyarrow.parquet as pq
 
+from features.build import read_parts
 from features.definitions import NAMES
 
 DAY = 86_400
@@ -43,7 +44,9 @@ class Reports:
 
     @staticmethod
     def load(folder: Path) -> Reports:
-        return Reports.from_table(pq.read_table(folder / "bank" / "reports.parquet").to_pydict())
+        return Reports.from_table(
+            {k: v.tolist() for k, v in read_parts(folder / "bank", "reports").items()}
+        )
 
     @staticmethod
     def from_table(r: dict[str, Any]) -> Reports:
@@ -86,7 +89,7 @@ class Truth:
 
     @staticmethod
     def load(folder: Path) -> Truth:
-        t = pq.read_table(folder / "truth" / "scored.parquet").to_pydict()
+        t = {k: v.tolist() for k, v in read_parts(folder / "truth", "scored").items()}
         kind = dict(zip(t["event_id"], t["kind"], strict=True))
         case = {e: c for e, c, k in zip(t["event_id"], t["case"], t["kind"], strict=True) if k == 1}
         return Truth(kind, case)

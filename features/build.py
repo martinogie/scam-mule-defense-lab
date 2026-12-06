@@ -7,9 +7,10 @@ and writes, per day:
 
     data/features/<size>-seed<seed>-<months>m/
       bank/features/month=01/2025-01-01.parquet   one row per scored payment: features + row columns
-      bank/reports.parquet                         every report a customer made (for the labels)
+      bank/reports/month=01.parquet                every report a customer made (for the labels)
       bank/accounts.parquet                        the bank's own accounts: opened day, age band
-      truth/scored.parquet                         which scored payments really were scams or fraud
+      truth/scored/month=01.parquet                which scored payments really were scams or fraud
+      truth/accounts.parquet                       every account's kind and owning plug-in
       manifest.json
 
 Only the truth folder knows what really happened; models read the bank folder. Accounts and
@@ -91,6 +92,11 @@ class FeatureSink:
         if self.online is None:
             accounts, self.accounts_table = bank_accounts(self.sim.world, self.ids)
             self.online = OnlineFeatures(accounts, self.sim.config.start_date)
+            if self.folder is not None:
+                _write(self.folder / "bank/accounts.parquet", self.accounts_table)
+                _write(
+                    self.folder / "truth/accounts.parquet", truth_accounts(self.sim.world, self.ids)
+                )
         events = bank_events(r, self.ids)
         table = self.online.day(events)
         self.rows += len(table["event_id"])
@@ -137,14 +143,25 @@ class FeatureSink:
         }
 
     def end_month(self, month: int) -> None:
-        pass
+        """Write the month's reports and truth, so an interrupted run keeps every finished month."""
+        if self.folder is None:
+            return
+        name = f"month={month + 1:02d}.parquet"
+        if self.reports:
+            _write(self.folder / "bank/reports" / name, concat(self.reports))
+        if self.truth:
+            _write(self.folder / "truth/scored" / name, concat(self.truth))
+        self.reports, self.truth = [], []
 
     def close(self) -> None:
         if self.folder is None:
             return
-        _write(self.folder / "bank/reports.parquet", concat(self.reports))
-        _write(self.folder / "bank/accounts.parquet", self.accounts_table)
-        _write(self.folder / "truth/scored.parquet", concat(self.truth))
+        if self.reports or self.truth:  # a run that stops part-way through a month
+            last = max(
+                int(p.parent.name.split("=")[1])
+                for p in (self.folder / "bank/features").rglob("*.parquet")
+            )
+            self.end_month(last - 1)
         manifest = {
             "config": {
                 "name": self.sim.config.name,
@@ -155,6 +172,27 @@ class FeatureSink:
             "note": "All figures come from the calibrated simulation (synthetic data).",
         }
         (self.folder / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+
+
+def truth_accounts(world: World, ids: Pseudonyms) -> Table:
+    """Every account's kind (customer, merchant, person elsewhere, ...) and its owning plug-in.
+    Truth side: the bank knows its own accounts, not who stands behind accounts elsewhere."""
+    all_ids = world.accounts.ids()
+    return {
+        "account": ids(all_ids),
+        "kind": world.accounts.kind(all_ids).astype(np.int64),
+        "owner": np.array(world.accounts.owner(all_ids), dtype=object),
+    }
+
+
+def read_parts(folder: Path, name: str) -> Table:
+    """A table written whole (name.parquet) or month by month (name/month=MM.parquet)."""
+    single = folder / f"{name}.parquet"
+    files = [single] if single.exists() else sorted((folder / name).glob("*.parquet"))
+    tables = [pq.read_table(f).to_pydict() for f in files]
+    return (
+        {k: np.concatenate([np.asarray(t[k]) for t in tables]) for k in tables[0]} if tables else {}
+    )
 
 
 def concat(tables: list[Table]) -> Table:
