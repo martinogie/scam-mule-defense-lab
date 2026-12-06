@@ -1,0 +1,27 @@
+# Dev stack on Martins' PC: the same services as docker-compose.yaml, with SCAM_MULE_ENV=dev, its
+# own containers (scam-mule-dev-airflow-*), its own metadata database and its own port.
+#   docker compose -f airflow/docker-compose.yaml -f airflow/docker-compose.dev.yaml up -d --build
+# UI: http://localhost:8085 (user airflow / airflow, local only).
+name: scam-mule-dev-airflow
+
+x-dev-image: &dev-image scam-mule-airflow:3.3.2-dev
+
+services:
+  apiserver:
+    image: *dev-image
+    environment:
+      SCAM_MULE_ENV: dev
+    ports: !override
+      - "127.0.0.1:8085:8080"
+  scheduler:
+    image: *dev-image
+    environment:
+      SCAM_MULE_ENV: dev
+  dag-processor:
+    image: *dev-image
+    environment:
+      SCAM_MULE_ENV: dev
+  init:
+    image: *dev-image
+    environment:
+      SCAM_MULE_ENV: dev
