@@ -427,3 +427,58 @@ targets:
      description: "Share of retail customers a year who dispute one of their own genuine card payments as fraud",
      reason: "No public figure for a bank's own customers (forgotten purchases, family members, 'friendly fraud'); a working guess that keeps wrong disputes under a tenth of all reports, as real label noise.",
      source: Assumption (approved by Martins; no published figure), source_date: 2026-12-01}
+
+  # --- Session signals (Phase 3 step 1; approved by Martins 2 Dec 2026) ------------------------------------------
+  # What the app sees while a customer sends a P2P, RTP, FedNow or wire payment online. No published
+  # rates for US banks are loaded here; industry reports on scams describe the patterns, not figures we
+  # can check, so all ten are assumptions (approved by Martins, 2 Dec 2026).
+  - {id: session_on_call_genuine, group: session, kind: assumption, unit: share,
+     value: 0.05, tolerance: {range: [0.02, 0.10]}, status: approved,
+     description: "Share of genuine online payments made while the phone is on an active call",
+     reason: "People sometimes pay while talking to the person they pay (a relative, a tradesperson); kept rare.",
+     source: Assumption (approved by Martins), source_date: 2026-12-02}
+  - {id: session_on_call_scam_coached, group: session, kind: assumption, unit: share,
+     value: 0.85, tolerance: {range: [0.6, 0.95]}, status: approved,
+     description: "Share of a coached scam victim's payments made while on a call (the scammer on the line)",
+     reason: "Coaching means the scammer talks the victim through the payment; not every payment, as some follow texts.",
+     source: Assumption (approved by Martins), source_date: 2026-12-02}
+  - {id: session_on_call_scam_other, group: session, kind: assumption, unit: share,
+     value: 0.15, tolerance: {range: [0.05, 0.30]}, status: approved,
+     description: "Share of other (not coached) scam victims' payments made while on a call",
+     reason: "Romance, investment and purchase scams run mostly by message, but victims sometimes speak to the scammer.",
+     source: Assumption (approved by Martins), source_date: 2026-12-02}
+  - {id: session_remote_access_genuine, group: session, kind: assumption, unit: share,
+     value: 0.005, tolerance: {range: [0.001, 0.02]}, status: approved,
+     description: "Share of genuine online payments made with a remote-access app running",
+     reason: "Rare: IT help or a family member helping from afar; most people never have one running while banking.",
+     source: Assumption (approved by Martins), source_date: 2026-12-02}
+  - {id: session_remote_access_tech_support, group: session, kind: assumption, unit: share,
+     value: 0.60, tolerance: {range: [0.30, 0.80]}, status: approved,
+     description: "Share of tech-support scam payments made with a remote-access app running",
+     reason: "Tech-support scams usually start by installing a remote-access tool; some victims pay later without it.",
+     source: Assumption (approved by Martins), source_date: 2026-12-02}
+  - {id: session_remote_access_scam_other, group: session, kind: assumption, unit: share,
+     value: 0.05, tolerance: {range: [0.01, 0.15]}, status: approved,
+     description: "Share of other scam payments made with a remote-access app running",
+     reason: "Bank-impersonation and investment scams sometimes use screen sharing; far less than tech-support scams.",
+     source: Assumption (approved by Martins), source_date: 2026-12-02}
+  - {id: session_confirm_median_seconds_genuine, group: session, kind: assumption, unit: seconds,
+     value: 20, tolerance: {range: [10, 40]}, status: approved,
+     description: "Median seconds a genuine customer spends on the payment's confirm screen",
+     reason: "A quick check of name and amount, then confirm; spread is log-normal (sigma 0.6).",
+     source: Assumption (approved by Martins), source_date: 2026-12-02}
+  - {id: session_confirm_median_seconds_scam, group: session, kind: assumption, unit: seconds,
+     value: 40, tolerance: {range: [20, 90]}, status: approved,
+     description: "Median seconds a scam victim spends on the confirm screen",
+     reason: "Victims hesitate, read warnings or wait for the scammer's go-ahead, so they linger; spread as above.",
+     source: Assumption (approved by Martins), source_date: 2026-12-02}
+  - {id: session_payee_pasted_genuine, group: session, kind: assumption, unit: share,
+     value: 0.35, tolerance: {range: [0.20, 0.50]}, status: approved,
+     description: "Share of genuine online payments where the payee details were pasted, not typed",
+     reason: "Copying details from invoices, messages and P2P handles is common, so pasting alone says little (heavy overlap).",
+     source: Assumption (approved by Martins), source_date: 2026-12-02}
+  - {id: session_payee_pasted_scam, group: session, kind: assumption, unit: share,
+     value: 0.60, tolerance: {range: [0.40, 0.85]}, status: approved,
+     description: "Share of scam payments where the payee details were pasted (also mules and takeover criminals)",
+     reason: "Scammers send account details by text or email for victims to copy; mules and criminals paste theirs too.",
+     source: Assumption (approved by Martins), source_date: 2026-12-02}

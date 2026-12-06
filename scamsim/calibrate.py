@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+import numpy.typing as npt
 
 from scamsim.bank import Action
 from scamsim.calibration import Targets, load_targets
@@ -75,6 +76,7 @@ CI_CHECKS: dict[str, str] = {
     "stolen_card_victims_per_year": "scamsim/tests/test_calibrate.py (settings)",
     "account_takeover_victims_per_year": "scamsim/tests/test_calibrate.py (settings)",
     "wrong_disputes_per_year": "scamsim/tests/test_calibrate.py (settings)",
+    "session_": "scamsim/tests/test_session.py (settings, large sample)",
 }
 
 
@@ -83,6 +85,105 @@ def ci_check_for(target_id: str) -> str | None:
         if target_id.startswith(prefix):
             return where
     return None
+
+
+class SessionSink:
+    """Session signals on online payments, by who made them (truth side, for calibration)."""
+
+    GROUPS = ("genuine", "coached", "scam_other", "tech_support", "scam_all")
+
+    def __init__(self, sim: Simulation) -> None:
+        self.sim = sim
+        self.flags: dict[str, list[npt.NDArray[np.int8]]] = {g: [] for g in self.GROUPS}
+        self.remote: dict[str, list[npt.NDArray[np.int8]]] = {g: [] for g in self.GROUPS}
+        self.pasted: dict[str, list[npt.NDArray[np.int8]]] = {g: [] for g in self.GROUPS}
+        self.confirm: dict[str, list[npt.NDArray[np.int16]]] = {g: [] for g in self.GROUPS}
+        self._case_of: dict[int, int] | None = None
+        # Per scam payment: type index, on_call, remote_access, pasted, confirm_s (for reviews).
+        self.scam_rows: list[npt.NDArray[np.int64]] = []
+
+    def _add(self, group: str, e: Any, rows: npt.NDArray[np.intp]) -> None:
+        if len(rows):
+            self.flags[group].append(e.on_call[rows])
+            self.remote[group].append(e.remote_access[rows])
+            self.pasted[group].append(e.pasted[rows])
+            self.confirm[group].append(e.confirm_s[rows])
+
+    def write_day(self, r: Any) -> None:
+        from scamsim.session import has_session
+
+        e = r.events
+        eligible = has_session(e, self.sim.world)
+        if not eligible.any():
+            return
+        source = np.array(r.plugins)[r.source]
+        genuine = eligible & np.isin(source, ["customers", "businesses"])
+        self._add("genuine", e, np.flatnonzero(genuine))
+        scam = np.flatnonzero(eligible & (source == "scammers"))
+        if len(scam):
+            sc: Any = next(p for p in self.sim.plugins if p.name == "scammers")
+            if self._case_of is None:
+                self._case_of = {int(v): k for k, v in enumerate(sc.plan.cases.victim.tolist())}
+            cases = np.array([self._case_of.get(int(a), -1) for a in e.account_id[scam]])
+            known = cases >= 0
+            scam, cases = scam[known], cases[known]
+            tech = sc.plan.cases.type[cases] == TYPES.index(
+                next(t for t in TYPES if t.id == "tech_support")
+            )
+            coached = sc.coached[cases]
+            self._add("scam_all", e, scam)
+            self._add("coached", e, scam[coached])
+            self._add("scam_other", e, scam[~coached])
+            self._add("tech_support", e, scam[tech])
+            self.scam_rows.append(
+                np.column_stack(
+                    [
+                        sc.plan.cases.type[cases],
+                        e.on_call[scam],
+                        e.remote_access[scam],
+                        e.pasted[scam],
+                        e.confirm_s[scam],
+                    ]
+                ).astype(np.int64)
+            )
+
+    def end_month(self, month: int) -> None:
+        pass
+
+    def close(self) -> None:
+        pass
+
+    def figures(self) -> dict[str, float]:
+        def mean(parts: list[Any]) -> float:
+            return float(np.concatenate(parts).mean()) if parts else float("nan")
+
+        def median(parts: list[Any]) -> float:
+            return float(np.median(np.concatenate(parts))) if parts else float("nan")
+
+        g = "genuine"
+        not_tech = "scam_all"
+        return {
+            "session_on_call_genuine": mean(self.flags[g]),
+            "session_on_call_scam_coached": mean(self.flags["coached"]),
+            "session_on_call_scam_other": mean(self.flags["scam_other"]),
+            "session_remote_access_genuine": mean(self.remote[g]),
+            "session_remote_access_tech_support": mean(self.remote["tech_support"]),
+            "session_remote_access_scam_other": _non_tech_remote(self, not_tech),
+            "session_confirm_median_seconds_genuine": median(self.confirm[g]),
+            "session_confirm_median_seconds_scam": median(self.confirm["scam_all"]),
+            "session_payee_pasted_genuine": mean(self.pasted[g]),
+            "session_payee_pasted_scam": mean(self.pasted["scam_all"]),
+        }
+
+
+def _non_tech_remote(sink: SessionSink, group: str) -> float:
+    """Remote access among scam payments other than tech support (all minus tech support)."""
+    all_r = np.concatenate(sink.remote[group]) if sink.remote[group] else np.empty(0)
+    tech = (
+        np.concatenate(sink.remote["tech_support"]) if sink.remote["tech_support"] else np.empty(0)
+    )
+    n = len(all_r) - len(tech)
+    return float((all_r.sum() - tech.sum()) / n) if n > 0 else float("nan")
 
 
 class DisputeSink:
@@ -119,9 +220,10 @@ def run_seed(config: SimConfig) -> SeedResult:
 
     started = time.perf_counter()
     sim = Simulation(config)
-    rails, disputes = RailSink(), DisputeSink()
-    sim.run(TeeSink(rails, disputes))
+    rails, disputes, sessions = RailSink(), DisputeSink(), SessionSink(sim)
+    sim.run(TeeSink(rails, disputes, sessions))
     f, ranking_ok = figures_of(sim, rails, disputes)
+    f.update(sessions.figures())
     sc: Any = next(p for p in sim.plugins if p.name == "scammers")
     warned = [(k, a) for k, act, a, _ in sc.outcomes if act == Action.WARN]
     first: dict[int, int] = {}

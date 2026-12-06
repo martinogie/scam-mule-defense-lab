@@ -31,6 +31,8 @@ from scamsim.events import Claim, EventBatch, EventType, Rail
 from scamsim.identity import FRAUD_DEVICE, FRAUD_IP
 from scamsim.plugins import DayContext, Plugin, PluginError, SetupContext, StepContext, register
 from scamsim.population import Channel, Customers
+from scamsim.session import SETTINGS as SESSION
+from scamsim.session import session_rng, with_sessions
 from scamsim.world import AccountKind
 
 HOUR, DAY = 3600, 86_400
@@ -212,7 +214,7 @@ class FraudstersPlugin(Plugin):
         for i, e in enumerate(events):
             if e[1] == EventType.PAYMENT:
                 self._last.append((i, e[8], e[3], e[4], e[5], e[0]))
-        return EventBatch.of(
+        batch = EventBatch.of(
             ts=cols[:, 0],
             event_type=cols[:, 1],
             account_id=cols[:, 2],
@@ -223,6 +225,8 @@ class FraudstersPlugin(Plugin):
             ip=cols[:, 7],
             claim=cols[:, 9],
         )
+        # Takeover transfers are online sessions run by the criminal (card fraud has none).
+        return with_sessions(batch, ctx.world, session_rng(ctx, self.name), SESSION.criminal())
 
     def react(
         self,
