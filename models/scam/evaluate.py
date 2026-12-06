@@ -28,6 +28,7 @@ import numpy.typing as npt
 import pyarrow.parquet as pq
 from sklearn.metrics import roc_auc_score
 
+from features.build import read_parts
 from features.definitions import NAMES
 from models.scam.data import Reports, days, run_end_ts
 from scamsim.population import AGE_BANDS
@@ -56,7 +57,7 @@ def score_window(
     """Score every scored payment of `months` with each model (keeps a random sample of rows'
     features, `keep_x` of them, for explanations)."""
     reports, end = Reports.load(folder), run_end_ts(folder)
-    truth = pq.read_table(folder / "truth" / "scored.parquet").to_pydict()
+    truth = {k: v.tolist() for k, v in read_parts(folder / "truth", "scored").items()}
     t_ids = np.array(truth["event_id"], dtype=np.int64)
     order = np.argsort(t_ids)
     t_ids, t_kind, t_case = (
