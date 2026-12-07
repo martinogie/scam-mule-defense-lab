@@ -100,6 +100,11 @@ def uneven_amounts(
     if cents.min() < 100:  # tiny totals: fall back to an even split
         cents = np.full(m, rest // m, dtype=np.int64)
         cents[-1] += rest - int(cents.sum())
+    if test_payment and test <= 0:
+        # Long, steep cases leave the test payment under a cent: make it $1 (or half the smallest
+        # payment) taken from the largest. No random draws, so other cases stay exactly the same.
+        test = min(100, int(cents.min()) // 2)
+        cents[int(np.argmax(cents))] -= test
     out: list[int] = ([test] if test_payment else []) + [int(c) for c in cents]
     return out
 

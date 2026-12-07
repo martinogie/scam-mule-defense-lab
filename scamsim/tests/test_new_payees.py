@@ -74,6 +74,19 @@ def test_escalation_keeps_the_total_and_is_not_neat() -> None:
     assert sum(uneven_amounts(300, 3, 1.0, False, rng)) == 300  # tiny totals still add up
 
 
+def test_no_payment_is_ever_zero() -> None:
+    """Regression (20-seed run, seed 20261137): long, steep cases once gave a $0 test payment."""
+    rng = np.random.default_rng(5)
+    for _ in range(50_000):
+        total = int(np.exp(rng.uniform(np.log(1_000), np.log(5e7))))  # losses start at $10
+        n = int(rng.integers(1, 25))
+        growth, test = float(rng.uniform(1.0, 2.5)), bool(rng.random() < 0.5)
+        amounts = uneven_amounts(total, n, growth, test, rng)
+        assert min(amounts) > 0
+        assert sum(amounts) == total
+        assert len(amounts) == n
+
+
 def test_the_new_payee_figures_from_a_dev_run() -> None:
     """Structure only (a short dev run, not the approved values): both figures are measured."""
     import scamsim.agents  # noqa: F401 - registers the built-in plug-ins
