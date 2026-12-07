@@ -482,3 +482,18 @@ targets:
      description: "Share of scam payments where the payee details were pasted (also mules and takeover criminals)",
      reason: "Scammers send account details by text or email for victims to copy; mules and criminals paste theirs too.",
      source: Assumption (approved by Martins), source_date: 2026-12-02}
+
+  # --- Genuine new payees (Phase 2 correction; approved by Martins 7 Dec 2026) ----------------------------------
+  # The Phase 3 diagnosis found genuine first payments too easy to tell from scams: a friend at another bank
+  # had a median of 17 earlier payers here, and genuine large first payments were almost never wires or
+  # instant. Both measured on PERSONAL customers' genuine first payments, after a 60-day warm-up.
+  - {id: genuine_first_payee_elsewhere_low_fan_in_share, group: new_payees, kind: assumption, unit: share,
+     value: 0.5, tolerance: {range: [0.40, 0.75]}, status: approved,
+     description: "Of personal customers' genuine first payments to a person at another bank, the share whose payee had 2 or fewer earlier distinct payers among this bank's accounts",
+     reason: "A friend, private seller or landlord at another bank is usually paid by one or two of a bank's customers, not dozens; a few popular payees (sellers, organisers) are paid by many.",
+     source: Assumption (approved by Martins; no published figure), source_date: 2026-12-07}
+  - {id: genuine_first_payment_2k_fast_share, group: new_payees, kind: assumption, unit: share,
+     value: 0.30, tolerance: {range: [0.15, 0.50]}, status: approved,
+     description: "Of personal customers' genuine first payments of $2,000 or more, the share sent by wire or an instant rail (P2P, RTP, FedNow)",
+     reason: "Large first payments (trades, deposits, car sales, tuition, homes) go mostly by ACH or check, a real minority by wire or instant: a fast large first payment is no proof of a scam.",
+     source: Assumption (approved by Martins; no published figure), source_date: 2026-12-07}

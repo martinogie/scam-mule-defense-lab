@@ -128,10 +128,24 @@ def training_sample(
 ) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.int64], npt.NDArray[np.float64], int]:
     """Every reported (mature) payment plus a random share of the rest, with weights that undo
     the sampling. Returns features, labels, weights and how many rows were read."""
+    x, y, w, total, _ = training_sample_by_month(folder, months, negative_share, seed)
+    return x, y, w, total
+
+
+def training_sample_by_month(
+    folder: Path, months: range, negative_share: float = 0.02, seed: int = 0
+) -> tuple[
+    npt.NDArray[np.float64],
+    npt.NDArray[np.int64],
+    npt.NDArray[np.float64],
+    int,
+    npt.NDArray[np.int64],
+]:
+    """training_sample, plus each row's calendar month (for the label-shuffle leakage check)."""
     reports = Reports.load(folder)
     end = run_end_ts(folder)
     rng = np.random.default_rng(seed)
-    xs, ys, ws, total = [], [], [], 0
+    xs, ys, ws, ms, total = [], [], [], [], 0
     for t in days(folder, months, reports, end):
         m = t["mature"]
         total += int(m.sum())
@@ -139,4 +153,5 @@ def training_sample(
         xs.append(np.column_stack([t[n][keep] for n in NAMES]))
         ys.append(t["label"][keep].astype(np.int64))
         ws.append(np.where(t["label"][keep], 1.0, 1.0 / negative_share))
-    return np.concatenate(xs), np.concatenate(ys), np.concatenate(ws), total
+        ms.append(t["month"][keep])
+    return np.concatenate(xs), np.concatenate(ys), np.concatenate(ws), total, np.concatenate(ms)

@@ -430,6 +430,13 @@ def assign_staff(
 # --- Accounts at other banks ----------------------------------------------------------------------
 
 
+# People at other banks per customer here. Each customer's friends, family, own accounts elsewhere
+# and new payees are mostly their own people, so a person at another bank is paid by one or two of
+# this bank's customers, not by dozens (Phase 2 correction, 7 Dec 2026: with a quarter of a person
+# per customer, a genuine friend elsewhere had a median of 17 earlier payers here, a giveaway).
+PEOPLE_ELSEWHERE_PER_CUSTOMER = 3
+
+
 def outside_counts(customers: int, businesses: int) -> dict[AccountKind, int]:
     """How many accounts at other banks of each role the simulated bank's customers deal with."""
     return {
@@ -437,7 +444,7 @@ def outside_counts(customers: int, businesses: int) -> dict[AccountKind, int]:
         AccountKind.MERCHANT: max(100, customers // 50),
         AccountKind.EMPLOYER: max(50, customers // 100),
         AccountKind.SUPPLIER: max(50, businesses // 2),
-        AccountKind.PERSON_ELSEWHERE: max(500, customers // 4),
+        AccountKind.PERSON_ELSEWHERE: max(500, customers * PEOPLE_ELSEWHERE_PER_CUSTOMER),
         AccountKind.GOVERNMENT: 3,  # Social Security, a state pension fund, a federal pension
     }
 

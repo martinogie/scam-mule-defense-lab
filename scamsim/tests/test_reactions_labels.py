@@ -226,8 +226,11 @@ def test_about_half_of_victims_will_report_and_some_call_it_unauthorised(
     delay = s.report_delay / DAY
     by = {i: float(np.median(delay[c.type == i])) for i in np.unique(c.type).tolist()}
     romance = next(i for i, t in enumerate(TYPES) if t.id == "romance")
-    if romance in by:
-        assert by[romance] > 30  # romance victims take months to realise
+    n_romance = int((c.type == romance).sum())
+    if n_romance:
+        # Romance victims take months to realise (setting: median 45 days, log-normal spread 1.0).
+        # The median of a small run's few cases is noisy: allow four standard errors (log scale).
+        assert by[romance] > 45 * np.exp(-4 * 1.25 / np.sqrt(n_romance))
 
 
 # --- Genuine customers' wrong disputes -----------------------------------------------------------

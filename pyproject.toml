@@ -102,6 +102,7 @@ select = [
 "models/scam/evaluate.py" = ["E501"]
 "models/scam/report.py" = ["E501"]
 "models/scam/diagnose.py" = ["E501"]
+"scamsim/correction_checks.py" = ["E501"]
 
 # --- mypy: type checks ------------------------------------------------------------------------
 [tool.mypy]

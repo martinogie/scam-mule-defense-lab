@@ -23,7 +23,7 @@ import numpy as np
 import numpy.typing as npt
 
 from features.definitions import MEANING, NAMES
-from models.scam.data import TEST, TRAIN, TUNE, training_sample
+from models.scam.data import TEST, TRAIN, TUNE, training_sample, training_sample_by_month
 from models.scam.evaluate import BUDGETS, Window, auc, measure, score_window
 from models.scam.train import Boosted, Calibrated, Logistic, linear_inputs, load, save
 from scamsim.population import AGE_BANDS
@@ -251,12 +251,13 @@ def example_reasons(features: Path, models: Path, n: int = 5) -> list[str]:
 
 def cmd_leakage(features: Path) -> list[str]:
     """Shuffling the labels within each month must leave nothing to learn (AUC near 0.5)."""
-    x, y, wt, _ = training_sample(features, TRAIN)
+    x, y, wt, _, month = training_sample_by_month(features, TRAIN)
     rng = np.random.default_rng(3)
-    # shuffle labels within blocks of the sample (the sample is in time order, month by month)
+    # Shuffle labels within each calendar month, so no time trend survives (7 Dec 2026: equal-sized
+    # blocks that cut across months let a little trend through and gave AUC 0.617, not ~0.5).
     y_shuffled = y.copy()
-    blocks = np.array_split(np.arange(len(y)), 14)
-    for b in blocks:
+    for m in np.unique(month):
+        b = np.flatnonzero(month == m)
         y_shuffled[b] = rng.permutation(y[b])
     shuffled = Boosted.fit(x, y_shuffled, wt)
     real = (
@@ -269,7 +270,7 @@ def cmd_leakage(features: Path) -> list[str]:
 
     t = check()
     return [
-        "1. **Labels shuffled** within each month of the training sample (full size): tune-month AUC "
+        "1. **Labels shuffled** within each calendar month of the training sample (full size): tune-month AUC "
         f"{auc(w, 'labels shuffled'):.3f}, against {auc(w, 'real'):.3f} with the real labels. Near 0.5 means the "
         "model can't learn anything from row order or identifiers.",
         "2. **Time shuffled** (dev size, 12 months; each account's event times shuffled among its own events, "

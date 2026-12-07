@@ -139,9 +139,12 @@ def test_house_deposits_are_large_first_time_wires(month: dict[str, Any]) -> Non
         for a, b, t in zip(e.account_id, e.counterparty_id, e.event_type, strict=True)
         if t == EventType.NEW_PAYEE
     }
+    # Customers wire only to someone they added as a new payee (house deposits, and since the
+    # Phase 2 correction some large first payments to trades, sellers and firms), never small sums.
     for k in house:
         assert (int(e.account_id[k]), int(e.counterparty_id[k])) in new_payee
-        assert e.amount_cents[k] > 500_000  # over $5,000
+        assert e.amount_cents[k] >= 50_000  # $500 or more
+    assert max(int(e.amount_cents[k]) for k in house) > 500_000  # some over $5,000
 
 
 def test_figures_are_nan_with_no_payments() -> None:
@@ -174,8 +177,10 @@ def test_genuine_first_payments_follow_new_payees_over_minutes_hours_and_days(
         for k in np.flatnonzero(e.event_type == EventType.NEW_PAYEE):
             added[(int(e.account_id[k]), int(e.counterparty_id[k]))] = int(e.ts[k])
         payers = {a for a, _ in added}
+        # Instant rails only: ACH, wires and checks wait for business hours (Phase 2 correction).
+        instant = np.isin(e.rail, [Rail.P2P, Rail.RTP, Rail.FEDNOW])
         for k in np.flatnonzero(
-            (e.event_type == EventType.PAYMENT) & np.isin(e.account_id, list(payers))
+            (e.event_type == EventType.PAYMENT) & instant & np.isin(e.account_id, list(payers))
         ):
             t0 = added.pop((int(e.account_id[k]), int(e.counterparty_id[k])), None)
             if t0 is not None:
