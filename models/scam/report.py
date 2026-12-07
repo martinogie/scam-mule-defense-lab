@@ -249,7 +249,7 @@ def example_reasons(features: Path, models: Path, n: int = 5) -> list[str]:
     ]
 
 
-def cmd_leakage(features: Path) -> list[str]:
+def cmd_leakage(features: Path, models: Path = MODELS) -> list[str]:
     """Shuffling the labels within each month must leave nothing to learn (AUC near 0.5)."""
     x, y, wt, _, month = training_sample_by_month(features, TRAIN)
     rng = np.random.default_rng(3)
@@ -261,8 +261,8 @@ def cmd_leakage(features: Path) -> list[str]:
         y_shuffled[b] = rng.permutation(y[b])
     shuffled = Boosted.fit(x, y_shuffled, wt)
     real = (
-        load(MODELS / "lightgbm.joblib")
-        if (MODELS / "lightgbm.joblib").exists()
+        load(models / "lightgbm.joblib")
+        if (models / "lightgbm.joblib").exists()
         else Boosted.fit(x, y, wt)
     )
     w = score_window(features, range(15, 16), {"real": real, "labels shuffled": shuffled})
@@ -340,7 +340,7 @@ def main(argv: list[str] | None = None) -> int:
             lines,
         )
     else:
-        lines = cmd_leakage(args.features)
+        lines = cmd_leakage(args.features, args.models)
         write(args.reviews / "phase3_leakage_checks.md", "Phase 3 step 4: leakage checks", lines)
     print("\n".join(lines))
     return 0
