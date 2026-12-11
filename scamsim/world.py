@@ -178,6 +178,11 @@ class Accounts:
             raise KeyError("an account number that was never opened")
         return rows
 
+    def number(self, ids: Int64Array) -> Int64Array:
+        """A small number per account (the order it was opened in): stable for the whole run, so
+        pairs of accounts can be packed into one int64 (scamsim.payees)."""
+        return self._rows(np.asarray(ids, dtype=np.int64))
+
     def exists(self, ids: Int64Array) -> npt.NDArray[np.bool_]:
         return self._find(ids)[1]
 

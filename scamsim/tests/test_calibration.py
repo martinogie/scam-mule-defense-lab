@@ -37,7 +37,7 @@ def test_the_file_covers_mix_amounts_ages_rails_and_assumptions() -> None:
         "population",
     }
     assert "aml" not in groups  # AML belongs to the AML Lab (ADR 0006)
-    assert len(TARGETS.of_kind("assumption")) == 36
+    assert len(TARGETS.of_kind("assumption")) == 39
     assert len(TARGETS.of_kind("ranking")) == 1
 
 
@@ -349,7 +349,7 @@ def test_command_line(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert cal.main([]) == 0
-    assert "84 targets OK" in capsys.readouterr().out
+    assert "87 targets OK" in capsys.readouterr().out
     fake_clean_data(tmp_path / "data")
     matching = _targets_matching(tmp_path / "data", tmp_path)
     off = _targets_matching(tmp_path / "data", tmp_path, nudge="frps_average_check")

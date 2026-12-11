@@ -57,6 +57,11 @@ SCAM_PAYEE_GAPS = (
     (0.15, HOUR, 6 * HOUR),
     (0.10, 24 * HOUR, 3 * 24 * HOUR),
 )
+# Timing fix (approved 11 Dec 2026): in long scams (grooming of a month or more: investment,
+# romance, invoice redirection) the victim sometimes sets up the "platform" or "partner" payee
+# during the grooming, a week or more before the first payment.
+LONG_SETUP_SHARE = 0.06
+LONG_SETUP_DAYS = (7, 30)
 
 
 # Escalation is not neat (Phase 2 correction, 7 Dec 2026): within a case, payments grow on the
@@ -322,6 +327,8 @@ def plan(
                 # Usually added minutes before (the victim is coached on the phone), sometimes
                 # hours or days before, during grooming; never before the first contact.
                 gap = int(draw_gaps(rng, 1, SCAM_PAYEE_GAPS)[0])
+                if t.grooming_days[1] >= 30 and rng.random() < LONG_SETUP_SHARE:
+                    gap = int(rng.uniform(*LONG_SETUP_DAYS) * DAY)
                 new_ts = max(ts - gap, contact_ts)
                 add(new_ts, EventType.NEW_PAYEE, int(victim[k]), payee, 0, -1, k)
                 seen.add(payee)

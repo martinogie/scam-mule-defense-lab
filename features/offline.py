@@ -92,7 +92,15 @@ def compute(events: Table, accounts: Accounts, start: date) -> Table:
     found = last_add >= 0
     added_at[found] = add_keys[last_add[found]] % SHIFT
     has_added = last_add >= 0
-    since = np.where(has_added, np.minimum(t - added_at, ADDED_CAP), -1).astype(np.float64)
+    preset = np.zeros(n, dtype=bool)
+    if accounts.preset and n:
+        # Payees set up before the history starts count as added long ago (at the cap).
+        known = np.array(sorted(accounts.preset), dtype=np.int64)
+        pp, _ = _group(np.concatenate([payer, known[:, 0]]), np.concatenate([payee, known[:, 1]]))
+        preset = np.isin(pp[:n], pp[n:])
+    since = np.where(
+        has_added, np.minimum(t - added_at, ADDED_CAP), np.where(preset, ADDED_CAP, -1)
+    ).astype(np.float64)
     new_24h = has_added & (t - added_at <= NEW_PAYEE_WINDOW)
 
     # Earlier scored payments to the same payee: count and the last amount.

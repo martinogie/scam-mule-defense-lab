@@ -497,3 +497,18 @@ targets:
      description: "Of personal customers' genuine first payments of $2,000 or more, the share sent by wire or an instant rail (P2P, RTP, FedNow)",
      reason: "Large first payments (trades, deposits, car sales, tuition, homes) go mostly by ACH or check, a real minority by wire or instant: a fast large first payment is no proof of a scam.",
      source: Assumption (approved by Martins; no published figure), source_date: 2026-12-07}
+  - {id: genuine_first_payee_added_over_24h_share, group: payee_timing, kind: assumption, unit: share,
+     value: 0.25, tolerance: {range: [0.15, 0.40]}, status: approved,
+     description: "Of personal customers' genuine first electronic payments to a payee they added during the run, the share added more than 24 hours before",
+     reason: "Many people set up a payee ahead of paying it (a landlord before rent is due, a tradesperson before the job), so a payee added minutes before is no proof of a scam.",
+     source: Assumption (approved by Martins; no published figure), source_date: 2026-12-11}
+  - {id: genuine_first_payee_added_7d_share, group: payee_timing, kind: assumption, unit: share,
+     value: 0.08, tolerance: {range: [0.03, 0.15]}, status: approved,
+     description: "Of personal customers' genuine first electronic payments to a payee they added during the run, the share added 7 days or more before",
+     reason: "A minority set up a payee a week or more ahead (rent, deposits, planned purchases); before this fix no genuine payee was ever added that early.",
+     source: Assumption (approved by Martins; no published figure), source_date: 2026-12-11}
+  - {id: scam_first_payee_added_over_24h_share, group: payee_timing, kind: assumption, unit: share,
+     value: 0.08, tolerance: {range: [0.04, 0.15]}, status: approved,
+     description: "Of scam victims' first payments to a payee they added, the share added more than 24 hours before",
+     reason: "Most victims are coached to add and pay at once, but in long scams (investment, romance, invoice redirection) the payee is sometimes set up days or weeks earlier.",
+     source: Assumption (approved by Martins; no published figure), source_date: 2026-12-11}

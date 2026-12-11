@@ -14,7 +14,7 @@ import pytest
 
 import scamsim.agents  # noqa: F401 - registers the built-in plug-ins
 from features.build import FeatureSink, bank_accounts, concat, main
-from features.definitions import FEATURES, NAMES, ROW_COLUMNS
+from features.definitions import ADDED_CAP, FEATURES, NAMES, ROW_COLUMNS
 from features.offline import compute
 from features.online import Accounts, OnlineFeatures
 from scamsim.config import load_config
@@ -134,6 +134,27 @@ def test_hand_built_story_gives_the_expected_features() -> None:
         assert f["payer_account_age_days"].tolist() == [50, 100, 100, 100, 100]
         assert f["payee_at_bank"].tolist() == [0, 0, 0, 0, 0]
         assert f["weekend"].tolist() == [0, 0, 0, 0, 0]  # 6 Jan 2025 was a Monday
+
+
+def test_payees_set_up_before_the_run_count_as_added_long_ago() -> None:
+    """Timing fix (11 Dec 2026): a payee on file from before the history starts reads as added at
+    the cap, not "never added"; a payee added during the run still reads its real gap."""
+    pay, new, p2p = int(EventType.PAYMENT), int(EventType.NEW_PAYEE), int(Rail.P2P)
+    e = _events(
+        [
+            (100, pay, 1, 7, 5_000, p2p, -1),  # set up before the run
+            (200, pay, 1, 8, 5_000, p2p, -1),  # never set up (e.g. not on file)
+            (300, new, 1, 7, 0, -1, -1),  # set up again during the run
+            (900, pay, 1, 7, 5_000, p2p, -1),
+        ]
+    )
+    accounts = Accounts({1: 0}, frozenset({(1, 7)}))
+    for f in (
+        compute(e, accounts, date(2025, 1, 6)),
+        OnlineFeatures(accounts, date(2025, 1, 6)).day(e),
+    ):
+        assert f["secs_since_payee_added"].tolist() == [ADDED_CAP, -1, 600]
+        assert f["payee_new_24h"].tolist() == [0, 0, 1]
 
 
 def test_only_our_customers_non_card_payments_are_scored() -> None:

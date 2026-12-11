@@ -106,6 +106,10 @@ class Settings:
     organiser_events_per_year: float = 0.02  # collecting for a trip, a gift, a team
     organiser_payers: tuple[int, int] = (8, 40)
     local_business_p2p: float = 0.12  # of payments to local businesses, made by P2P
+    # Of those P2P payments, the share to a local business the customer already uses (one of their
+    # usual payees, set up long ago); the rest go to a new one, set up on the spot (timing fix,
+    # 11 Dec 2026: people pay the same hairdresser or cleaner by P2P again and again).
+    local_p2p_usual: float = 0.8
     # Wrong disputes (genuine payments reported as fraud: forgotten purchases, a family member's
     # spending, "friendly fraud"). A model setting: no published rate is loaded.
     wrong_disputes_per_year: float = field(  # per customer (calibration_targets.yaml)
@@ -141,11 +145,14 @@ def times(rng: np.random.Generator, n: int, profile: FloatArray, day_start: int)
 # (share, shortest, longest) bands in seconds; within a band the gap is spread evenly on a log
 # scale. Genuine customers mostly pay at once too, so the gap overlaps with scams (whose victims are
 # usually coached to pay at once, but not always): it is a weak signal, not a giveaway.
+# Timing fix (approved 11 Dec 2026): some people add a payee a week or more before paying it (a
+# landlord before the rent is due, a tradesperson before the job is done).
 GENUINE_PAYEE_GAPS = (
-    (0.55, 60, 15 * 60),
-    (0.12, 15 * 60, HOUR),
-    (0.18, HOUR, 8 * HOUR),
-    (0.15, 24 * HOUR, 5 * 24 * HOUR),
+    (0.45, 60, 15 * 60),
+    (0.10, 15 * 60, HOUR),
+    (0.17, HOUR, 8 * HOUR),
+    (0.17, 24 * HOUR, 7 * 24 * HOUR),
+    (0.11, 7 * 24 * HOUR, 30 * 24 * HOUR),
 )
 HOUSE_DEPOSIT_GAPS = ((0.4, 10 * 60, HOUR), (0.6, 24 * HOUR, 7 * 24 * HOUR))
 
@@ -454,6 +461,11 @@ class CustomerBehaviour:
         np.cumsum(np.bincount(owner[is_friend], minlength=n), out=self.friend_owner_start[1:])
         self.friends = c.payee_id[is_friend]
         self.friend_rate = s.friend_transfers_per_month * rng.lognormal(0, 0.6, size=n) / 30
+        # Usual local businesses (paid by P2P now and then), packed like the friends above.
+        is_biz = c.payee_kind == AccountKind.BUSINESS
+        self.usual_biz_start = np.zeros(n + 1, dtype=np.int64)
+        np.cumsum(np.bincount(owner[is_biz], minlength=n), out=self.usual_biz_start[1:])
+        self.usual_biz = c.payee_id[is_biz]
         self.own_elsewhere = rng.choice(pools[AccountKind.PERSON_ELSEWHERE], size=n)
         self.mover = rng.random(n) < 0.4
         self.check_rate = np.array(s.consumer_checks_per_month)[band] / 21
@@ -491,6 +503,25 @@ class CustomerBehaviour:
         self.organisers: set[int] = set()  # accounts that have collected for a group event
         # Wrong disputes waiting to be filed: (when, account, payee, cents, rail, claim).
         self.disputes: list[tuple[int, int, int, int, int, int]] = []
+
+    def preset_payees(self) -> tuple[Int64Array, Int64Array]:
+        """(payer, payee) pairs set up before the run (scamsim.payees): usual payees other than
+        billers (bills are direct debits), the customer's own account elsewhere, and a tenant's
+        landlord here. Only customers already at the bank on day 0. No random draws."""
+        c, n = self.c, len(self.c)
+        day0 = c.opened_day <= 0
+        owner = np.repeat(np.arange(n), np.diff(c.payee_start))
+        keep = (c.payee_kind != AccountKind.BILLER) & day0[owner]
+        rows0 = np.flatnonzero(day0)
+        tenant = self.rent_payer - self.base  # tenants who bank here (customer accounts in order)
+        here = (tenant >= 0) & (tenant < n)
+        here[here] = day0[tenant[here]]
+        payer = np.concatenate([c.account[owner[keep]], c.account[rows0], self.rent_payer[here]])
+        payee = np.concatenate(
+            [c.payee_id[keep], self.own_elsewhere[rows0], c.account[self.rent_payee[here]]]
+        )
+        ok = payer != payee
+        return payer[ok].astype(np.int64), payee[ok].astype(np.int64)
 
     def exclude_from_salary(self, accounts: Int64Array) -> None:
         """Customers paid by a small business here (its payroll) get no outside salary."""
@@ -534,6 +565,16 @@ class CustomerBehaviour:
             Rail.P2P,
             np.where(credit, Rail.CREDIT_CARD, Rail.CARD),
         )
+        p2p = np.flatnonzero(card_rail == Rail.P2P)
+        if len(p2p):  # mostly a local business they already use
+            who = payer_rows[p2p]
+            have = self.usual_biz_start[who + 1] - self.usual_biz_start[who]
+            usual = (rng.random(len(p2p)) < s.local_p2p_usual) & (have > 0)
+            pick = self.usual_biz_start[who[usual]] + (
+                rng.random(int(usual.sum())) * have[usual]
+            ).astype(np.int64)
+            payee = np.asarray(payee).copy()
+            payee[p2p[usual]] = self.usual_biz[pick]
         out.add(
             times(rng, k, CARD_HOURS, start),
             EventType.PAYMENT,
@@ -905,6 +946,23 @@ class BusinessBehaviour:
         gov = pools.get(AccountKind.GOVERNMENT, np.empty(0, np.int64))
         self.tax_payee = int(gov[0]) if len(gov) else -1
         self.staff_open: npt.NDArray[np.bool_] | None = None
+
+    def preset_payees(self) -> tuple[Int64Array, Int64Array]:
+        """(payer, payee) pairs set up before the run (scamsim.payees): usual suppliers, staff
+        and the tax office, for businesses open on day 0. No random draws."""
+        b = self.b
+        day0 = b.opened_day <= 0
+        sup = day0[self.sup_owner]
+        st = day0[self.staff_owner]
+        tax = np.flatnonzero(day0) if self.tax_payee >= 0 else np.empty(0, dtype=np.int64)
+        payer = np.concatenate(
+            [b.account[self.sup_owner[sup]], b.account[self.staff_owner[st]], b.account[tax]]
+        )
+        payee = np.concatenate(
+            [self.sup_payee[sup], b.staff_id[st], np.full(len(tax), self.tax_payee)]
+        )
+        ok = payer != payee
+        return payer[ok].astype(np.int64), payee[ok].astype(np.int64)
 
     def day(
         self, day: int, d: date, rng: np.random.Generator, staff_open: npt.NDArray[np.bool_]

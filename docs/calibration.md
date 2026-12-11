@@ -1,7 +1,7 @@
 # Calibration: which real figures the simulator must match
 
 The targets live in [`scamsim/calibration_targets.yaml`](../scamsim/calibration_targets.yaml):
-84 of them (47 published, 1 ranking, 36 assumptions, all approved). Each has a value, a tolerance, a source and
+87 of them (47 published, 1 ranking, 39 assumptions, all approved). Each has a value, a tolerance, a source and
 a date. In Phase 2 every target becomes a CI test of the simulator's output; in Phase 1 a CI test
 checks that every target is complete (`scamsim/tests/test_calibration.py`).
 
@@ -150,6 +150,24 @@ first payments to a payee, after a 60-day warm-up (at the start of a run every p
 |---|---|---|---|
 | `genuine_first_payee_elsewhere_low_fan_in_share` | 50% | 40%-75% | A friend, private seller or landlord at another bank is usually paid by one or two of a bank's customers; a few popular payees are paid by many. Share of first payments to a person elsewhere whose payee had 2 or fewer earlier payers here. |
 | `genuine_first_payment_2k_fast_share` | 30% | 15%-50% | Large first payments go mostly by ACH or check, but a real minority by wire or instant payment, so a fast large first payment is no proof of a scam. Share of first payments of $2,000+ by wire, P2P, RTP or FedNow. |
+
+### Payee timing (timing fix): approved by Martins (11 Dec 2026)
+
+Added after the new-payee timing check (`docs/reviews/phase3_payee_timing.md`) found the timing too
+clean: payees from before the run had no "added" date, and no payee was ever added a week or more
+before it was paid. Payees set up before the run now carry a setup record (the bank sees them as
+"added long ago"); any other genuine electronic payment to a payee not yet set up gets a setup
+record minutes before (`scamsim/payees.py`). Checks and direct debits need none.
+
+| Target | Value | Range | Reason |
+|---|---|---|---|
+| `genuine_first_payee_added_over_24h_share` | 25% | 15%-40% | Many people set up a payee ahead of paying it (a landlord before rent is due, a tradesperson before the job). Personal customers' genuine first electronic payments to a payee added during the run, after the 60-day warm-up. |
+| `genuine_first_payee_added_7d_share` | 8% | 3%-15% | A minority set up a payee a week or more ahead. Same payments as above. |
+| `scam_first_payee_added_over_24h_share` | 8% | 4%-15% | Most victims are coached to add and pay at once; in long scams the payee is sometimes set up days or weeks earlier. |
+
+**Structural check:** every genuine electronic payment (ACH, wire, P2P, RTP, FedNow; not checks or
+direct debits to billers) by the bank's customers or businesses has a setup record. A full
+calibration run stops if any does not; a dev run checks it in CI (`scamsim/tests/test_payee_setup.py`).
 
 ## How the targets are checked (Martins' decision, 1 Dec 2026, for Phase 2 step 8)
 
