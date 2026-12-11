@@ -157,7 +157,11 @@ Added after the new-payee timing check (`docs/reviews/phase3_payee_timing.md`) f
 clean: payees from before the run had no "added" date, and no payee was ever added a week or more
 before it was paid. Payees set up before the run now carry a setup record (the bank sees them as
 "added long ago"); any other genuine electronic payment to a payee not yet set up gets a setup
-record minutes before (`scamsim/payees.py`). Checks and direct debits need none.
+record minutes before (`scamsim/payees.py`). Checks and direct debits need none. P2P payments to
+local businesses now go mostly (80%) to a business the customer already uses (one of their usual
+payees), not a random one each time (approved by Martins, 11 Dec 2026: people pay the same
+hairdresser or cleaner again and again); without this, payees set up on the spot swamped the
+"added more than 24 hours before" share.
 
 | Target | Value | Range | Reason |
 |---|---|---|---|
