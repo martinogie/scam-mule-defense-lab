@@ -330,6 +330,7 @@ class ScammersPlugin(Plugin):
         ] or [rail]
         new_rail = int(rng.choice(rails))
         parts = int(rng.integers(2, 4))
+        parts = max(1, min(parts, cents))  # never split into payments of no money
         when = waking(ts + int(rng.uniform(1, 24) * HOUR))
         if RULES[Rail(new_rail)].business_days_only:
             when = business_hours(when, ctx.date, ctx.day)

@@ -1,12 +1,12 @@
 # Phase 2 step 8: tail-driven targets on 20 seeds
 
-`uv run python -m scamsim.calibrate --size full --seeds 20 --tail-only --on-pc` (run on Martins' PC, 2 Dec 2026, no output files): 24 months, 200,000 customers, seeds [20261129, 20261130, 20261131, 20261132, 20261133, 20261134, 20261135, 20261136, 20261137, 20261138, 20261139, 20261140, 20261141, 20261142, 20261143, 20261144, 20261145, 20261146, 20261147, 20261148].
+`uv run python -m scamsim.calibrate --size full --seeds 20 --tail-only`: 24 months, 200,000 customers, seeds [20261129, 20261130, 20261131, 20261132, 20261133, 20261134, 20261135, 20261136, 20261137, 20261138, 20261139, 20261140, 20261141, 20261142, 20261143, 20261144, 20261145, 20261146, 20261147, 20261148].
 **Result: 18 of 18 simulated targets within tolerance on the average.**
 
 All figures come from the **calibrated simulation**. Each target is judged by the **average**
 across seeds (Martins' rule, 1 Dec 2026; tail-driven targets on 20 seeds, rule of 2 Dec 2026);
-the min-max across seeds is shown as a range. The 5-seed report (phase2_calibration_5seeds.md) is kept as it is.
-Tolerances are the approved ones, never widened. Run time per seed: 7.1 min, 5.6 min, 5.6 min, 5.8 min, 5.7 min, 5.7 min, 5.7 min, 5.7 min, 5.7 min, 5.6 min, 5.7 min, 5.6 min, 5.7 min, 5.6 min, 5.6 min, 5.6 min, 5.7 min, 5.6 min, 5.6 min, 5.6 min.
+the min-max across seeds is shown as a range.
+Tolerances are the approved ones, never widened. Run time per seed: 55.2 min, 56.6 min, 57.9 min, 57.0 min, 45.1 min, 58.2 min, 57.1 min, 61.1 min, 24.2 min, 49.8 min, 30.5 min, 42.7 min, 36.0 min, 50.7 min, 27.4 min, 47.3 min, 53.1 min, 42.4 min, 52.1 min, 34.2 min.
 
 | target | kind | target value | tolerance | average | min - max | judged |
 |---|---|---|---|---|---|---|
@@ -26,8 +26,8 @@ Tolerances are the approved ones, never widened. Run time per seed: 7.1 min, 5.6
 | ic3_60plus_share_lost_over_100k | published | 0.0618 | 0.0418 - 0.0818 | 0.08002 | 0.0621 - 0.1035 | OK |
 | ftc_business_to_government_impersonation_ratio | published | 1.087 | 0.8696 - 1.3044 | 0.9956 | 0.4923 - 1.488 | OK |
 | ftc_bank_impersonation_largest_business_share | ranking | bank first | | | | OK |
-| frps_average_ach | published | 2622 | 2097.6 - 3146.4 | 2315 | 2278 - 2372 | OK |
-| frps_average_check | published | 2653 | 2122.4 - 3183.6 | 2268 | 2242 - 2298 | OK |
+| frps_average_ach | published | 2622 | 2097.6 - 3146.4 | 2320 | 2283 - 2376 | OK |
+| frps_average_check | published | 2653 | 2122.4 - 3183.6 | 2305 | 2282 - 2327 | OK |
 
 ## Warning experiment: eligible scam cases per arm (Phase 4 sample size)
 
@@ -37,33 +37,25 @@ Need: about 275 scam cases per arm.
 
 | seed | arm A | arm B | arm C | smallest arm | total cases | warned payments |
 |---|---|---|---|---|---|---|
-| 20261129 | 327 | 312 | 370 | 312 | 1,009 | 1,549 |
-| 20261130 | 346 | 320 | 303 | 303 | 969 | 1,455 |
-| 20261131 | 351 | 335 | 308 | 308 | 994 | 1,505 |
-| 20261132 | 340 | 346 | 328 | 328 | 1,014 | 1,544 |
-| 20261133 | 359 | 345 | 323 | 323 | 1,027 | 1,542 |
-| 20261134 | 333 | 337 | 327 | 327 | 997 | 1,501 |
-| 20261135 | 290 | 341 | 304 | 290 | 935 | 1,428 |
-| 20261136 | 349 | 340 | 305 | 305 | 994 | 1,475 |
-| 20261137 | 357 | 391 | 307 | 307 | 1,055 | 1,634 |
-| 20261138 | 300 | 348 | 305 | 300 | 953 | 1,433 |
-| 20261139 | 331 | 330 | 329 | 329 | 990 | 1,483 |
-| 20261140 | 340 | 357 | 351 | 340 | 1,048 | 1,607 |
-| 20261141 | 323 | 318 | 335 | 318 | 976 | 1,479 |
-| 20261142 | 340 | 310 | 334 | 310 | 984 | 1,465 |
-| 20261143 | 337 | 359 | 319 | 319 | 1,015 | 1,526 |
-| 20261144 | 371 | 313 | 336 | 313 | 1,020 | 1,593 |
-| 20261145 | 338 | 346 | 335 | 335 | 1,019 | 1,535 |
-| 20261146 | 344 | 314 | 317 | 314 | 975 | 1,494 |
-| 20261147 | 334 | 346 | 319 | 319 | 999 | 1,542 |
-| 20261148 | 335 | 355 | 337 | 335 | 1,027 | 1,594 |
+| 20261129 | 337 | 316 | 366 | 316 | 1,019 | 1,549 |
+| 20261130 | 361 | 311 | 304 | 304 | 976 | 1,480 |
+| 20261131 | 341 | 315 | 316 | 315 | 972 | 1,437 |
+| 20261132 | 335 | 357 | 347 | 335 | 1,039 | 1,536 |
+| 20261133 | 359 | 346 | 296 | 296 | 1,001 | 1,511 |
+| 20261134 | 333 | 353 | 334 | 333 | 1,020 | 1,527 |
+| 20261135 | 300 | 340 | 324 | 300 | 964 | 1,454 |
+| 20261136 | 357 | 320 | 318 | 318 | 995 | 1,487 |
+| 20261137 | 363 | 361 | 283 | 283 | 1,007 | 1,496 |
+| 20261138 | 311 | 364 | 314 | 311 | 989 | 1,466 |
+| 20261139 | 342 | 345 | 341 | 341 | 1,028 | 1,585 |
+| 20261140 | 327 | 338 | 350 | 327 | 1,015 | 1,528 |
+| 20261141 | 328 | 320 | 346 | 320 | 994 | 1,468 |
+| 20261142 | 329 | 294 | 316 | 294 | 939 | 1,367 |
+| 20261143 | 313 | 335 | 325 | 313 | 973 | 1,446 |
+| 20261144 | 387 | 337 | 333 | 333 | 1,057 | 1,549 |
+| 20261145 | 323 | 335 | 341 | 323 | 999 | 1,481 |
+| 20261146 | 350 | 345 | 312 | 312 | 1,007 | 1,537 |
+| 20261147 | 356 | 299 | 312 | 299 | 967 | 1,472 |
+| 20261148 | 370 | 328 | 368 | 328 | 1,066 | 1,624 |
 
-Smallest arm across seeds: 290 - 340 cases (need about 275).
-
-## Notes
-
-- **Romance share of losses:** 6.66% on the 20-seed average (target 5.84%, tolerance 3.84%-7.84%). On the 5-seed average it
-  was 8.15% (a recorded miss, kept in phase2_results.md). Seeds still range from 4.3% to 10.4%, which is why these
-  targets are judged on 20 seeds.
-- **Closest to an edge:** `ic3_60plus_share_lost_over_100k` averages 8.00% against a tolerance up to 8.18%.
-- **Phase 4 sample size:** across all 20 seeds the smallest arm has 290-340 eligible scam cases (need about 275).
+Smallest arm across seeds: 283 - 341 cases (need about 275).

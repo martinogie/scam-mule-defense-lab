@@ -13,7 +13,9 @@ Customers
   second, third or fourth Wednesday, as the real schedule does.
 - **Transfers to friends and family** by P2P app, now and then by instant payment; **moving money**
   to their own accounts elsewhere by ACH or instant payment.
-- **New payees**: now and then a genuine first payment to someone new.
+- **New payees**: now and then a genuine first payment to someone new: a friend or seller, family
+  support, a tradesperson, a landlord's deposit, a private car sale, tuition; small sums by P2P,
+  large ones mostly by ACH or check, some by wire or instant payment.
 - **House deposits**: a few customers a year wire a large sum to a title company they've never paid
   before. Real, and on purpose shaped like a scam payment (new payee, large, fast, final), so the
   scam model can't simply flag every big first-time transfer.
@@ -146,6 +148,44 @@ GENUINE_PAYEE_GAPS = (
     (0.15, 24 * HOUR, 5 * 24 * HOUR),
 )
 HOUSE_DEPOSIT_GAPS = ((0.4, 10 * 60, HOUR), (0.6, 24 * HOUR, 7 * 24 * HOUR))
+
+# --- Genuine new payees: who they are, how much, and on which rail (Phase 2 correction, 7 Dec 2026)
+# Not only small P2P payments to friends: tradespeople, a landlord's deposit, a private car sale,
+# tuition. (purpose, share, payee kind, median cents, spread on a log scale)
+NEW_PAYEE_PURPOSES: tuple[tuple[str, float, AccountKind, int, float], ...] = (
+    ("friend, family or a seller", 0.55, AccountKind.PERSON_ELSEWHERE, 9_000, 0.9),
+    ("family support", 0.10, AccountKind.PERSON_ELSEWHERE, 40_000, 0.8),
+    ("tradesperson", 0.15, AccountKind.PERSON_ELSEWHERE, 150_000, 0.9),
+    ("deposit to a landlord", 0.07, AccountKind.PERSON_ELSEWHERE, 180_000, 0.4),
+    ("private car sale", 0.04, AccountKind.PERSON_ELSEWHERE, 900_000, 0.6),
+    ("tuition or a firm", 0.09, AccountKind.SUPPLIER, 300_000, 0.8),
+)
+# The rail depends on the size: small sums by P2P, large ones mostly by ACH or check, some by wire
+# or instant payment (approved target: 30% of personal first payments of $2,000+ by wire or
+# instant).
+# (from cents, shares for P2P, RTP, FedNow, ACH, wire, check)
+NEW_PAYEE_RAILS: tuple[tuple[int, tuple[float, ...]], ...] = (
+    (0, (0.80, 0.10, 0.02, 0.08, 0.00, 0.00)),
+    (50_000, (0.45, 0.15, 0.04, 0.26, 0.02, 0.08)),
+    (200_000, (0.08, 0.08, 0.03, 0.45, 0.08, 0.28)),
+    (1_000_000, (0.00, 0.06, 0.04, 0.35, 0.25, 0.30)),
+)
+_NEW_PAYEE_RAIL_CODES = np.array(
+    [Rail.P2P, Rail.RTP, Rail.FEDNOW, Rail.ACH, Rail.WIRE, Rail.CHECK], dtype=np.int64
+)
+NEW_PAYEE_POPULAR_SHARE = 0.12  # new payees who are popular outside payees (sellers, organisers)
+POPULAR_PEOPLE_ELSEWHERE = 1 / 400  # share of people at other banks who are paid by many
+
+
+def new_payee_rails(cents: FloatArray, rng: np.random.Generator) -> Int64Array:
+    """A rail for each genuine first payment, by its size (NEW_PAYEE_RAILS)."""
+    bounds = np.array([b for b, _ in NEW_PAYEE_RAILS])
+    band = np.searchsorted(bounds, cents, side="right") - 1
+    cum = np.cumsum(np.array([p for _, p in NEW_PAYEE_RAILS]), axis=1)
+    cum /= cum[:, -1:]
+    pick = (rng.random(len(cents))[:, None] > cum[band]).sum(axis=1)
+    out: Int64Array = _NEW_PAYEE_RAIL_CODES[np.minimum(pick, len(_NEW_PAYEE_RAIL_CODES) - 1)]
+    return out
 
 
 def draw_gaps(
@@ -631,17 +671,20 @@ class CustomerBehaviour:
             rail,
         )
         # Genuine new payees: someone new, then a first payment. Most people pay straight away,
-        # some later that day, some days later (the gap is no shortcut for the scam model).
+        # some later that day, some days later (the gap is no shortcut for the scam model). Who
+        # they are sets the size, and the size the rail (NEW_PAYEE_PURPOSES, NEW_PAYEE_RAILS).
         nr = rows[rng.random(len(rows)) < s.new_payees_per_month / 30]
         if len(nr):
-            who = rng.choice(self.pools[AccountKind.PERSON_ELSEWHERE], size=len(nr))
+            who, cents = self._new_payees(len(nr), rng)
+            rail = new_payee_rails(cents, rng)
             t0 = times(rng, len(nr), P2P_HOURS, start)
             out.add(t0, EventType.NEW_PAYEE, c.account[nr], who, np.zeros(len(nr)), Rail.P2P)
             pay_ts = np.array(
                 [waking(int(t)) for t in t0 + draw_gaps(rng, len(nr), GENUINE_PAYEE_GAPS)]
             )
-            cents = 9_000 * rng.lognormal(0, 0.9, len(nr))
-            self._later(pay_ts, c.account[nr], who, cents, np.full(len(nr), int(Rail.P2P)))
+            slow = np.isin(rail, [Rail.ACH, Rail.WIRE, Rail.CHECK])  # wait for business hours
+            pay_ts[slow] = [business_hours(int(t), d, day) for t in pay_ts[slow]]
+            self._later(pay_ts, c.account[nr], who, cents, rail)
         self._lookalikes(day, d, rng, open_now, rows, start, out)
         self._wrong_disputes(day, rng, open_now, start, out)
         # Payments set up on earlier days that fall due today (if the payer is still a customer).
@@ -799,6 +842,30 @@ class CustomerBehaviour:
         self.pending_payee += payee.tolist()
         self.pending_cents += np.round(cents).astype(np.int64).tolist()
         self.pending_rail += rail.tolist()
+
+    def _new_payees(self, n: int, rng: np.random.Generator) -> tuple[Int64Array, FloatArray]:
+        """Who `n` new payees are and what the first payment to each is (NEW_PAYEE_PURPOSES).
+        People at other banks are mostly someone nobody here has paid; a few are popular payees
+        (sellers, organisers, local trades) whom many customers pay."""
+        share = np.array([p[1] for p in NEW_PAYEE_PURPOSES])
+        purpose = rng.choice(len(NEW_PAYEE_PURPOSES), size=n, p=share / share.sum())
+        who = np.empty(n, dtype=np.int64)
+        cents = np.empty(n, dtype=np.float64)
+        people = self.pools[AccountKind.PERSON_ELSEWHERE]
+        popular = people[: max(1, int(len(people) * POPULAR_PEOPLE_ELSEWHERE))]
+        for i, (_, _, kind, median, spread) in enumerate(NEW_PAYEE_PURPOSES):
+            k = np.flatnonzero(purpose == i)
+            if not len(k):
+                continue
+            pool = self.pools.get(kind, people)
+            if len(pool) == 0:
+                pool = people
+            who[k] = rng.choice(pool, size=len(k))
+            if kind == AccountKind.PERSON_ELSEWHERE:
+                fame = rng.random(len(k)) < NEW_PAYEE_POPULAR_SHARE
+                who[k[fame]] = rng.choice(popular, size=int(fame.sum()))
+            cents[k] = median * rng.lognormal(0, spread, len(k))
+        return who, cents
 
 
 class BusinessBehaviour:

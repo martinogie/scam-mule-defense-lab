@@ -26,7 +26,7 @@ from sklearn.metrics import average_precision_score, roc_auc_score
 from features.build import read_parts
 from features.definitions import NAMES
 from models.scam.data import TRAIN, TUNE, Reports, days, run_end_ts, training_sample
-from models.scam.evaluate import BUDGETS, alerts, score_window
+from models.scam.evaluate import BUDGETS, Window, alerts, score_window
 from models.scam.train import Boosted, load
 from scamsim.events import Rail
 from scamsim.scams import TYPES
@@ -293,7 +293,47 @@ def section_precision(folder: Path, models: Path) -> list[str]:
     lines += [
         "",
         "PR-AUC means the average precision across all alert levels; it starts at the base rate for a random model, unlike AUC which starts at 0.5.",
+        "",
+        *precision_recall(w, cands),
     ]
+    return lines
+
+
+def precision_recall(w: Window, cands: dict[str, object]) -> list[str]:
+    """Precision and recall at each budget, for all payments and for personal customers only.
+
+    Alerts are the top share of ALL scored payments (one queue); the personal rows show how those
+    alerts fall on payments by people (not businesses). Recall is against the hidden truth (scam
+    payments, scam dollars, scam cases) and against the bank's own labels (reported payments)."""
+    personal = w.age_band >= 0
+    scam, genuine, m = w.kind == SCAM, w.kind == 0, w.mature
+    lines = [
+        "**Precision and recall at the committed budgets** (tune months; alerts = top share of all scored payments):",
+        "",
+        "| model | budget | payments by | alerts | precision (reported) | precision (truth scam or fraud) | recall: reported payments | recall: scam payments | recall: scam dollars | recall: scam cases | genuine alerted per scam case caught |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for name in cands:
+        for budget in BUDGETS:
+            a_all = alerts(w.scores[name], budget)
+            for who, g in (
+                ("everyone", np.ones(len(a_all), bool)),
+                ("personal customers", personal),
+            ):
+                a = a_all & g
+                cases_all = np.unique(w.case[scam & g & (w.case >= 0)])
+                caught = np.unique(w.case[a & scam & (w.case >= 0)])
+                rep = w.label & m & g
+                lines.append(
+                    f"| {name} | {budget:.1%} | {who} | {int(a.sum()):,} | "
+                    f"{(a & rep).sum() / max(1, int((a & m).sum())):.1%} | "
+                    f"{(a & (w.kind > 0) & (w.kind < 3)).sum() / max(1, int(a.sum())):.1%} | "
+                    f"{(a & rep).sum() / max(1, int(rep.sum())):.0%} | "
+                    f"{(a & scam).sum() / max(1, int((scam & g).sum())):.0%} | "
+                    f"{w.amount[a & scam].sum() / max(1, int(w.amount[scam & g].sum())):.0%} | "
+                    f"{len(caught) / max(1, len(cases_all)):.0%} | "
+                    f"{(a & genuine).sum() / max(1, len(caught)):.1f} |"
+                )
     return lines
 
 

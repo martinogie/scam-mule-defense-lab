@@ -183,7 +183,16 @@ def test_the_scammers_run_and_order_doesnt_matter() -> None:
     scammers = a[3]
     assert isinstance(scammers, ScammersPlugin)
     plan = scammers.plan
-    emitted = sum(int((d.source == d.plugins.index("scammers")).sum()) for d in sinks[0].days)
+    # Every planned event is carried out (victims' reports come on top of the plan).
+    emitted = sum(
+        int(
+            (
+                (d.source == d.plugins.index("scammers"))
+                & (d.events.event_type != EventType.REPORT)
+            ).sum()
+        )
+        for d in sinks[0].days
+    )
     assert emitted == len(plan.schedule)
     assert paid_cents(plan).sum() > 0
 

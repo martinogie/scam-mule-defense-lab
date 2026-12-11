@@ -8,8 +8,9 @@
    the time, picked by the type's age preference (small businesses for invoice redirection);
 3. how much the victim will lose in all (scamsim.scams.draw_losses);
 4. the payment schedule: grooming time from contact to the first payment, then (for some types) a
-   small test payment and growing payments spaced out over days or weeks, each first payment to a
-   payee preceded by "new payee", on the type's rails. ACH, wires and checks wait for a business
+   small test payment and payments that grow on the whole (with repeats, drops and pauses) spaced
+   out over days or weeks, each first payment to a payee preceded by "new payee", on the type's
+   rails, chosen by size (wires rarely under $1,000). ACH, wires and checks wait for a business
    day. Job scams start with a fake check paid in, which the victim then sends on.
 
 Each victim is scammed once in a run. Payments after the run ends are dropped (the case is cut
@@ -56,6 +57,68 @@ SCAM_PAYEE_GAPS = (
     (0.15, HOUR, 6 * HOUR),
     (0.10, 24 * HOUR, 3 * 24 * HOUR),
 )
+
+
+# Escalation is not neat (Phase 2 correction, 7 Dec 2026): within a case, payments grow on the
+# whole, but some repeat the last amount, some drop, and long scams pause for a week or more.
+AMOUNT_JITTER = 0.35  # spread around the growth trend (log scale)
+REPEAT_SHARE = 0.20  # of later payments, the same amount as the one before
+DROP_SHARE = 0.15  # of later payments, smaller than the one before (30-80% of it)
+PAUSE_SHARE = 0.15  # of gaps in long scams (gaps of 3+ days), an extra pause
+PAUSE_DAYS = (7.0, 30.0)
+
+
+def uneven_amounts(
+    total: int, n: int, growth: float, test_payment: bool, rng: np.random.Generator
+) -> list[int]:
+    """`n` payment amounts in cents adding up to `total`: a rising trend with jitter, repeats and
+    drops, rounded the way people type sums ($10s, $50s above $1,000). With `test_payment`, a
+    small first payment "to see it works" (at most $500 and 5% of the total)."""
+    if n <= 1:
+        return [total]
+    test = 0
+    m = n
+    if test_payment:
+        w0 = growth ** np.arange(n - 1)
+        test = int(min(total * 0.05, 50_000, 0.5 * total * w0[0] / w0.sum()))
+        m = n - 1
+    shape = growth ** np.arange(m) * rng.lognormal(0, AMOUNT_JITTER, m)
+    for j in range(1, m):
+        u = rng.random()
+        if u < REPEAT_SHARE:
+            shape[j] = shape[j - 1]
+        elif u < REPEAT_SHARE + DROP_SHARE:
+            shape[j] = shape[j - 1] * rng.uniform(0.3, 0.8)
+    rest = total - test
+    raw = rest * shape / shape.sum()
+    step = np.where(raw > 100_000, 5_000, 1_000)
+    cents = np.maximum(100, np.round(raw / step) * step).astype(np.int64)
+    if test_payment and test >= cents.min():  # the test payment stays the smallest
+        test = min(test, int(cents.min()) // 2)
+        rest = total - test
+    cents[int(np.argmax(cents))] += rest - int(cents.sum())  # the total stays exact
+    if cents.min() < 100:  # tiny totals: fall back to an even split
+        cents = np.full(m, rest // m, dtype=np.int64)
+        cents[-1] += rest - int(cents.sum())
+    if test_payment and test <= 0:
+        # Long, steep cases leave the test payment under a cent: make it $1 (or half the smallest
+        # payment) taken from the largest. No random draws, so other cases stay exactly the same.
+        test = min(100, int(cents.min()) // 2)
+        cents[int(np.argmax(cents))] -= test
+    out: list[int] = ([test] if test_payment else []) + [int(c) for c in cents]
+    return out
+
+
+def size_fit(rail: Rail, cents: int) -> float:
+    """How likely a scam payment of this size goes by this rail, relative to the type's mix: wires
+    are for larger sums (rarely under $1,000), P2P apps for smaller ones."""
+    if rail == Rail.WIRE:
+        return 0.05 if cents < 100_000 else 0.5 if cents < 300_000 else 1.0
+    if rail == Rail.P2P:
+        return 0.3 if cents > 500_000 else 0.6 if cents > 200_000 else 1.0
+    if rail == Rail.ACH:
+        return 0.5 if cents < 20_000 else 1.0
+    return 1.0
 
 
 class OpenAccounts(Protocol):
@@ -215,17 +278,7 @@ def plan(
         t = TYPES[int(type_idx[k])]
         total = int(cases.loss_cents[k])
         n = int(rng.integers(t.payments[0], t.payments[1] + 1))
-        if t.test_payment and n > 1:
-            w = t.growth ** np.arange(n - 1)
-            # A small first payment "to see it works": at most $500 and at most half the next one.
-            test = int(min(total * 0.05, 50_000, 0.5 * total * w[0] / w.sum()))
-            amounts = [
-                test,
-                *np.maximum(100, np.round((total - test) * w / w.sum())).astype(int).tolist(),
-            ]
-        else:
-            w = t.growth ** np.arange(n)
-            amounts = np.maximum(100, np.round(total * w / w.sum())).astype(int).tolist()
+        amounts = uneven_amounts(total, n, t.growth, t.test_payment, rng)
         contact_ts = int(contact[k]) * DAY + int(rng.uniform(*CONTACT_HOURS) * HOUR)
         when = _waking(contact_ts + int(rng.uniform(*t.grooming_days) * DAY), rng)
         g = int(cases.gang[k])
@@ -249,7 +302,8 @@ def plan(
             )
             when = max(when, check_ts + HOUR)
         for j, amount in enumerate(amounts):
-            rail = rails[int(rng.choice(len(rails), p=p / p.sum()))]
+            fit = p * np.array([size_fit(r, amount) for r in rails])
+            rail = rails[int(rng.choice(len(rails), p=fit / fit.sum()))]
             if j == 0:
                 first_rail = rail
             elif first_rail in (Rail.CARD, Rail.CREDIT_CARD):
@@ -272,7 +326,10 @@ def plan(
                 add(new_ts, EventType.NEW_PAYEE, int(victim[k]), payee, 0, -1, k)
                 seen.add(payee)
             add(ts, EventType.PAYMENT, int(victim[k]), payee, amount, int(rail), k)
-            when = _waking(ts + int(rng.uniform(*t.gap_hours) * HOUR), rng)
+            wait = rng.uniform(*t.gap_hours) * HOUR
+            if t.gap_hours[1] >= 72 and rng.random() < PAUSE_SHARE:
+                wait += rng.uniform(*PAUSE_DAYS) * DAY  # long scams stall now and then
+            when = _waking(ts + int(wait), rng)
     schedule = Schedule(*(np.array(out[f], dtype=np.int64) for f in _FIELDS))
     # Cut off at the end of the run, and drop anything after a victim leaves the bank (a long
     # romance or investment scam can outlast a customer's account).

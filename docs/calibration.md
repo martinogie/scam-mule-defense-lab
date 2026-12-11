@@ -1,7 +1,7 @@
 # Calibration: which real figures the simulator must match
 
 The targets live in [`scamsim/calibration_targets.yaml`](../scamsim/calibration_targets.yaml):
-82 of them (47 published, 1 ranking, 34 assumptions, all approved). Each has a value, a tolerance, a source and
+84 of them (47 published, 1 ranking, 36 assumptions, all approved). Each has a value, a tolerance, a source and
 a date. In Phase 2 every target becomes a CI test of the simulator's output; in Phase 1 a CI test
 checks that every target is complete (`scamsim/tests/test_calibration.py`).
 
@@ -139,6 +139,17 @@ rates are loaded, so all ten are assumptions. Review: `docs/reviews/phase3_step1
 | `session_confirm_median_seconds_scam` | 40 s | 20-90 s | Victims hesitate or wait for the scammer's go-ahead. |
 | `session_payee_pasted_genuine` | 35% | 20%-50% | Copying details from invoices, messages and P2P handles is common, so pasting alone says little (heavy overlap). Revised from 15% on 2 Dec 2026 after Martins' review. |
 | `session_payee_pasted_scam` | 60% | 40%-85% | Scammers send details to copy; mules and takeover criminals paste too. |
+
+### Genuine new payees (Phase 2 correction): approved by Martins (7 Dec 2026)
+
+Added after the Phase 3 diagnosis (`docs/reviews/phase3_diagnosis_verdict.md`) found genuine first
+payments too easy to tell apart from scams. Both are measured on **personal** customers' genuine
+first payments to a payee, after a 60-day warm-up (at the start of a run every payment is a "first").
+
+| Target | Value | Range | Reason |
+|---|---|---|---|
+| `genuine_first_payee_elsewhere_low_fan_in_share` | 50% | 40%-75% | A friend, private seller or landlord at another bank is usually paid by one or two of a bank's customers; a few popular payees are paid by many. Share of first payments to a person elsewhere whose payee had 2 or fewer earlier payers here. |
+| `genuine_first_payment_2k_fast_share` | 30% | 15%-50% | Large first payments go mostly by ACH or check, but a real minority by wire or instant payment, so a fast large first payment is no proof of a scam. Share of first payments of $2,000+ by wire, P2P, RTP or FedNow. |
 
 ## How the targets are checked (Martins' decision, 1 Dec 2026, for Phase 2 step 8)
 

@@ -77,6 +77,7 @@ CI_CHECKS: dict[str, str] = {
     "account_takeover_victims_per_year": "scamsim/tests/test_calibrate.py (settings)",
     "wrong_disputes_per_year": "scamsim/tests/test_calibrate.py (settings)",
     "session_": "scamsim/tests/test_session.py (settings, large sample)",
+    "genuine_first_": "scamsim/tests/test_new_payees.py (settings and a dev run, structure only)",
 }
 
 
@@ -186,6 +187,95 @@ def _non_tech_remote(sink: SessionSink, group: str) -> float:
     return float((all_r.sum() - tech.sum()) / n) if n > 0 else float("nan")
 
 
+class NewPayeeSink:
+    """Personal customers' genuine first payments to a payee (Phase 2 correction, 7 Dec 2026).
+
+    - `genuine_first_payee_elsewhere_low_fan_in_share`: of first payments to a person at another
+      bank, the share whose payee had 2 or fewer distinct earlier payers among this bank's accounts;
+    - `genuine_first_payment_2k_fast_share`: of first payments of $2,000+, the share sent by wire or
+      an instant rail (P2P, RTP, FedNow).
+
+    "Earlier payers" counts every non-card payment by the bank's own accounts (customers and
+    businesses), as the bank sees them. The first `warm_up` days are skipped: at the start of a run
+    every payment is a "first" one, which a real bank with years of history would not see.
+    """
+
+    BITS = 24  # dense account numbers fit in 24 bits (16.7 million accounts)
+
+    def __init__(self, sim: Simulation, warm_up: int = 60) -> None:
+        self.sim, self.warm_up = sim, warm_up
+        self.pairs = np.empty(0, dtype=np.int64)  # payee * 2^BITS + payer, sorted
+        self._ids = np.empty(0, dtype=np.int64)
+        self.elsewhere = self.low_fan_in = self.big = self.big_fast = 0
+
+    def _dense(self, ids: npt.NDArray[np.int64]) -> npt.NDArray[np.int64]:
+        accounts = self.sim.world.accounts
+        if len(self._ids) != len(accounts):  # accounts opened since the last look
+            self._ids = accounts.ids()
+        return np.searchsorted(self._ids, ids).astype(np.int64)
+
+    def write_day(self, r: Any) -> None:
+        from scamsim.events import EventType, Rail
+        from scamsim.world import AccountKind
+
+        e = r.events
+        accounts = self.sim.world.accounts
+        pay = np.flatnonzero(
+            (e.event_type == EventType.PAYMENT) & ~np.isin(e.rail, [Rail.CARD, Rail.CREDIT_CARD])
+        )
+        if not len(pay):
+            return
+        ours = np.isin(
+            accounts.kind(e.account_id[pay]), [AccountKind.CUSTOMER, AccountKind.BUSINESS]
+        )
+        rows = pay[ours]
+        rows = rows[np.argsort(e.ts[rows], kind="stable")]
+        payee_d, payer_d = self._dense(e.counterparty_id[rows]), self._dense(e.account_id[rows])
+        key = (payee_d << self.BITS) + payer_d
+        uniq, first = np.unique(key, return_index=True)
+        pos = np.searchsorted(self.pairs, uniq)
+        if len(self.pairs):
+            seen = (pos < len(self.pairs)) & (
+                self.pairs[np.minimum(pos, len(self.pairs) - 1)] == uniq
+            )
+        else:
+            seen = np.zeros(len(uniq), dtype=bool)
+        new_keys, new_rows = uniq[~seen], rows[first[~seen]]  # today's first payments, in key order
+        if r.day >= self.warm_up and len(new_rows):
+            genuine = np.array(r.plugins)[r.source[new_rows]] == "customers"
+            payee = e.counterparty_id[new_rows]
+            # Earlier distinct payers of each payee: pairs already seen for it (before today).
+            p = new_keys >> self.BITS
+            fan = np.searchsorted(self.pairs, (p + 1) << self.BITS) - np.searchsorted(
+                self.pairs, p << self.BITS
+            )
+            m = genuine & (accounts.kind(payee) == AccountKind.PERSON_ELSEWHERE)
+            self.elsewhere += int(m.sum())
+            self.low_fan_in += int((m & (fan <= 2)).sum())
+            big = genuine & (e.amount_cents[new_rows] >= 200_000)
+            fast = np.isin(e.rail[new_rows], [Rail.WIRE, Rail.P2P, Rail.RTP, Rail.FEDNOW])
+            self.big += int(big.sum())
+            self.big_fast += int((big & fast).sum())
+        if len(new_keys):
+            self.pairs = np.insert(self.pairs, np.searchsorted(self.pairs, new_keys), new_keys)
+
+    def end_month(self, month: int) -> None:
+        pass
+
+    def close(self) -> None:
+        pass
+
+    def figures(self) -> dict[str, float]:
+        return {
+            "genuine_first_payee_elsewhere_low_fan_in_share": self.low_fan_in / self.elsewhere
+            if self.elsewhere
+            else float("nan"),
+            "genuine_first_payment_2k_fast_share": self.big_fast / self.big
+            if self.big
+            else float("nan"),
+        }
+
+
 class DisputeSink:
     """Counts genuine customers' wrong disputes (reports made by the customers plug-in)."""
 
@@ -221,9 +311,11 @@ def run_seed(config: SimConfig) -> SeedResult:
     started = time.perf_counter()
     sim = Simulation(config)
     rails, disputes, sessions = RailSink(), DisputeSink(), SessionSink(sim)
-    sim.run(TeeSink(rails, disputes, sessions))
+    payees = NewPayeeSink(sim)
+    sim.run(TeeSink(rails, disputes, sessions, payees))
     f, ranking_ok = figures_of(sim, rails, disputes)
     f.update(sessions.figures())
+    f.update(payees.figures())
     sc: Any = next(p for p in sim.plugins if p.name == "scammers")
     warned = [(k, a) for k, act, a, _ in sc.outcomes if act == Action.WARN]
     first: dict[int, int] = {}
