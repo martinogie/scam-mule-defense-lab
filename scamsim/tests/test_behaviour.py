@@ -187,7 +187,9 @@ def test_genuine_first_payments_follow_new_payees_over_minutes_hours_and_days(
                 gaps.append(int(e.ts[k]) - t0)
     g = np.array(gaps)
     assert len(g) > 2_000
-    assert np.mean(g < 30 * 60) == pytest.approx(0.57, abs=0.08)  # most pay straight away
+    # Most pay straight away: new payees (55% within 30 min) plus payees set up on the spot at
+    # first use (timing fix, 11 Dec 2026: always minutes before).
+    assert 0.55 < np.mean(g < 30 * 60) < 0.85
     assert np.mean(g >= 2 * 3600) > 0.2  # but many pay hours or days later
     assert np.mean(g >= 86_400) > 0.08
     assert g.min() >= 0
@@ -198,9 +200,10 @@ def test_gap_bands_are_drawn_as_set() -> None:
     from scamsim.randomness import stream
 
     g = draw_gaps(stream(1, "gaps"), 100_000, GENUINE_PAYEE_GAPS)
-    assert np.mean(g < 15 * 60) == pytest.approx(0.55, abs=0.01)
+    assert np.mean(g < 15 * 60) == pytest.approx(0.45, abs=0.01)
+    assert np.mean(g >= 7 * 86_400) == pytest.approx(0.11, abs=0.01)  # a week or more ahead
     assert g.min() >= 60
-    assert g.max() <= 5 * 86_400
+    assert g.max() <= 30 * 86_400
 
 
 def test_payments_still_owed_skip_customers_who_have_left() -> None:

@@ -77,7 +77,9 @@ CI_CHECKS: dict[str, str] = {
     "account_takeover_victims_per_year": "scamsim/tests/test_calibrate.py (settings)",
     "wrong_disputes_per_year": "scamsim/tests/test_calibrate.py (settings)",
     "session_": "scamsim/tests/test_session.py (settings, large sample)",
+    "genuine_first_payee_added": "scamsim/tests/test_payee_setup.py (settings and a dev run, structure only)",
     "genuine_first_": "scamsim/tests/test_new_payees.py (settings and a dev run, structure only)",
+    "scam_first_payee": "scamsim/tests/test_payee_setup.py (settings and a dev run, structure only)",
 }
 
 
@@ -276,6 +278,118 @@ class NewPayeeSink:
         }
 
 
+class PayeeTimingSink:
+    """When payees are set up, against when they are first paid (timing fix, 11 Dec 2026).
+
+    - `genuine_first_payee_added_over_24h_share` / `genuine_first_payee_added_7d_share`: of
+      personal customers' genuine first payments to a payee they added during the run (electronic
+      pushes: not checks or direct debits), the share added more than 24 hours / 7 days or more
+      before; payees set up before the run are left out (they were added long ago by construction);
+    - `scam_first_payee_added_over_24h_share`: of scam victims' first payments to a payee they
+      added, the share added more than 24 hours before;
+    - `genuine_push_without_setup` (structural check, must be 0): genuine electronic pushes by the
+      bank's customers or businesses with no setup record (set up before the run, or added
+      before the payment).
+    The first `warm_up` days are skipped for the genuine shares, as in NewPayeeSink.
+    """
+
+    def __init__(self, sim: Simulation, warm_up: int = 60) -> None:
+        self.sim, self.warm_up = sim, warm_up
+        self.preset: npt.NDArray[np.int64] | None = None
+        self.add_keys = np.empty(0, dtype=np.int64)  # sorted pair keys: earliest add per pair
+        self.add_ts = np.empty(0, dtype=np.int64)
+        self.paid = np.empty(0, dtype=np.int64)  # pairs paid before (non-card)
+        self.genuine = self.over_24h = self.over_7d = 0
+        self.scam = self.scam_over_24h = 0
+        self.without_setup = 0
+        self.pushes = 0
+
+    def _lookup(self, keys: npt.NDArray[np.int64], table: npt.NDArray[np.int64]) -> Any:
+        if len(table) == 0:
+            return np.zeros(len(keys), dtype=bool), np.zeros(len(keys), dtype=np.int64)
+        pos = np.minimum(np.searchsorted(table, keys), len(table) - 1)
+        return table[pos] == keys, pos
+
+    def write_day(self, r: Any) -> None:
+        from scamsim.events import EventType, Rail
+        from scamsim.payees import needs_setup, pair_keys
+        from scamsim.world import AccountKind
+
+        acc = self.sim.world.accounts
+        if self.preset is None:
+            tables: list[Any] = [self.sim.world.table(n) for n in ("customers", "businesses")]
+            parts = [
+                pair_keys(acc, t.preset_payer, t.preset_payee)
+                for t in tables
+                if t is not None and hasattr(t, "preset_payer")
+            ]
+            self.preset = np.unique(np.concatenate(parts)) if parts else np.empty(0, np.int64)
+        e = r.events
+        # Today's adds first (earliest add per pair is kept), so same-day adds are seen.
+        add = np.flatnonzero(e.event_type == EventType.NEW_PAYEE)
+        if len(add):
+            k = pair_keys(acc, e.account_id[add], e.counterparty_id[add])
+            order = np.lexsort((e.ts[add], k))
+            k, ts = k[order], e.ts[add][order]
+            k, first = np.unique(k, return_index=True)
+            ts = ts[first]
+            known, _ = self._lookup(k, self.add_keys)
+            k, ts = k[~known], ts[~known]
+            if len(k):
+                keys = np.concatenate([self.add_keys, k])
+                o = np.argsort(keys, kind="stable")
+                self.add_keys, self.add_ts = keys[o], np.concatenate([self.add_ts, ts])[o]
+        pay = np.flatnonzero(
+            (e.event_type == EventType.PAYMENT) & ~np.isin(e.rail, [Rail.CARD, Rail.CREDIT_CARD])
+        )
+        if not len(pay):
+            return
+        pay = pay[np.argsort(e.ts[pay], kind="stable")]
+        names = np.array(r.plugins)[r.source[pay]]
+        ours = np.isin(acc.kind(e.account_id[pay]), [AccountKind.CUSTOMER, AccountKind.BUSINESS])
+        keys = pair_keys(acc, e.account_id[pay], e.counterparty_id[pay])
+        has_add, pos = self._lookup(keys, self.add_keys)
+        add_ts = np.where(has_add, self.add_ts[pos] if len(self.add_ts) else 0, -1)
+        before = has_add & (add_ts < e.ts[pay])
+        preset, _ = self._lookup(keys, self.preset)
+        push = needs_setup(acc, e.event_type[pay], e.rail[pay], e.counterparty_id[pay])
+        genuine = np.isin(names, ["customers", "businesses"]) & ours & push
+        self.pushes += int(genuine.sum())
+        self.without_setup += int((genuine & ~before & ~preset).sum())
+        # First payments: pairs not paid before (earlier days or earlier today).
+        uniq, first = np.unique(keys, return_index=True)
+        seen, _ = self._lookup(uniq, self.paid)
+        is_first = np.zeros(len(pay), dtype=bool)
+        is_first[first[~seen]] = True
+        gap = e.ts[pay] - add_ts
+        g = is_first & before & push & (names == "customers") & ~preset
+        if r.day >= self.warm_up:
+            self.genuine += int(g.sum())
+            self.over_24h += int((g & (gap > 86_400)).sum())
+            self.over_7d += int((g & (gap >= 7 * 86_400)).sum())
+        sc = is_first & before & (names == "scammers")
+        self.scam += int(sc.sum())
+        self.scam_over_24h += int((sc & (gap > 86_400)).sum())
+        if (~seen).any():
+            self.paid = np.union1d(self.paid, uniq[~seen])
+
+    def end_month(self, month: int) -> None:
+        pass
+
+    def close(self) -> None:
+        pass
+
+    def figures(self) -> dict[str, float]:
+        def share(a: int, b: int) -> float:
+            return a / b if b else float("nan")
+
+        return {
+            "genuine_first_payee_added_over_24h_share": share(self.over_24h, self.genuine),
+            "genuine_first_payee_added_7d_share": share(self.over_7d, self.genuine),
+            "scam_first_payee_added_over_24h_share": share(self.scam_over_24h, self.scam),
+        }
+
+
 class DisputeSink:
     """Counts genuine customers' wrong disputes (reports made by the customers plug-in)."""
 
@@ -311,11 +425,16 @@ def run_seed(config: SimConfig) -> SeedResult:
     started = time.perf_counter()
     sim = Simulation(config)
     rails, disputes, sessions = RailSink(), DisputeSink(), SessionSink(sim)
-    payees = NewPayeeSink(sim)
-    sim.run(TeeSink(rails, disputes, sessions, payees))
+    payees, timing = NewPayeeSink(sim), PayeeTimingSink(sim)
+    sim.run(TeeSink(rails, disputes, sessions, payees, timing))
     f, ranking_ok = figures_of(sim, rails, disputes)
     f.update(sessions.figures())
     f.update(payees.figures())
+    f.update(timing.figures())
+    if timing.without_setup:  # structural check: every genuine electronic push has a setup record
+        raise RuntimeError(
+            f"{timing.without_setup:,} genuine electronic payments have no payee setup record"
+        )
     sc: Any = next(p for p in sim.plugins if p.name == "scammers")
     warned = [(k, a) for k, act, a, _ in sc.outcomes if act == Action.WARN]
     first: dict[int, int] = {}

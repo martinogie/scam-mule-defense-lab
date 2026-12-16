@@ -1,12 +1,12 @@
 # Phase 2 step 8: calibration across seeds
 
 `uv run python -m scamsim.calibrate --size full --seeds 5`: 24 months, 200,000 customers, seeds [20261129, 20261130, 20261131, 20261132, 20261133].
-**Result: 82 of 83 simulated targets within tolerance on the average.**
+**Result: 85 of 86 simulated targets within tolerance on the average.**
 
 All figures come from the **calibrated simulation**. Each target is judged by the **average**
 across seeds (Martins' rule, 1 Dec 2026; tail-driven targets on 20 seeds, rule of 2 Dec 2026);
 the min-max across seeds is shown as a range.
-Tolerances are the approved ones, never widened. Run time per seed: 8.8 min, 7.2 min, 7.3 min, 7.3 min, 7.3 min.
+Tolerances are the approved ones, never widened. Run time per seed: 91.7 min, 85.6 min, 85.9 min, 85.8 min, 86.4 min.
 
 | target | kind | target value | tolerance | average | min - max | judged |
 |---|---|---|---|---|---|---|
@@ -39,17 +39,17 @@ Tolerances are the approved ones, never widened. Run time per seed: 8.8 min, 7.2
 | ic3_60plus_share_lost_over_100k | published | 0.0618 | 0.0418 - 0.0818 | 0.08145 | 0.0621 - 0.1035 | OK |
 | ftc_business_to_government_impersonation_ratio | published | 1.087 | 0.8696 - 1.3044 | 0.8841 | 0.7106 - 0.9613 | OK |
 | ftc_bank_impersonation_largest_business_share | ranking | bank first | | | | OK |
-| frps_count_share_cards | published | 0.7934 | 0.7634 - 0.8234 | 0.7945 | 0.7938 - 0.7953 | OK |
+| frps_count_share_cards | published | 0.7934 | 0.7634 - 0.8234 | 0.7945 | 0.7938 - 0.7954 | OK |
 | frps_count_share_ach | published | 0.1677 | 0.1377 - 0.1977 | 0.1625 | 0.1616 - 0.1633 | OK |
-| frps_count_share_checks | published | 0.0389 | 0.0089 - 0.0689 | 0.043 | 0.04288 - 0.04308 | OK |
-| frps_value_share_cards | published | 0.0821 | 0.0521 - 0.1121 | 0.08896 | 0.08751 - 0.09042 | OK |
+| frps_count_share_checks | published | 0.0389 | 0.0089 - 0.0689 | 0.04299 | 0.04288 - 0.04307 | OK |
+| frps_value_share_cards | published | 0.0821 | 0.0521 - 0.1121 | 0.08897 | 0.08752 - 0.09042 | OK |
 | frps_value_share_ach | published | 0.7433 | 0.7133 - 0.7733 | 0.7215 | 0.7182 - 0.7262 | OK |
 | frps_value_share_checks | published | 0.1746 | 0.1446 - 0.2046 | 0.1896 | 0.1863 - 0.1913 | OK |
 | frps_average_credit_card | published | 97 | 77.6 - 116.4 | 96.67 | 96.6 - 96.72 | OK |
-| frps_average_debit_card | published | 41 | 32.8 - 49.2 | 42.91 | 42.84 - 42.98 | OK |
+| frps_average_debit_card | published | 41 | 32.8 - 49.2 | 42.91 | 42.84 - 42.97 | OK |
 | frps_average_ach | published | 2622 | 2097.6 - 3146.4 | 2333 | 2300 - 2376 | OK |
-| frps_average_check | published | 2653 | 2122.4 - 3183.6 | 2316 | 2300 - 2327 | OK |
-| rtp_average_payment | published | 3252 | 2276.4 - 4227.6 | 2748 | 2741 - 2753 | OK |
+| frps_average_check | published | 2653 | 2122.4 - 3183.6 | 2316 | 2300 - 2328 | OK |
+| rtp_average_payment | published | 3252 | 2276.4 - 4227.6 | 2747 | 2739 - 2755 | OK |
 | census_adult_share_18_29 | published | 0.2049 | 0.1849 - 0.2249 | 0.2048 | 0.2038 - 0.2055 | OK |
 | census_adult_share_30_39 | published | 0.172 | 0.152 - 0.192 | 0.1721 | 0.1703 - 0.1733 | OK |
 | census_adult_share_40_49 | published | 0.1576 | 0.1376 - 0.1776 | 0.1577 | 0.157 - 0.1585 | OK |
@@ -59,41 +59,44 @@ Tolerances are the approved ones, never widened. Run time per seed: 8.8 min, 7.2
 | census_adult_share_80plus | published | 0.0555 | 0.0355 - 0.0755 | 0.05579 | 0.05527 - 0.05638 | OK |
 | census_share_top10_metros | published | 0.2624 | 0.2424 - 0.2824 | 0.2615 | 0.2601 - 0.2621 | OK |
 | annual_scam_victim_rate | assumption | 0.015 | 0.005 - 0.03 | 0.01469 | 0.01456 - 0.0149 | OK |
-| scam_reporting_rate_to_bank | assumption | 0.5 | 0.3 - 0.7 | 0.4962 | 0.4883 - 0.5019 | OK |
-| median_reporting_delay_days_impersonation_bank | assumption | 1 | 0.5 - 3 | 0.9856 | 0.9161 - 1.072 | OK |
-| median_reporting_delay_days_impersonation_government | assumption | 2 | 1 - 5 | 1.961 | 1.76 - 2.052 | OK |
-| median_reporting_delay_days_impersonation_business | assumption | 2 | 1 - 5 | 1.959 | 1.833 - 2.086 | OK |
-| median_reporting_delay_days_tech_support | assumption | 2 | 1 - 7 | 1.984 | 1.854 - 2.113 | OK |
+| scam_reporting_rate_to_bank | assumption | 0.5 | 0.3 - 0.7 | 0.4941 | 0.484 - 0.5031 | OK |
+| median_reporting_delay_days_impersonation_bank | assumption | 1 | 0.5 - 3 | 1.007 | 0.9311 - 1.062 | OK |
+| median_reporting_delay_days_impersonation_government | assumption | 2 | 1 - 5 | 2.05 | 1.993 - 2.157 | OK |
+| median_reporting_delay_days_impersonation_business | assumption | 2 | 1 - 5 | 1.958 | 1.905 - 2.042 | OK |
+| median_reporting_delay_days_tech_support | assumption | 2 | 1 - 7 | 2.013 | 1.876 - 2.071 | OK |
 | median_reporting_delay_days_other_scam | assumption | 7 | | | | not simulated |
-| median_reporting_delay_days_purchase_non_delivery | assumption | 10 | 7 - 21 | 9.871 | 9.478 - 10.37 | OK |
-| median_reporting_delay_days_job | assumption | 14 | 7 - 30 | 14.12 | 12.96 - 15.13 | OK |
-| median_reporting_delay_days_invoice_redirection_bec | assumption | 21 | 7 - 45 | 21.41 | 20.8 - 22.54 | OK |
-| median_reporting_delay_days_romance | assumption | 45 | 30 - 90 | 47.89 | 41.21 - 53.22 | OK |
-| median_reporting_delay_days_investment | assumption | 60 | 30 - 90 | 60.83 | 56.6 - 64.83 | OK |
+| median_reporting_delay_days_purchase_non_delivery | assumption | 10 | 7 - 21 | 9.888 | 9.641 - 10.15 | OK |
+| median_reporting_delay_days_job | assumption | 14 | 7 - 30 | 13.95 | 12.82 - 15.93 | OK |
+| median_reporting_delay_days_invoice_redirection_bec | assumption | 21 | 7 - 45 | 20.34 | 18.42 - 21.42 | OK |
+| median_reporting_delay_days_romance | assumption | 45 | 30 - 90 | 43.72 | 39.58 - 47.79 | OK |
+| median_reporting_delay_days_investment | assumption | 60 | 30 - 90 | 58.69 | 56.93 - 60.49 | OK |
 | median_reporting_delay_days_unauthorised_fraud | assumption | 3 | 1 - 14 | 3.044 | 2.981 - 3.096 | OK |
-| reporting_delay_spread | assumption | 1 | 0.7 - 1.3 | 0.9979 | 0.9885 - 1.015 | OK |
-| mislabelled_as_unauthorised_rate | assumption | 0.1 | 0.05 - 0.2 | 0.09864 | 0.08948 - 0.1107 | OK |
-| mule_account_share | assumption | 0.002 | 0.001 - 0.005 | 0.002266 | 0.002256 - 0.00228 | OK |
-| mule_median_forwarding_hours | assumption | 6 | 1 - 48 | 5.94 | 5.827 - 6.037 | OK |
-| mule_young_account_share | assumption | 0.6 | 0.4 - 0.8 | 0.534 | 0.5224 - 0.5511 | OK |
+| reporting_delay_spread | assumption | 1 | 0.7 - 1.3 | 1.001 | 0.9923 - 1.012 | OK |
+| mislabelled_as_unauthorised_rate | assumption | 0.1 | 0.05 - 0.2 | 0.09969 | 0.09038 - 0.1053 | OK |
+| mule_account_share | assumption | 0.002 | 0.001 - 0.005 | 0.002264 | 0.002249 - 0.00228 | OK |
+| mule_median_forwarding_hours | assumption | 6 | 1 - 48 | 5.936 | 5.846 - 5.99 | OK |
+| mule_young_account_share | assumption | 0.6 | 0.4 - 0.8 | 0.5348 | 0.5272 - 0.5454 | OK |
 | customer_young_account_share | assumption | 0.1 | 0.05 - 0.15 | 0.1002 | 0.09984 - 0.1007 | OK |
 | digital_primary_share | assumption | 0.7 | 0.6 - 0.8 | 0.7001 | 0.6994 - 0.7006 | OK |
 | business_share_under_5_staff | assumption | 0.6 | 0.5 - 0.7 | 0.5959 | 0.5913 - 0.5998 | OK |
 | stolen_card_victims_per_year | assumption | 0.01 | 0.003 - 0.03 | 0.008078 | 0.00778 - 0.008191 | OK |
 | account_takeover_victims_per_year | assumption | 0.001 | 0.0003 - 0.005 | 0.0008111 | 0.0007362 - 0.0008613 | OK |
-| wrong_disputes_per_year | assumption | 0.004 | 0.001 - 0.01 | 0.003573 | 0.003485 - 0.003738 | OK |
+| wrong_disputes_per_year | assumption | 0.004 | 0.001 - 0.01 | 0.00356 | 0.003477 - 0.003715 | OK |
 | session_on_call_genuine | assumption | 0.05 | 0.02 - 0.1 | 0.05 | 0.04992 - 0.05008 | OK |
-| session_on_call_scam_coached | assumption | 0.85 | 0.6 - 0.95 | 0.8538 | 0.85 - 0.8603 | OK |
-| session_on_call_scam_other | assumption | 0.15 | 0.05 - 0.3 | 0.149 | 0.1454 - 0.1519 | OK |
-| session_remote_access_genuine | assumption | 0.005 | 0.001 - 0.02 | 0.004999 | 0.004965 - 0.005025 | OK |
-| session_remote_access_tech_support | assumption | 0.6 | 0.3 - 0.8 | 0.5967 | 0.5856 - 0.6028 | OK |
-| session_remote_access_scam_other | assumption | 0.05 | 0.01 - 0.15 | 0.0493 | 0.04763 - 0.05061 | OK |
+| session_on_call_scam_coached | assumption | 0.85 | 0.6 - 0.95 | 0.8506 | 0.8355 - 0.8659 | OK |
+| session_on_call_scam_other | assumption | 0.15 | 0.05 - 0.3 | 0.149 | 0.1459 - 0.1514 | OK |
+| session_remote_access_genuine | assumption | 0.005 | 0.001 - 0.02 | 0.004999 | 0.004963 - 0.005021 | OK |
+| session_remote_access_tech_support | assumption | 0.6 | 0.3 - 0.8 | 0.5873 | 0.5588 - 0.6031 | OK |
+| session_remote_access_scam_other | assumption | 0.05 | 0.01 - 0.15 | 0.05126 | 0.04751 - 0.05531 | OK |
 | session_confirm_median_seconds_genuine | assumption | 20 | 10 - 40 | 20 | 20 - 20 | OK |
-| session_confirm_median_seconds_scam | assumption | 40 | 20 - 90 | 40.2 | 40 - 41 | OK |
+| session_confirm_median_seconds_scam | assumption | 40 | 20 - 90 | 40 | 40 - 40 | OK |
 | session_payee_pasted_genuine | assumption | 0.35 | 0.2 - 0.5 | 0.3499 | 0.3497 - 0.3501 | OK |
-| session_payee_pasted_scam | assumption | 0.6 | 0.4 - 0.85 | 0.6006 | 0.5956 - 0.6049 | OK |
-| genuine_first_payee_elsewhere_low_fan_in_share | assumption | 0.5 | 0.4 - 0.75 | 0.6227 | 0.6218 - 0.6231 | OK |
-| genuine_first_payment_2k_fast_share | assumption | 0.3 | 0.15 - 0.5 | 0.2805 | 0.2795 - 0.282 | OK |
+| session_payee_pasted_scam | assumption | 0.6 | 0.4 - 0.85 | 0.5987 | 0.595 - 0.6018 | OK |
+| genuine_first_payee_elsewhere_low_fan_in_share | assumption | 0.5 | 0.4 - 0.75 | 0.6238 | 0.6228 - 0.6244 | OK |
+| genuine_first_payment_2k_fast_share | assumption | 0.3 | 0.15 - 0.5 | 0.2806 | 0.2797 - 0.2817 | OK |
+| genuine_first_payee_added_over_24h_share | assumption | 0.25 | 0.15 - 0.4 | 0.2155 | 0.2152 - 0.2158 | OK |
+| genuine_first_payee_added_7d_share | assumption | 0.08 | 0.03 - 0.15 | 0.07518 | 0.07486 - 0.07543 | OK |
+| scam_first_payee_added_over_24h_share | assumption | 0.08 | 0.04 - 0.15 | 0.08023 | 0.07008 - 0.08622 | OK |
 
 ## Warning experiment: eligible scam cases per arm (Phase 4 sample size)
 
@@ -103,10 +106,10 @@ Need: about 275 scam cases per arm.
 
 | seed | arm A | arm B | arm C | smallest arm | total cases | warned payments |
 |---|---|---|---|---|---|---|
-| 20261129 | 337 | 316 | 366 | 316 | 1,019 | 1,549 |
-| 20261130 | 361 | 311 | 304 | 304 | 976 | 1,480 |
-| 20261131 | 341 | 315 | 316 | 315 | 972 | 1,437 |
-| 20261132 | 335 | 357 | 347 | 335 | 1,039 | 1,536 |
-| 20261133 | 359 | 346 | 296 | 296 | 1,001 | 1,511 |
+| 20261129 | 316 | 298 | 339 | 298 | 953 | 1,460 |
+| 20261130 | 334 | 330 | 287 | 287 | 951 | 1,394 |
+| 20261131 | 345 | 318 | 317 | 317 | 980 | 1,480 |
+| 20261132 | 313 | 351 | 316 | 313 | 980 | 1,488 |
+| 20261133 | 325 | 350 | 279 | 279 | 954 | 1,431 |
 
-Smallest arm across seeds: 296 - 335 cases (need about 275).
+Smallest arm across seeds: 279 - 317 cases (need about 275).

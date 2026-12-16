@@ -23,9 +23,10 @@ import numpy as np
 import numpy.typing as npt
 
 from scamsim.behaviour import BusinessBehaviour, CustomerBehaviour
-from scamsim.events import EventBatch
+from scamsim.events import SECONDS_PER_DAY, EventBatch
 from scamsim.identity import BUSINESS_PHONE
 from scamsim.identity import assign as assign_identities
+from scamsim.payees import PayeeBook
 from scamsim.plugins import DayContext, Plugin, PluginError, SetupContext, StepContext, register
 from scamsim.population import (
     PAYEE_MIX,
@@ -95,6 +96,8 @@ class CustomersPlugin(Plugin):
             len(load_metros()),
             ctx.rng,
         )
+        t.preset_payer, t.preset_payee = self.behaviour.preset_payees()
+        self.book = PayeeBook(accounts, t.preset_payer, t.preset_payee)
         self._staff_checked = False
 
     def react(
@@ -125,6 +128,7 @@ class CustomersPlugin(Plugin):
                 self.behaviour.exclude_from_salary(firms.staff_id)
             self._staff_checked = True
         batch = self.behaviour.day(ctx.day, ctx.date, ctx.rng)
+        batch = self.book.ensure(batch, ctx.day * SECONDS_PER_DAY, ctx.rng)
         return with_sessions(batch, ctx.world, session_rng(ctx, self.name), SESSION.genuine())
 
 
@@ -172,10 +176,13 @@ class BusinessesPlugin(Plugin):
         if len(pools[AccountKind.SUPPLIER]) == 0:  # without the outside plug-in
             pools[AccountKind.SUPPLIER] = t.account
         self.behaviour = BusinessBehaviour(t, pools, ctx.rng)
+        t.preset_payer, t.preset_payee = self.behaviour.preset_payees()
+        self.book = PayeeBook(accounts, t.preset_payer, t.preset_payee)
 
     def step(self, ctx: DayContext) -> EventBatch:
         staff_open = ctx.world.accounts.is_open(self.table.staff_id, ctx.day)
         batch = self.behaviour.day(ctx.day, ctx.date, ctx.rng, staff_open)
+        batch = self.book.ensure(batch, ctx.day * SECONDS_PER_DAY, ctx.rng)
         return with_sessions(batch, ctx.world, session_rng(ctx, self.name), SESSION.genuine())
 
 

@@ -220,6 +220,9 @@ class Customers:
     payee_start: Int64Array = field(default_factory=lambda: np.zeros(1, dtype=np.int64))
     payee_id: Int64Array = field(default_factory=lambda: np.empty(0, dtype=np.int64))
     payee_kind: Int8Array = field(default_factory=lambda: np.empty(0, dtype=np.int8))
+    # Payees set up before the run (scamsim.payees), filled in when behaviour is built in link.
+    preset_payer: Int64Array = field(default_factory=lambda: np.empty(0, dtype=np.int64))
+    preset_payee: Int64Array = field(default_factory=lambda: np.empty(0, dtype=np.int64))
 
     def __len__(self) -> int:
         return len(self.birth_day)
@@ -376,6 +379,9 @@ class Businesses:
     # Staff, packed like suppliers: customers of this bank or people banking elsewhere.
     staff_start: Int64Array = field(default_factory=lambda: np.zeros(1, dtype=np.int64))
     staff_id: Int64Array = field(default_factory=lambda: np.empty(0, dtype=np.int64))
+    # Payees set up before the run (scamsim.payees), filled in when behaviour is built in link.
+    preset_payer: Int64Array = field(default_factory=lambda: np.empty(0, dtype=np.int64))
+    preset_payee: Int64Array = field(default_factory=lambda: np.empty(0, dtype=np.int64))
 
     def __len__(self) -> int:
         return len(self.size)

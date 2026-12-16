@@ -44,9 +44,12 @@ PAY, LOGIN, NEW_PAYEE, REPORT = (
 
 @dataclass
 class Accounts:
-    """What the bank knows about its own accounts: when each was opened (day number)."""
+    """What the bank knows about its own accounts: when each was opened (day number), and the
+    payees its customers had set up before the history starts (payer, payee): those count as
+    "added long ago" (secs_since_payee_added at its cap), not "never added"."""
 
     opened_day: dict[int, int]
+    preset: frozenset[tuple[int, int]] = frozenset()
 
     def ours(self, account: int) -> bool:
         return account in self.opened_day
@@ -85,7 +88,10 @@ class OnlineFeatures:
         log_amount = math.log(cents / 100)
         prior = self.pair_count.get(pair, 0)
         added = self.added.get(pair)
-        since = -1.0 if added is None else float(min(ts - added, ADDED_CAP))
+        if added is None:
+            since = float(ADDED_CAP) if pair in self.accounts.preset else -1.0
+        else:
+            since = float(min(ts - added, ADDED_CAP))
         times = self.payee_times.get(payee)
         if times is not None:
             while times and times[0] < ts - PAYEE_WINDOW:

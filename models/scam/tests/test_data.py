@@ -23,6 +23,7 @@ from models.scam.data import (
     days,
     run_end_ts,
     training_sample,
+    training_sample_by_month,
 )
 
 
@@ -129,7 +130,43 @@ def test_training_sample_keeps_every_positive_and_reweights(tmp_path: Path) -> N
     assert set(np.round(w, 6).tolist()) <= {1.0, 2.0}
 
 
+def test_labels_are_shuffled_before_the_sampling(tmp_path: Path) -> None:
+    """Leakage check (Martins, 8 Dec 2026): labels shuffled among each day's mature payments before
+    the sampling, so the number of positives is kept and they can land on any payment."""
+    folder = _run(tmp_path)
+    _write(folder / "bank/features/month=02/2025-12-31.parquet", _features([300 * DAY], [5], [100]))
+    real = training_sample_by_month(folder, range(1, 2), negative_share=1.0, seed=1)
+    labelled_rows = set()
+    for s in range(20):
+        _, y, _w, total, month = training_sample_by_month(
+            folder, range(1, 2), negative_share=1.0, seed=1, shuffle_seed=s
+        )
+        assert total == real[3] == 3
+        assert y.sum() == real[1].sum() == 1  # same number of positives
+        assert set(month.tolist()) == {1}
+        labelled_rows.add(int(np.flatnonzero(y)[0]))
+    assert len(labelled_rows) > 1  # the label moves between payments
+
+
 def test_truth_keeps_cases_for_scam_victims(tmp_path: Path) -> None:
     truth = Truth.load(_run(tmp_path))
     assert truth.kind == {100: 1, 101: 2}
     assert truth.case == {100: 4}
+
+
+def test_the_shuffle_pass_bar() -> None:
+    """Approved 11 Dec 2026, before the run: shuffled vs shuffled 0.45-0.55, vs real below 0.75."""
+    from models.scam.evaluate import Window
+    from models.scam.report import shuffle_verdict, shuffled_tune_labels
+
+    assert shuffle_verdict([0.50, 0.52, 0.48, 0.51, 0.49], [0.60, 0.70, 0.65, 0.55, 0.58])[0]
+    assert not shuffle_verdict([0.58, 0.60, 0.57, 0.59, 0.61], [0.60] * 5)[0]  # too high
+    assert not shuffle_verdict([0.50] * 5, [0.80, 0.78, 0.76, 0.79, 0.74])[0]  # learns real labels
+    assert "PASS" in shuffle_verdict([0.5] * 5, [0.5] * 5)[1]
+    w = Window(
+        label=np.array([True, False, False, True, False]),
+        mature=np.array([True, True, True, True, False]),
+    )
+    y = shuffled_tune_labels(w, 3)
+    assert y.sum() == 2  # the same number of positives
+    assert not y[4]  # immature rows are left alone

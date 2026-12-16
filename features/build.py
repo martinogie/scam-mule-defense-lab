@@ -9,6 +9,7 @@ and writes, per day:
       bank/features/month=01/2025-01-01.parquet   one row per scored payment: features + row columns
       bank/reports/month=01.parquet                every report a customer made (for the labels)
       bank/accounts.parquet                        the bank's own accounts: opened day, age band
+      bank/payees.parquet                          payees set up before the run (payer, payee)
       truth/scored/month=01.parquet                which scored payments really were scams or fraud
       truth/accounts.parquet                       every account's kind and owning plug-in
       manifest.json
@@ -65,7 +66,24 @@ def bank_accounts(world: World, ids: Pseudonyms) -> tuple[Accounts, Table]:
         band[rows] = age_band_of(people.age_on(0)[ours[rows] - people.account[0]])
     neutral = ids(ours)
     table = {"account": neutral, "opened_day": opened.astype(np.int64), "age_band": band}
-    return Accounts(dict(zip(neutral.tolist(), opened.tolist(), strict=True))), table
+    payer, payee = preset_payees(world, ids)
+    preset = frozenset(zip(payer.tolist(), payee.tolist(), strict=True))
+    accounts = Accounts(dict(zip(neutral.tolist(), opened.tolist(), strict=True)), preset)
+    return accounts, table
+
+
+def preset_payees(world: World, ids: Pseudonyms) -> tuple[np.ndarray, np.ndarray]:
+    """Payees the bank's customers and businesses had set up before the run (scamsim.payees),
+    as neutral numbers: the bank's own payee records."""
+    payers, payees = [], []
+    for name in ("customers", "businesses"):
+        t: Any = world.table(name)
+        if t is not None and hasattr(t, "preset_payer"):
+            payers.append(t.preset_payer)
+            payees.append(t.preset_payee)
+    if not payers:
+        return np.empty(0, np.int64), np.empty(0, np.int64)
+    return ids(np.concatenate(payers)), ids(np.concatenate(payees))
 
 
 def _write(path: Path, table: Table) -> None:
@@ -94,6 +112,8 @@ class FeatureSink:
             self.online = OnlineFeatures(accounts, self.sim.config.start_date)
             if self.folder is not None:
                 _write(self.folder / "bank/accounts.parquet", self.accounts_table)
+                payer, payee = preset_payees(self.sim.world, self.ids)
+                _write(self.folder / "bank/payees.parquet", {"payer": payer, "payee": payee})
                 _write(
                     self.folder / "truth/accounts.parquet", truth_accounts(self.sim.world, self.ids)
                 )

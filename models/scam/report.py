@@ -21,6 +21,7 @@ from typing import Any
 
 import numpy as np
 import numpy.typing as npt
+from sklearn.metrics import roc_auc_score
 
 from features.definitions import MEANING, NAMES
 from models.scam.data import TEST, TRAIN, TUNE, training_sample, training_sample_by_month
@@ -28,8 +29,8 @@ from models.scam.evaluate import BUDGETS, Window, auc, measure, score_window
 from models.scam.train import Boosted, Calibrated, Logistic, linear_inputs, load, save
 from scamsim.population import AGE_BANDS
 
-FEATURES = Path("data/features/full-seed20261129-24m")
-MODELS = Path("data/models/scam/full-seed20261129-24m")
+FEATURES = Path("data/features/full-seed20261129-24m-correction")
+MODELS = Path("data/models/scam/full-seed20261129-24m-correction")
 FREEZE = Path("docs/model_cards/scam_freeze.json")
 REVIEWS = Path("docs/reviews")
 PRIMARY = 0.005  # the selection rule's budget
@@ -249,30 +250,72 @@ def example_reasons(features: Path, models: Path, n: int = 5) -> list[str]:
     ]
 
 
-def cmd_leakage(features: Path, models: Path = MODELS) -> list[str]:
-    """Shuffling the labels within each month must leave nothing to learn (AUC near 0.5)."""
-    x, y, wt, _, month = training_sample_by_month(features, TRAIN)
-    rng = np.random.default_rng(3)
-    # Shuffle labels within each calendar month, so no time trend survives (7 Dec 2026: equal-sized
-    # blocks that cut across months let a little trend through and gave AUC 0.617, not ~0.5).
-    y_shuffled = y.copy()
-    for m in np.unique(month):
-        b = np.flatnonzero(month == m)
-        y_shuffled[b] = rng.permutation(y[b])
-    shuffled = Boosted.fit(x, y_shuffled, wt)
-    real = (
-        load(models / "lightgbm.joblib")
-        if (models / "lightgbm.joblib").exists()
-        else Boosted.fit(x, y, wt)
+# Label-shuffle pass bar (approved by Martins on 11 Dec 2026, fixed before the run).
+SHUFFLES = (3, 4, 5, 6, 7)
+SHUFFLED_VS_SHUFFLED = (0.45, 0.55)  # average AUC against shuffled tune labels
+SHUFFLED_VS_REAL_MAX = 0.75  # average AUC against real tune labels
+
+
+def shuffled_tune_labels(w: Window, seed: int) -> npt.NDArray[np.bool_]:
+    """The tune window's labels shuffled among its mature payments (same count of positives)."""
+    rng = np.random.default_rng(1_000 + seed)
+    out = w.label.copy()
+    rows = np.flatnonzero(w.mature)
+    out[rows] = rng.permutation(out[rows])
+    return out
+
+
+def shuffle_verdict(vs_shuffled: list[float], vs_real: list[float]) -> tuple[bool, str]:
+    a, b = float(np.mean(vs_shuffled)), float(np.mean(vs_real))
+    lo, hi = SHUFFLED_VS_SHUFFLED
+    ok = lo <= a <= hi and b < SHUFFLED_VS_REAL_MAX
+    text = (
+        f"against shuffled tune labels: average AUC {a:.3f} (shuffles: "
+        f"{', '.join(f'{v:.3f}' for v in vs_shuffled)}; bar {lo}-{hi}); against real tune labels: "
+        f"average AUC {b:.3f} (shuffles: {', '.join(f'{v:.3f}' for v in vs_real)}; bar below "
+        f"{SHUFFLED_VS_REAL_MAX}). **{'PASS' if ok else 'FAIL'}**"
     )
-    w = score_window(features, range(15, 16), {"real": real, "labels shuffled": shuffled})
+    return ok, text
+
+
+def cmd_leakage(features: Path, models: Path = MODELS) -> list[str]:
+    """Shuffling the labels must leave nothing to learn (pass bar: SHUFFLED_VS_SHUFFLED and
+    SHUFFLED_VS_REAL_MAX, over the shuffles in SHUFFLES)."""
+    # Labels are shuffled among each day's mature payments BEFORE the 2% sampling (Martins, 8 Dec
+    # 2026), so the sample is built exactly as in real training. Shuffling only inside the sample
+    # (every reported payment + 2% of the rest) left the real scams mostly labelled "not scam" and
+    # taught the model to score them low (AUC 0.31, not ~0.5).
+    if (models / "lightgbm.joblib").exists():
+        real = load(models / "lightgbm.joblib")
+    else:
+        x, y, wt, _, _ = training_sample_by_month(features, TRAIN)
+        real = Boosted.fit(x, y, wt)
+    shuffled = {}
+    for seed in SHUFFLES:
+        xs, ys, ws, _, _ = training_sample_by_month(features, TRAIN, shuffle_seed=seed)
+        shuffled[f"shuffle {seed}"] = Boosted.fit(xs, ys, ws)
+    w = score_window(features, range(15, 16), {"real": real, **shuffled})
+    vs_real = [auc(w, name) for name in shuffled]
+    vs_shuffled = []
+    for seed, name in zip(SHUFFLES, shuffled, strict=True):
+        m = w.mature
+        y_tune = shuffled_tune_labels(w, seed)[m]
+        vs_shuffled.append(float(roc_auc_score(y_tune, w.scores[name][m])))
+    _, verdict = shuffle_verdict(vs_shuffled, vs_real)
     from models.scam.leakage import HISTORY, check
 
     t = check()
     return [
-        "1. **Labels shuffled** within each calendar month of the training sample (full size): tune-month AUC "
-        f"{auc(w, 'labels shuffled'):.3f}, against {auc(w, 'real'):.3f} with the real labels. Near 0.5 means the "
-        "model can't learn anything from row order or identifiers.",
+        "**Pass bar for the label-shuffle check** (approved by Martins on 11 Dec 2026 and written here "
+        "before the check was run): labels are shuffled among each day's mature payments before the 2% "
+        "sampling, a LightGBM is trained on that sample, and the tune month (month 15) is scored, over "
+        f"{len(SHUFFLES)} shuffles:",
+        f"- shuffled model against **shuffled** tune labels: average AUC between **{SHUFFLED_VS_SHUFFLED[0]} "
+        f"and {SHUFFLED_VS_SHUFFLED[1]}**;",
+        f"- shuffled model against **real** tune labels: average AUC **below {SHUFFLED_VS_REAL_MAX}**.",
+        "",
+        f"1. **Labels shuffled** (full size; the real model scores AUC {auc(w, 'real'):.3f} on the same "
+        f"month): {verdict}",
         "2. **Time shuffled** (dev size, 12 months; each account's event times shuffled among its own events, "
         "features rebuilt offline, the same LightGBM trained on days 1-243 and scored on the rest against labels "
         f"from the real times): AUC {t.auc_shuffled:.3f} shuffled against {t.auc_real:.3f} in real order "

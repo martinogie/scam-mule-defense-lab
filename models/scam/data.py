@@ -133,7 +133,11 @@ def training_sample(
 
 
 def training_sample_by_month(
-    folder: Path, months: range, negative_share: float = 0.02, seed: int = 0
+    folder: Path,
+    months: range,
+    negative_share: float = 0.02,
+    seed: int = 0,
+    shuffle_seed: int | None = None,
 ) -> tuple[
     npt.NDArray[np.float64],
     npt.NDArray[np.int64],
@@ -141,17 +145,25 @@ def training_sample_by_month(
     int,
     npt.NDArray[np.int64],
 ]:
-    """training_sample, plus each row's calendar month (for the label-shuffle leakage check)."""
+    """training_sample, plus each row's calendar month. With `shuffle_seed` (the label-shuffle
+    leakage check), each day's labels are shuffled among its mature payments BEFORE the sampling,
+    so the sample is drawn exactly as in real training, just from meaningless labels."""
     reports = Reports.load(folder)
     end = run_end_ts(folder)
     rng = np.random.default_rng(seed)
+    shuffler = None if shuffle_seed is None else np.random.default_rng(shuffle_seed)
     xs, ys, ws, ms, total = [], [], [], [], 0
     for t in days(folder, months, reports, end):
         m = t["mature"]
         total += int(m.sum())
-        keep = m & (t["label"] | (rng.random(len(m)) < negative_share))
+        label = t["label"]
+        if shuffler is not None:
+            label = label.copy()
+            rows = np.flatnonzero(m)
+            label[rows] = shuffler.permutation(label[rows])
+        keep = m & (label | (rng.random(len(m)) < negative_share))
         xs.append(np.column_stack([t[n][keep] for n in NAMES]))
-        ys.append(t["label"][keep].astype(np.int64))
-        ws.append(np.where(t["label"][keep], 1.0, 1.0 / negative_share))
+        ys.append(label[keep].astype(np.int64))
+        ws.append(np.where(label[keep], 1.0, 1.0 / negative_share))
         ms.append(t["month"][keep])
     return np.concatenate(xs), np.concatenate(ys), np.concatenate(ws), total, np.concatenate(ms)

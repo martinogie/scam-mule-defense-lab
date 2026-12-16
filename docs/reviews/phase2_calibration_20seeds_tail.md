@@ -2,11 +2,13 @@
 
 `uv run python -m scamsim.calibrate --size full --seeds 20 --tail-only`: 24 months, 200,000 customers, seeds [20261129, 20261130, 20261131, 20261132, 20261133, 20261134, 20261135, 20261136, 20261137, 20261138, 20261139, 20261140, 20261141, 20261142, 20261143, 20261144, 20261145, 20261146, 20261147, 20261148].
 **Result: 18 of 18 simulated targets within tolerance on the average.**
+Seeds were run two at a time and saved one by one after a Windows Update restart (13 Dec 2026); each seed is deterministic, so the figures are the same as one run.
+
 
 All figures come from the **calibrated simulation**. Each target is judged by the **average**
 across seeds (Martins' rule, 1 Dec 2026; tail-driven targets on 20 seeds, rule of 2 Dec 2026);
 the min-max across seeds is shown as a range.
-Tolerances are the approved ones, never widened. Run time per seed: 55.2 min, 56.6 min, 57.9 min, 57.0 min, 45.1 min, 58.2 min, 57.1 min, 61.1 min, 24.2 min, 49.8 min, 30.5 min, 42.7 min, 36.0 min, 50.7 min, 27.4 min, 47.3 min, 53.1 min, 42.4 min, 52.1 min, 34.2 min.
+Tolerances are the approved ones, never widened. Run time per seed: 173.9 min, 174.0 min, 164.5 min, 164.1 min, 159.2 min, 158.8 min, 156.6 min, 156.4 min, 159.2 min, 158.4 min, 165.7 min, 164.9 min, 164.4 min, 163.7 min, 162.6 min, 162.7 min, 158.3 min, 157.6 min, 159.5 min, 160.5 min.
 
 | target | kind | target value | tolerance | average | min - max | judged |
 |---|---|---|---|---|---|---|
@@ -27,7 +29,7 @@ Tolerances are the approved ones, never widened. Run time per seed: 55.2 min, 56
 | ftc_business_to_government_impersonation_ratio | published | 1.087 | 0.8696 - 1.3044 | 0.9956 | 0.4923 - 1.488 | OK |
 | ftc_bank_impersonation_largest_business_share | ranking | bank first | | | | OK |
 | frps_average_ach | published | 2622 | 2097.6 - 3146.4 | 2320 | 2283 - 2376 | OK |
-| frps_average_check | published | 2653 | 2122.4 - 3183.6 | 2305 | 2282 - 2327 | OK |
+| frps_average_check | published | 2653 | 2122.4 - 3183.6 | 2305 | 2283 - 2328 | OK |
 
 ## Warning experiment: eligible scam cases per arm (Phase 4 sample size)
 
@@ -37,25 +39,25 @@ Need: about 275 scam cases per arm.
 
 | seed | arm A | arm B | arm C | smallest arm | total cases | warned payments |
 |---|---|---|---|---|---|---|
-| 20261129 | 337 | 316 | 366 | 316 | 1,019 | 1,549 |
-| 20261130 | 361 | 311 | 304 | 304 | 976 | 1,480 |
-| 20261131 | 341 | 315 | 316 | 315 | 972 | 1,437 |
-| 20261132 | 335 | 357 | 347 | 335 | 1,039 | 1,536 |
-| 20261133 | 359 | 346 | 296 | 296 | 1,001 | 1,511 |
-| 20261134 | 333 | 353 | 334 | 333 | 1,020 | 1,527 |
-| 20261135 | 300 | 340 | 324 | 300 | 964 | 1,454 |
-| 20261136 | 357 | 320 | 318 | 318 | 995 | 1,487 |
-| 20261137 | 363 | 361 | 283 | 283 | 1,007 | 1,496 |
-| 20261138 | 311 | 364 | 314 | 311 | 989 | 1,466 |
-| 20261139 | 342 | 345 | 341 | 341 | 1,028 | 1,585 |
-| 20261140 | 327 | 338 | 350 | 327 | 1,015 | 1,528 |
-| 20261141 | 328 | 320 | 346 | 320 | 994 | 1,468 |
-| 20261142 | 329 | 294 | 316 | 294 | 939 | 1,367 |
-| 20261143 | 313 | 335 | 325 | 313 | 973 | 1,446 |
-| 20261144 | 387 | 337 | 333 | 333 | 1,057 | 1,549 |
-| 20261145 | 323 | 335 | 341 | 323 | 999 | 1,481 |
-| 20261146 | 350 | 345 | 312 | 312 | 1,007 | 1,537 |
-| 20261147 | 356 | 299 | 312 | 299 | 967 | 1,472 |
-| 20261148 | 370 | 328 | 368 | 328 | 1,066 | 1,624 |
+| 20261129 | 316 | 298 | 339 | 298 | 953 | 1,460 |
+| 20261130 | 334 | 330 | 287 | 287 | 951 | 1,394 |
+| 20261131 | 345 | 318 | 317 | 317 | 980 | 1,480 |
+| 20261132 | 313 | 351 | 316 | 313 | 980 | 1,488 |
+| 20261133 | 325 | 350 | 279 | 279 | 954 | 1,431 |
+| 20261134 | 334 | 316 | 339 | 316 | 989 | 1,507 |
+| 20261135 | 289 | 343 | 319 | 289 | 951 | 1,445 |
+| 20261136 | 341 | 302 | 289 | 289 | 932 | 1,382 |
+| 20261137 | 338 | 369 | 306 | 306 | 1,013 | 1,531 |
+| 20261138 | 281 | 318 | 314 | 281 | 913 | 1,391 |
+| 20261139 | 334 | 338 | 344 | 334 | 1,016 | 1,533 |
+| 20261140 | 337 | 319 | 327 | 319 | 983 | 1,499 |
+| 20261141 | 322 | 310 | 334 | 310 | 966 | 1,472 |
+| 20261142 | 334 | 291 | 320 | 291 | 945 | 1,390 |
+| 20261143 | 337 | 340 | 341 | 337 | 1,018 | 1,504 |
+| 20261144 | 345 | 319 | 309 | 309 | 973 | 1,492 |
+| 20261145 | 305 | 312 | 316 | 305 | 933 | 1,416 |
+| 20261146 | 345 | 326 | 326 | 326 | 997 | 1,518 |
+| 20261147 | 316 | 331 | 312 | 312 | 959 | 1,472 |
+| 20261148 | 351 | 341 | 310 | 310 | 1,002 | 1,514 |
 
-Smallest arm across seeds: 283 - 341 cases (need about 275).
+Smallest arm across seeds: 279 - 337 cases (need about 275).

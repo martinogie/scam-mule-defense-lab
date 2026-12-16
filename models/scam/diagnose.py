@@ -32,8 +32,8 @@ from scamsim.events import Rail
 from scamsim.scams import TYPES
 from scamsim.world import AccountKind
 
-FEATURES = Path("data/features/full-seed20261129-24m")
-MODELS = Path("data/models/scam/full-seed20261129-24m")
+FEATURES = Path("data/features/full-seed20261129-24m-correction")
+MODELS = Path("data/models/scam/full-seed20261129-24m-correction")
 SCAM, FRAUD = 1, 2
 BANDS = (
     (0, 50_000, "under $500"),
