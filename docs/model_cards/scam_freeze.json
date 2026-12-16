@@ -1,0 +1,64 @@
+{
+  "frozen_on": "2026-12-15",
+  "chosen": "LightGBM",
+  "reason": "higher bank-visible value detection at the 0.5% budget",
+  "primary_measure_tune": {
+    "logistic regression": 0.7648522759191404,
+    "LightGBM": 0.985590529387319
+  },
+  "files": {
+    "model": "226c76c8b8cdc094ace176bb56a4312728a739367ffd95d8e5e68d210af262d0",
+    "calibrated": "109a9171228239369f9836a21f1a467d394ffa4324b601878b362b07bbda0172",
+    "baseline": "7fb177e243563292c41e84969e1e6578ab8ffe61dc0e5c5786f11c5357edebb2"
+  },
+  "rule": "docs/model_cards/scam_selection_rule.md",
+  "rule_sha256": "c6cff52eb10416d35e4a68499f374ff3fecb6fe04a44c10ce66e9231630f72f7",
+  "settings": {
+    "LightGBM": {
+      "n_estimators": 500,
+      "learning_rate": 0.05,
+      "num_leaves": 31,
+      "min_child_samples": 200,
+      "subsample": 0.8,
+      "subsample_freq": 1,
+      "colsample_bytree": 0.8,
+      "reg_lambda": 1.0,
+      "random_state": 0
+    },
+    "logistic regression": "scikit-learn LogisticRegression on standardised features, one-hot rail, log-scaled counts and times (models/scam/train.py)",
+    "calibration": "isotonic regression on a weighted sample of the tune months (seed 1)",
+    "training": "months 1-14: every reported payment + 2% of the rest, weighted 50"
+  },
+  "alert_thresholds": {
+    "rule": "an alert is a payment among the top budget share of all scored payments in the window being scored; the budgets are fixed, the score cut-off follows from them",
+    "budgets": [
+      0.001,
+      0.005,
+      0.01
+    ],
+    "tune_score_cutoffs_for_reference": {
+      "logistic regression": {
+        "0.1%": 0.008468544110655785,
+        "0.5%": 0.0024761157110333443,
+        "1.0%": 0.0017117818351835012
+      },
+      "LightGBM": {
+        "0.1%": 0.03152873367071152,
+        "0.5%": 0.0014831057051196694,
+        "1.0%": 0.0003471143136266619
+      }
+    }
+  },
+  "data": {
+    "features": "data/features/full-seed20261129-24m-timing",
+    "manifest_sha256": "22e4675b46a24405116153036466a207f69565c1e68bc4c0af4234d629fa1be0",
+    "tuned_on_months": [
+      15,
+      18
+    ],
+    "test_months": [
+      19,
+      24
+    ]
+  }
+}
