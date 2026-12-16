@@ -1,0 +1,19 @@
+{
+  "fitted_on_months": [
+    15,
+    18
+  ],
+  "payments": 6434528,
+  "reported": 719,
+  "method": "isotonic",
+  "choice": "lower mean log loss on the held-out tune month (fit on 3, score the 4th)",
+  "held_out_log_loss": {
+    "isotonic": 0.0003797425700966011,
+    "Platt": 0.00040279881332754686
+  },
+  "frozen_calibration_log_loss": 0.0007623180114186131,
+  "file": "phase4_calibrated.joblib",
+  "sha256": "3f2af06e981a6d08036bce19d968954bdbfe8bb2b76899eb15f3300ae049f716",
+  "base_model_sha256": "226c76c8b8cdc094ace176bb56a4312728a739367ffd95d8e5e68d210af262d0",
+  "meaning": "chance the payment is reported as a scam or unauthorised fraud within 60 days"
+}
