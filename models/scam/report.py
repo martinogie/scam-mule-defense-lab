@@ -13,6 +13,7 @@ All figures come from the calibrated simulation.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import itertools
 import json
 from datetime import date
@@ -21,19 +22,36 @@ from typing import Any
 
 import numpy as np
 import numpy.typing as npt
-from sklearn.metrics import roc_auc_score
+from sklearn.metrics import average_precision_score, roc_auc_score
 
 from features.definitions import MEANING, NAMES
 from models.scam.data import TEST, TRAIN, TUNE, training_sample, training_sample_by_month
-from models.scam.evaluate import BUDGETS, Window, auc, measure, score_window
-from models.scam.train import Boosted, Calibrated, Logistic, linear_inputs, load, save
+from models.scam.evaluate import (
+    BUDGETS,
+    Window,
+    alerts,
+    auc,
+    measure,
+    precision_recall,
+    score_window,
+)
+from models.scam.train import (
+    LGBM_SETTINGS,
+    Boosted,
+    Calibrated,
+    Logistic,
+    linear_inputs,
+    load,
+    save,
+)
 from scamsim.population import AGE_BANDS
 
-FEATURES = Path("data/features/full-seed20261129-24m-correction")
-MODELS = Path("data/models/scam/full-seed20261129-24m-correction")
+FEATURES = Path("data/features/full-seed20261129-24m-timing")
+MODELS = Path("data/models/scam/full-seed20261129-24m-timing")
 FREEZE = Path("docs/model_cards/scam_freeze.json")
 REVIEWS = Path("docs/reviews")
 PRIMARY = 0.005  # the selection rule's budget
+SCAM_KIND = 1
 
 
 def _pct(x: float) -> str:
@@ -85,6 +103,20 @@ def cmd_train(features: Path, models: Path) -> list[str]:
     ]
 
 
+def pr_auc(w: Window, names: list[str]) -> list[str]:
+    m, scam = w.mature, w.kind == SCAM_KIND
+    lines = [
+        "| model | AUC (reported) | PR-AUC (reported) | AUC (truth scam) | PR-AUC (truth scam) |",
+        "|---|---|---|---|---|",
+    ]
+    for n in names:
+        lines.append(
+            f"| {n} | {auc(w, n):.4f} | {average_precision_score(w.label[m], w.scores[n][m]):.3f} | "
+            f"{auc(w, n, bank=False):.4f} | {average_precision_score(scam, w.scores[n]):.3f} |"
+        )
+    return lines
+
+
 def cmd_tune(features: Path, models: Path, freeze: Path) -> tuple[list[str], dict[str, Any]]:
     cands = {
         "logistic regression": load(models / "logistic.joblib"),
@@ -113,6 +145,34 @@ def cmd_tune(features: Path, models: Path, freeze: Path) -> tuple[list[str], dic
             "baseline": save(cands["logistic regression"], models / "baseline.joblib"),
         },
         "rule": "docs/model_cards/scam_selection_rule.md",
+        "rule_sha256": hashlib.sha256(
+            Path("docs/model_cards/scam_selection_rule.md").read_bytes()
+        ).hexdigest(),
+        "settings": {
+            "LightGBM": {k: v for k, v in LGBM_SETTINGS.items() if k != "verbose"},
+            "logistic regression": "scikit-learn LogisticRegression on standardised features, one-hot rail, log-scaled counts and times (models/scam/train.py)",
+            "calibration": "isotonic regression on a weighted sample of the tune months (seed 1)",
+            "training": "months 1-14: every reported payment + 2% of the rest, weighted 50",
+        },
+        "alert_thresholds": {
+            "rule": "an alert is a payment among the top budget share of all scored payments in the window being scored; the budgets are fixed, the score cut-off follows from them",
+            "budgets": list(BUDGETS),
+            "tune_score_cutoffs_for_reference": {
+                n: {
+                    f"{bud:.1%}": float(w.scores[n][alerts(w.scores[n], bud)].min())
+                    for bud in BUDGETS
+                }
+                for n in cands
+            },
+        },
+        "data": {
+            "features": features.as_posix(),
+            "manifest_sha256": hashlib.sha256(
+                (features / "manifest.json").read_bytes()
+            ).hexdigest(),
+            "tuned_on_months": [TUNE.start, TUNE.stop - 1],
+            "test_months": [TEST.start, TEST.stop - 1],
+        },
     }
     freeze.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
     lines = [
@@ -121,7 +181,9 @@ def cmd_tune(features: Path, models: Path, freeze: Path) -> tuple[list[str], dic
         "",
         *table(w, list(cands)),
         "",
-        f"AUC (reported, for reference): logistic {auc(w, 'logistic regression'):.3f}, LightGBM {auc(w, 'LightGBM'):.3f}.",
+        *pr_auc(w, list(cands)),
+        "",
+        *precision_recall(w, list(cands), "tune months 15-18"),
         "",
         f"**Chosen by the rule: {chosen}** ({why}: logistic {_pct(a['vdr_bank'])}, LightGBM {_pct(b['vdr_bank'])}).",
         "Calibrated on the tune months (isotonic). Frozen: "
@@ -174,13 +236,11 @@ def reasons(
     return contrib, out
 
 
-def cmd_test(features: Path, models: Path, freeze: Path) -> list[str]:
+def cmd_test(features: Path, models: Path, freeze: Path, months: range = TEST) -> list[str]:
     record = json.loads(freeze.read_text("utf-8"))
     done = models / "test_done.json"
     if done.exists():
         raise SystemExit("The one-time test has already been run; it is not run again.")
-    import hashlib
-
     for key, file in (
         ("model", "chosen.joblib"),
         ("calibrated", "chosen_calibrated.joblib"),
@@ -194,26 +254,25 @@ def cmd_test(features: Path, models: Path, freeze: Path) -> list[str]:
     names = {f"{record['chosen']} (chosen)": chosen}
     if record["chosen"] != "logistic regression":
         names["logistic regression (baseline)"] = baseline
-    w = score_window(features, TEST, {**names, "calibrated": calibrated}, keep_x=5_000)
+    w = score_window(features, months, {**names, "calibrated": calibrated}, keep_x=5_000)
     first = next(iter(names))
     probs = w.scores["calibrated"].astype(np.float64)
     contrib, _ = reasons(chosen, w.sample_x)
     importance = np.abs(contrib).mean(axis=0)
     top = np.argsort(-importance)[:10]
-    # reasons for a sample of the chosen model's alerts at 0.5%
-    from models.scam.evaluate import alerts
-
     flagged = alerts(w.scores[first], PRIMARY)
     lines = [
-        f"Test months 19-24: {len(w.amount):,} scored payments; bank-visible figures use the {int(w.mature.sum()):,} mature ones "
-        f"(months 19-22, {int((w.label & w.mature).sum()):,} reported); truth: {int((w.kind == 1).sum()):,} scam victims' payments, "
+        f"Months {months.start}-{months.stop - 1}: {len(w.amount):,} scored payments; bank-visible figures use the {int(w.mature.sum()):,} mature ones "
+        f"(months {months.start}-{months.stop - 3}, {int((w.label & w.mature).sum()):,} reported); truth: {int((w.kind == 1).sum()):,} scam victims' payments, "
         f"{int((w.kind == 2).sum()):,} unauthorised-fraud payments.",
         "",
         *table(w, list(names)),
         "",
-        "AUC (reported, for reference): "
-        + ", ".join(f"{n} {auc(w, n):.3f}" for n in names)
-        + f"; against truth scams: {auc(w, first, bank=False):.3f}.",
+        "AUC and PR-AUC, for reference (PR-AUC starts at the base rate for a random model):",
+        "",
+        *pr_auc(w, list(names)),
+        "",
+        *precision_recall(w, list(names), f"months {months.start}-{months.stop - 1}"),
         "",
         f"**Friction by age group** (share of genuine payments alerted, {first}):",
         "",
@@ -233,13 +292,13 @@ def cmd_test(features: Path, models: Path, freeze: Path) -> list[str]:
     return lines
 
 
-def example_reasons(features: Path, models: Path, n: int = 5) -> list[str]:
+def example_reasons(features: Path, models: Path, month: int = TEST.start, n: int = 5) -> list[str]:
     """Plain-English reasons for a few high-scoring test payments (after the test)."""
     from models.scam.data import Reports, days, run_end_ts
 
     chosen = load(models / "chosen.joblib")
     reports, end = Reports.load(features), run_end_ts(features)
-    t = next(iter(days(features, range(19, 20), reports, end)))
+    t = next(iter(days(features, range(month, month + 1), reports, end)))
     x = np.column_stack([t[k] for k in NAMES])
     s = chosen.score(x)
     idx = np.argsort(-s)[:n]

@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from features.definitions import NAMES
-from models.scam.evaluate import Window, alerts, auc, measure
+from models.scam.evaluate import Window, alerts, auc, measure, precision_recall
 from models.scam.leakage import shuffle_times
 from models.scam.report import cmd_test, reasons
 from models.scam.train import Boosted, Calibrated, Logistic, linear_inputs, load, save
@@ -107,6 +107,14 @@ def test_measures_at_a_budget() -> None:
     assert set(m4) >= {"friction_business"}
     assert auc(w, "m") == pytest.approx(auc(w, "m"))
     assert 0.5 < auc(w, "m", bank=False) <= 1.0
+
+
+def test_precision_recall_reports_everyone_and_personal_customers() -> None:
+    lines = precision_recall(_window(), ["m"], "test months")
+    rows = [line for line in lines if line.startswith("| m |")]
+    assert len(rows) == 6  # three budgets, everyone and personal customers
+    assert sum("| personal customers |" in r for r in rows) == 3
+    assert "test months" in lines[0]
 
 
 def test_reasons_name_features_in_plain_words() -> None:
