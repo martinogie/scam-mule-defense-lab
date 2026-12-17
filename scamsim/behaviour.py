@@ -41,7 +41,7 @@ import numpy as np
 import numpy.typing as npt
 
 from scamsim.calibration import load_targets
-from scamsim.events import SECONDS_PER_DAY, EventBatch, EventType, Rail
+from scamsim.events import SCAM_TYPES, SECONDS_PER_DAY, Claim, EventBatch, EventType, Rail
 from scamsim.identity import BUSINESS_DEVICE, BUSINESS_IP
 from scamsim.population import Businesses, Customers, Employment, age_band_of, load_metros
 from scamsim.rails import is_business_day, next_business_day
@@ -292,6 +292,7 @@ class _Batch:
         device: Int64Array | None = None,
         ip: Int64Array | None = None,
         claim: Int64Array | None = None,
+        reported_type: Int64Array | None = None,
     ) -> None:
         n = len(ts)
         keeps_amount = kind in (EventType.PAYMENT, EventType.REPORT)
@@ -312,13 +313,14 @@ class _Batch:
                 np.full(n, -1, dtype=np.int64) if device is None else device,
                 np.full(n, -1, dtype=np.int64) if ip is None else ip,
                 np.full(n, -1, dtype=np.int64) if claim is None else claim,
+                np.full(n, -1, dtype=np.int64) if reported_type is None else reported_type,
             )
         )
 
     def build(self) -> EventBatch:
         if not self.parts:
             return EventBatch.empty()
-        cols = [np.concatenate([p[i] for p in self.parts]) for i in range(9)]
+        cols = [np.concatenate([p[i] for p in self.parts]) for i in range(10)]
         return EventBatch.of(
             ts=cols[0],
             event_type=cols[1],
@@ -329,6 +331,7 @@ class _Batch:
             device=cols[6],
             ip=cols[7],
             claim=cols[8],
+            reported_type=cols[9],
         )
 
 
@@ -859,6 +862,9 @@ class CustomerBehaviour:
         due = [d for d in due if open_now[d[1] - self.base]]
         if due:
             cols = np.array(due, dtype=np.int64)
+            # A wrong "scam" claim names some scam type too. Picked from the report itself (no
+            # random draw, so nothing else in the run changes); 9 = number of scam types.
+            named = (cols[:, 1] * 2_654_435_761 + cols[:, 0]) % SCAM_TYPES
             out.add(
                 cols[:, 0],
                 EventType.REPORT,
@@ -867,6 +873,7 @@ class CustomerBehaviour:
                 cols[:, 3],
                 cols[:, 4],
                 claim=cols[:, 5],
+                reported_type=np.where(cols[:, 5] == int(Claim.SCAM), named, -1),
             )
 
     def _later(

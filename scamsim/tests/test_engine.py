@@ -310,7 +310,14 @@ class ReportsAClosedAccount(Plugin):
 
     def step(self, ctx: DayContext) -> EventBatch:
         report = Event(
-            ctx.day_start + 10, EventType.REPORT, self.a, self.gone, 500, Rail.P2P, claim=Claim.SCAM
+            ctx.day_start + 10,
+            EventType.REPORT,
+            self.a,
+            self.gone,
+            500,
+            Rail.P2P,
+            claim=Claim.SCAM,
+            reported_type=0,
         )
         return EventBatch.from_events([report])
 

@@ -33,9 +33,25 @@ class Effects:
     call_uncovers_scam_if_coached: float
     genuine_gives_up: dict[str, float]  # arm -> chance a warned genuine customer gives up
     genuine_released_after_call: float
+    mismatch_factor: float = 1.0  # a specific warning written for the wrong scam group
+    wrong_reported_type_rate: float = 0.0  # scam reports naming the wrong type
 
-    def stop_chance(self, arm: int, scam_type: str, coached: bool, age_band: int) -> float:
+    def stop_chance(
+        self, arm: int, scam_type: str, coached: bool, age_band: int, matched: bool = True
+    ) -> float:
+        """Chance a warned victim stops. A scam-specific warning (arm 1 or 2) whose message was
+        written for another scam group (`matched` False) works like the generic warning, scaled
+        by `mismatch_factor`; the delay arm keeps the delay's own benefit on top."""
         p = self.stop_when_warned[ARMS[arm]][scam_type]
+        if arm > 0 and not matched:
+            generic = self.stop_when_warned[ARMS[0]][scam_type]
+            delay = (
+                self.stop_when_warned[ARMS[2]][scam_type]
+                - self.stop_when_warned[ARMS[1]][scam_type]
+                if arm == 2
+                else 0.0
+            )
+            p = generic * self.mismatch_factor + max(0.0, delay)
         if coached:
             p *= self.coaching_multiplier
         if age_band >= 0:
@@ -60,4 +76,6 @@ def load_effects(path: Path = EFFECTS_FILE) -> Effects:
         call_uncovers_scam_if_coached=float(raw["call_uncovers_scam_if_coached"]),
         genuine_gives_up={arm: float(raw["genuine_gives_up"][arm]) for arm in ARMS},
         genuine_released_after_call=float(raw["genuine_released_after_call"]),
+        mismatch_factor=float(raw["mismatch_factor"]),
+        wrong_reported_type_rate=float(raw["wrong_reported_type_rate"]),
     )

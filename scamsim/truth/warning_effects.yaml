@@ -76,3 +76,11 @@ genuine_gives_up:
   specific: 0.04
   specific_delay: 0.08
 genuine_released_after_call: 0.97
+
+# Phase 4 step 1 (approved by Martins, 16 Dec 2026).
+# A scam-specific warning (arms B and C) written for the wrong scam group: stop chance =
+# the generic warning's chance for the true type x mismatch_factor; arm C also keeps the
+# delay's own benefit (its chance minus arm B's, for the true type). Range 0.7-1.0.
+mismatch_factor: 0.9
+# Share of scam reports that name the wrong scam type (another type at random). Range 0.05-0.20.
+wrong_reported_type_rate: 0.10

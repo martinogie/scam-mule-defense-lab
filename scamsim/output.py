@@ -167,6 +167,7 @@ def truth_tables(sim: Simulation, ids: Pseudonyms) -> dict[str, Table]:
             "will_report": np.asarray(sc.will_report, dtype=bool),  # type: ignore[attr-defined]
             "report_delay_s": np.asarray(sc.report_delay, dtype=np.int64),  # type: ignore[attr-defined]
             "claim": np.asarray(sc.claim, dtype=np.int64),  # type: ignore[attr-defined]
+            "reported_type": np.asarray(sc.reported_type, dtype=np.int64),  # type: ignore[attr-defined]
         }
         o = sc.outcomes  # type: ignore[attr-defined]
         out["scam_outcomes"] = {

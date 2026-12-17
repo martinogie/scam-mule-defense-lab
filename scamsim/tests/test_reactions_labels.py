@@ -41,6 +41,7 @@ from scamsim.labels import (
 )
 from scamsim.randomness import stream
 from scamsim.reaction_report import leak_problems, learning_split, main, pending_learning
+from scamsim.scam_groups import INVESTMENT_ROMANCE, PURCHASE_JOB_INVOICE
 from scamsim.scams import TYPES
 from scamsim.schedule_guard import CHICAGO
 from scamsim.world import NAMESPACE_SIZE, AccountKind, prefix_code
@@ -118,10 +119,13 @@ def test_the_bank_warns_holds_and_blocks_first_payments(run: dict[str, Any]) -> 
             (240, pay, me, stranger, HOLD_CENTS, card),  # card can be disputed: not looked at
         ]
     )
-    action, arm = bank.decide(b)
+    action, arm, group = bank.decide(b)
     assert action.tolist() == [Action.ALLOW, Action.WARN, Action.HOLD, Action.ALLOW, Action.ALLOW]
     assert arm[1] == arm[2] == bank.arm(me)
     assert arm[0] == -1
+    # The bank's scam-group guess (Phase 4 step 1): first payment, $1,000, no call -> purchase/
+    # job/invoice; the second payment to the same payee -> investment/romance; none if allowed.
+    assert group.tolist() == [-1, PURCHASE_JOB_INVOICE, INVESTMENT_ROMANCE, -1, -1]
     # A report names the crook; payments to them are blocked from the next step, not this one.
     report = batch([(300, int(EventType.REPORT), me, crook, 500, wire)])
     bank.learn(report)
@@ -510,3 +514,23 @@ def test_takeovers_keep_happening_after_the_bank_blocks_earlier_drops(
     assert len(np.unique(drops)) == len(drops)  # one fresh drop per case
     # Nearly no takeover is stopped (a hold on a rare $10k+ first payment is the only way).
     assert f.stopped[takeover].mean() < 0.05
+
+
+def test_scam_reports_name_a_type_mostly_the_true_one(run: dict[str, Any]) -> None:
+    """Phase 4 step 1: scam reports name a scam type (wrong about 10% of the time); other events
+    carry none; the bank's decisions record its scam-group guess."""
+    sc = run["scammers"]
+    scam_claims = sc.claim == int(Claim.SCAM)
+    named = sc.reported_type[scam_claims]
+    assert (named >= 0).all()
+    assert (sc.reported_type[~scam_claims] == -1).all()
+    right = (named == sc.plan.cases.type[scam_claims]).mean()
+    assert 0.85 < right < 0.95
+    for r in run["days"]:
+        e = r.events
+        report = (e.event_type == EventType.REPORT) & (e.claim == int(Claim.SCAM))
+        assert (e.reported_type[report] >= 0).all()
+        assert (e.reported_type[~report] == -1).all()
+    d = run["bank"].decisions
+    assert len(d.group) == len(d.action)
+    assert set(d.group) <= {0, 1, 2}  # every decision the bank made has a guess

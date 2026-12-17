@@ -50,6 +50,7 @@ BANK_EVENT_COLUMNS = (
     "device",
     "ip",
     "claim",
+    "reported_type",  # the scam type named in a scam report (Phase 4 step 1); -1 otherwise
     *SESSION_COLUMNS,  # what the app saw while the payment was made (Phase 3 step 1)
 )
 BANK_DECISION_COLUMNS = (
@@ -60,6 +61,7 @@ BANK_DECISION_COLUMNS = (
     "rail",
     "action",
     "arm",
+    "group",  # the bank's guess of the scam group (scamsim.scam_groups); -1 if none
     "went_ahead",
 )
 KNOWN_MULE_COLUMNS = ("account", "known_ts", "how")
@@ -97,6 +99,7 @@ def bank_events(r: DayResult, ids: Pseudonyms) -> dict[str, np.ndarray]:
         "device": ids(e.device),
         "ip": ids(e.ip),
         "claim": e.claim,
+        "reported_type": e.reported_type,
         **{name: getattr(e, name) for name in SESSION_COLUMNS},
     }
 
@@ -110,6 +113,7 @@ def bank_decisions(d: Decisions, ids: Pseudonyms) -> dict[str, np.ndarray]:
         "rail": np.array(d.rail, dtype=np.int8),
         "action": np.array(d.action, dtype=np.int8),
         "arm": np.array(d.arm, dtype=np.int8),
+        "group": np.array(d.group, dtype=np.int8),
         "went_ahead": np.array(d.went_ahead, dtype=bool),
     }
 

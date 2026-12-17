@@ -29,6 +29,7 @@ import numpy as np
 import numpy.typing as npt
 
 from scamsim.events import Claim, EventBatch, EventType, Rail
+from scamsim.scam_groups import NO_GROUP, predict_group
 from scamsim.world import AccountKind, World
 
 Int64Array = npt.NDArray[np.int64]
@@ -73,6 +74,7 @@ class Decisions:
     rail: list[int] = field(default_factory=list)
     action: list[int] = field(default_factory=list)
     arm: list[int] = field(default_factory=list)
+    group: list[int] = field(default_factory=list)  # the bank's guess of the scam group
     went_ahead: list[bool] = field(default_factory=list)
 
     def __len__(self) -> int:
@@ -89,19 +91,24 @@ class Bank:
         self._reported: list[int] = []  # payees reported this step (blocked from the next)
         self.decisions = Decisions()
         self._arms: dict[int, int] = {}
+        # Payments to each recent new payee so far (for the scam-group guess). A payee not in the
+        # new-payee memory was added long ago, so the customer has very likely paid it before.
+        self.paid_to_new: dict[tuple[int, int], int] = {}
 
     def arm(self, account: int) -> int:
         if account not in self._arms:
             self._arms[account] = int(arm_of(np.array([account]), self.seed)[0])
         return self._arms[account]
 
-    def decide(self, batch: EventBatch) -> tuple[Int8Array, Int8Array]:
-        """The action for each event (ALLOW for everything the bank doesn't look at) and the arm."""
+    def decide(self, batch: EventBatch) -> tuple[Int8Array, Int8Array, Int8Array]:
+        """For each event: the action (ALLOW for everything the bank doesn't look at), the warning
+        arm, and the bank's guess of the scam group (scamsim.scam_groups; NO_GROUP if allowed)."""
         n = len(batch)
         action = np.zeros(n, dtype=np.int8)
         arm = np.full(n, -1, dtype=np.int8)
+        group = np.full(n, NO_GROUP, dtype=np.int8)
         if n == 0:
-            return action, arm
+            return action, arm, group
         e = batch
         # New payees in this batch count straight away for this batch's own payments.
         local: dict[tuple[int, int], int] = {}
@@ -112,7 +119,7 @@ class Bank:
         pay = (e.event_type == EventType.PAYMENT) & np.isin(e.rail, FINAL_RAILS)
         rows = np.flatnonzero(pay)
         if not len(rows):
-            return action, arm
+            return action, arm, group
         ours = np.isin(
             self.world.accounts.kind(e.account_id[rows]),
             [int(AccountKind.CUSTOMER), int(AccountKind.BUSINESS)],
@@ -124,10 +131,13 @@ class Bank:
                 int(e.ts[k]),
                 int(e.amount_cents[k]),
             )
+            added = local.get((payer, payee), self.new_payees.get((payer, payee)))
+            prior = self.paid_to_new.get((payer, payee), 0) if added is not None else 1
+            if added is not None:
+                self.paid_to_new[(payer, payee)] = prior + 1
             if payee in self.blocklist:
                 action[k] = Action.BLOCK
             else:
-                added = local.get((payer, payee), self.new_payees.get((payer, payee)))
                 first = added is not None and 0 <= ts - added <= FIRST_PAYMENT_WINDOW
                 if first and cents >= HOLD_CENTS:
                     action[k] = Action.HOLD
@@ -135,7 +145,10 @@ class Bank:
                     action[k] = Action.WARN
             if action[k] != Action.ALLOW:
                 arm[k] = self.arm(payer)
-        return action, arm
+                group[k] = predict_group(
+                    e.on_call[k], e.remote_access[k], prior, e.amount_cents[k]
+                )[()]
+        return action, arm, group
 
     def record(
         self,
@@ -144,6 +157,7 @@ class Bank:
         action: Int8Array,
         arm: Int8Array,
         went_ahead: npt.NDArray[np.bool_],
+        group: Int8Array | None = None,
     ) -> None:
         d = self.decisions
         for j, k in enumerate(rows.tolist()):
@@ -154,6 +168,7 @@ class Bank:
             d.rail.append(int(batch.rail[k]))
             d.action.append(int(action[k]))
             d.arm.append(int(arm[k]))
+            d.group.append(int(group[k]) if group is not None else NO_GROUP)
             d.went_ahead.append(bool(went_ahead[j]))
 
     def learn(self, batch: EventBatch) -> None:
@@ -180,3 +195,4 @@ class Bank:
         if len(self.new_payees) > 200_000:  # forget payees added long ago (keeps memory small)
             cutoff = now - 2 * FIRST_PAYMENT_WINDOW
             self.new_payees = {k: v for k, v in self.new_payees.items() if v >= cutoff}
+            self.paid_to_new = {k: v for k, v in self.paid_to_new.items() if k in self.new_payees}

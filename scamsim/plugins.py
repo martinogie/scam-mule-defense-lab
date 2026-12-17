@@ -132,11 +132,14 @@ class Plugin:
         rows: npt.NDArray[np.int64],
         action: npt.NDArray[np.int8],
         arm: npt.NDArray[np.int8],
+        group: npt.NDArray[np.int8] | None = None,
     ) -> npt.NDArray[np.bool_]:
         """The bank warned, held or blocked some of the payments this plug-in just made.
 
         `rows` index the batch this plug-in returned; `action` is the bank's decision for each
-        (scamsim.bank.Action: 1 warn, 2 hold and call, 3 block) and `arm` the warning arm. Return
+        (scamsim.bank.Action: 1 warn, 2 hold and call, 3 block), `arm` the warning arm and
+        `group` the bank's guess of the scam group (scamsim.scam_groups), which picks the message
+        of a scam-specific warning. Return
         which payments still go ahead. By default warned and held payments go ahead, blocked ones
         don't; plug-ins override this to make their agents react (Phase 2 step 6).
         """
