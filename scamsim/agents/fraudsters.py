@@ -7,7 +7,10 @@ taken-over online banking login. The differences matter for detection and for re
 - **Stolen cards:** a burst of card payments at shops the customer has never used, over a day
   or two, often online, at any hour.
 - **Account takeover:** a login from a device and address the customer has never used, a new payee,
-  then fast transfers out within the hour.
+  then fast transfers out within the hour. Each takeover pays out to its own drop account at another
+  bank: criminals rotate drop accounts, so one blocked drop doesn't stop the next takeover. (Until
+  Dec 2026 all takeovers shared 20 drops; the bank had blocked all 20 within about seven months, so
+  later takeovers were all stopped at the first payment and none appeared in months 8-24.)
 - **Labels:** the customer notices quickly (statements, alerts) and nearly always reports it,
   because unauthorised payments carry a refund right (Regulation E); the report is "unauthorised".
 - **Reactions:** a warning reaches the criminal, who ignores it; a hold-and-call reaches the real
@@ -60,7 +63,8 @@ class FraudSettings:
     takeover_payments: tuple[int, int] = (1, 3)
     takeover_median_cents: int = 150_000
     report_rate: float = 0.92  # unauthorised payments are nearly always reported (refund right)
-    drop_accounts: int = 20  # where taken-over money goes (other banks)
+    # Each takeover's drop account was opened this many days before the case (range).
+    drop_opened_days: tuple[int, int] = (30, 900)
 
 
 SETTINGS = FraudSettings()
@@ -76,10 +80,7 @@ class FraudstersPlugin(Plugin):
     prefix = "F"
 
     def setup(self, ctx: SetupContext) -> None:
-        opened = -ctx.rng.integers(30, 900, size=SETTINGS.drop_accounts)
-        self.drops = ctx.world.accounts.open(
-            SETTINGS.drop_accounts, AccountKind.EXTERNAL, opened, self.name
-        )
+        pass  # drop accounts are opened in `link`, one per takeover case, once the cases are drawn
 
     def link(self, ctx: SetupContext) -> None:
         people = ctx.world.table("customers")
@@ -103,6 +104,14 @@ class FraudstersPlugin(Plugin):
         start = rng.integers(0, max(cfg.days, 1), size=len(victims))
         self.kind, self.victim = kind, people.account[victims]
         self.start_day = start
+        # One fresh drop account per takeover case (-1 for stolen-card cases, which pay shops).
+        takeovers = np.flatnonzero(kind == TAKEOVER)
+        lo, hi = s.drop_opened_days
+        opened = start[takeovers] - rng.integers(lo, hi, size=len(takeovers))
+        self.drop = np.full(len(victims), -1, dtype=np.int64)
+        self.drop[takeovers] = ctx.world.accounts.open(
+            len(takeovers), AccountKind.EXTERNAL, opened, self.name
+        )
         rows: list[
             tuple[int, int, int, int, int, int, int, int, int]
         ] = []  # ts, kind, payer, payee, cents, rail, device, ip, case
@@ -131,7 +140,7 @@ class FraudstersPlugin(Plugin):
                     FRAUD_DEVICE + k,
                     FRAUD_IP + int(rng.integers(0, 50)),
                 )  # criminals reuse addresses
-                drop = int(rng.choice(self.drops))
+                drop = int(self.drop[k])
                 rows.append((t0, int(EventType.LOGIN), victim, -1, 0, -1, device, ip, k))
                 rows.append(
                     (t0 + 300, int(EventType.NEW_PAYEE), victim, drop, 0, -1, device, ip, k)

@@ -487,3 +487,26 @@ def test_pending_learning_finds_notices_and_reports_still_to_come(run: dict[str,
     mules = set(run["mules"].roster.account.tolist())
     assert set(pending) <= mules
     assert all(when >= RUN.days * DAY - 30 * DAY for when in pending.values())
+
+
+def test_takeovers_keep_happening_after_the_bank_blocks_earlier_drops(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Regression (Dec 2026): all takeovers once shared 20 drop accounts, so the bank's blocklist
+    (payees named in reports) had stopped every takeover by month 8 of a full run. Each takeover now
+    pays its own fresh drop, so blocking one doesn't stop the others."""
+    from scamsim.agents import fraudsters
+
+    monkeypatch.setattr(
+        fraudsters, "SETTINGS", replace(fraudsters.SETTINGS, takeover_victims_per_year=0.05)
+    )
+    f = FraudstersPlugin()
+    cfg = replace(load_config("dev"), customers=10_000, businesses=200, months=3)
+    sim = Simulation(cfg, [CustomersPlugin(), BusinessesPlugin(), OutsidePlugin(), f])
+    sim.run(MemorySink())
+    takeover = np.flatnonzero(f.kind == 1)
+    assert len(takeover) > 40  # enough cases for reports to reach the blocklist mid-run
+    drops = f.drop[takeover]
+    assert len(np.unique(drops)) == len(drops)  # one fresh drop per case
+    # Nearly no takeover is stopped (a hold on a rare $10k+ first payment is the only way).
+    assert f.stopped[takeover].mean() < 0.05

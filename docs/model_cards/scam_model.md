@@ -1,6 +1,6 @@
 # Model card: scam payment model (Phase 3)
 
-Written 15 December 2026, after the one-time test. Every figure comes from the **calibrated
+Written 15 December 2026, after the one-time test; updated 16 December 2026 (account-takeover bug, Phase 4 calibration). Every figure comes from the **calibrated
 simulation** (full size, seed 20261129, 24 months, 200,000 customers), not from a real bank.
 
 ## Limits first
@@ -20,9 +20,26 @@ project built. They don't show how it would do at a real bank.
    The model has never seen that.
 3. **One seed, one run.** All figures come from a single simulated world (seed 20261129). The spread
    across seeds has not been measured; that comes in later phases.
-4. **No unauthorised fraud in the test months.** The test window has no account-takeover payments,
-   so "fraud (truth)" shows n/a. The model was trained mainly on scam reports (98% of labels), and
-   its performance on unauthorised fraud is unknown.
+4. **No unauthorised fraud after month 7, because of a simulator bug (found and fixed 16 Dec 2026).**
+   - **What happened:** the test window has no account-takeover payments, so "fraud (truth)" shows
+     n/a. The approved rate (0.1% a year of customers who bank online) implies about 70 takeovers
+     in six months, not zero.
+   - **Why:** every takeover sent its money to one of only 20 shared drop accounts at other banks,
+     always on a final rail. The stand-in bank blocks any payee named in a report. By about month 7
+     all 20 drops were blocked, so every later takeover was stopped at its first payment and left
+     no scored payment.
+   - **Evidence:**
+     - takeover payments by month: 15, 18, 10, 3, 3, 0, 1, then none;
+     - on the old code, the share of takeovers stopped rose from 44% to 94% within three months
+       (scamsim/tests/test_reactions_labels.py).
+   - **Not a labelling or timing problem:** the cases were drawn evenly over the 24 months. They
+     were stopped, not mislabelled.
+   - **Fix:** each takeover now pays out to its own fresh drop account, as criminals rotate drop
+     accounts, so one blocked drop no longer stops the next takeover.
+   - **What this means for this model:** it was trained on a world where takeovers faded out
+     early, and only 47 of its labelled payments (2%) were takeovers. Its performance on
+     unauthorised fraud is unknown. The fix takes effect in the next simulated run, Phase 4's
+     deployment period. The Phase 3 data, model and test were not rerun or changed.
 5. **The labels are simulated reports.** A payment counts as bad only if the simulated customer
    reported it within 60 days. Real reporting is messier. It is late and incomplete, and some
    reports are disputes that turn out not to be scams.
@@ -32,9 +49,11 @@ project built. They don't show how it would do at a real bank.
 7. **Easy business payments lift the AUC.** Millions of payroll and supplier payments are easy to
    clear. That raises AUC without helping on the hard cases, so judge the model on precision and
    recall at the budgets, not on AUC.
-8. **The top probabilities are too high.** Above a predicted 0.2, the model predicts 0.39 on
-   average, but only 0.27 of those payments were reported. Phase 4 cost decisions should allow for
-   this.
+8. **The frozen calibration's top probabilities are too high.** Above a predicted 0.2, the frozen
+   calibration predicts 0.39 on average, but only 0.27 of those payments were reported in the test
+   months. In the tune months, its top band (0.5-1) predicted 0.99 where 0.41 were reported. The
+   cause is that it was fitted on a 2% weighted sample, which is thin at the top. Phase 4 uses a
+   new calibration instead; see "Phase 4 calibration" below.
 9. **The thresholds follow the window.** Each budget takes the top share of the payments in the
    window being scored. A live system would need a cut-off fixed in advance. The tune-month
    cut-offs are recorded in `scam_freeze.json`, but they were not used for the test.
@@ -145,6 +164,43 @@ The biggest drivers, by mean absolute SHAP contribution over 5,000 test payments
 
 Removing the new-payee timing features costs the most: PR-AUC on the truth falls from 0.671 to
 0.529 in the tune months.
+
+## Phase 4 calibration (added 16 Dec 2026, after the test)
+
+Phase 4's expected-cost policy multiplies probabilities by dollars, so they must be right. A new
+calibration was fitted on the tune months only, and the frozen Phase 3 model and test results were
+left unchanged.
+
+- **Data:** months 15-18 only, every one of the 6,434,528 scored payments, with no sampling.
+  Months 19-24 were not read again. The frozen files' hashes were checked before and after.
+- **Method chosen by a rule fixed before fitting:**
+  - isotonic regression and Platt scaling were each fitted on three tune months and scored on the
+    fourth, four times over;
+  - the lower average log loss wins;
+  - the winner is refitted on all four months.
+  - **Isotonic won:** log loss 0.00038 held out, against 0.00040 for Platt and 0.00076 for the
+    frozen calibration.
+- **Before and after:** the new fits are shown on months they did not see. Bands are set by the
+  frozen calibration.
+
+  | band | payments | frozen: predicted | new (isotonic): predicted | actually reported |
+  |---|---|---|---|---|
+  | 0.001-0.01 | 36,309 | 0.0024 | 0.0023 | 0.0023 |
+  | 0.01-0.05 | 3,257 | 0.0181 | 0.0180 | 0.0178 |
+  | 0.05-0.2 | 1,000 | 0.065 | 0.074 | 0.074 |
+  | 0.2-0.5 | 1,336 | 0.227 | 0.255 | 0.261 |
+  | 0.5-1 | 296 | 0.994 | 0.444 | 0.412 |
+
+- **Files:**
+  - the calibration: `phase4_calibrated.joblib`;
+  - its record: `docs/model_cards/scam_phase4_calibration.json`, with the sha256 and the
+    frozen base model's hash;
+  - the full table: `docs/reviews/phase4_calibration.md`.
+- **What the probability means:** the chance the payment is reported as a scam or unauthorised
+  fraud within 60 days. Scams that are never reported don't count, so the chance that a payment is
+  really a scam is higher. Phase 4 has to allow for that (see the cost proposal).
+- **Not yet checked on new months:** the new calibration has been checked only on held-out tune
+  months, never on the test months. Phase 4's own deployment period will show whether it holds.
 
 ## Monitoring (Phase 9)
 
