@@ -59,7 +59,7 @@ test).
    - Arm C also keeps the delay's own benefit.
 9. **Reports name a scam type.** A hidden 10% of them (range 5-20%) name the wrong type.
 
-## The bank's live policy (Phase 4 step 2; built, cut-offs PROPOSED)
+## The bank's live policy (Phase 4 step 2; cut-offs decided at stop 1)
 
 `scamsim/live_bank.py` replaces the Phase 2 stand-in rules for Phase 4 runs. Phase 2 and 3 runs
 are unchanged.
@@ -81,8 +81,9 @@ are unchanged.
 
   - The bank acts only on wire, P2P, RTP and FedNow, as the stand-in did. Payees named in reports
     are still blocked.
-  - **Status:** these cut-offs are PROPOSED. They are decided at review stop 1, together with the
-    power calculation.
+  - **Status:** decided at review stop 1 (Martins, 17 Dec 2026): the cut-offs are kept as
+    proposed and the hold cut-off is not raised. The `status` field in the JSON file still says
+    proposed, because it was written before the decision.
 - **Arms.** A customer is assigned at their first warned payment in the experiment and keeps the
   arm.
   - Arms are dealt in shuffled blocks of A, B and C within each stratum of risk band (elevated,
@@ -93,5 +94,5 @@ are unchanged.
 
 ## Analysis plan
 
-- `docs/experiments/phase4_warning_experiment_plan.md`: the analysis plan and power calculation,
-  committed before the run (Phase 4 step 3, review stop 1).
+- `docs/experiments/phase4_warning_experiment_plan.md`: the FINAL analysis plan and power
+  calculation, approved at review stop 1 (17 Dec 2026) and committed before any experiment run.

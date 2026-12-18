@@ -1,8 +1,8 @@
 # Phase 4 warning experiment: analysis plan and power calculation
 
-**Status:** written and committed BEFORE the experiment runs (Phase 4 step 3), for Martins'
-review at stop 1. Nothing in it may change after the run starts, except by a dated amendment
-that says why. All figures come from the **calibrated simulation** (synthetic data).
+**Status: FINAL.** Approved by Martins at review stop 1 (17 Dec 2026). It was committed BEFORE
+any experiment run (Phase 4 step 3). Nothing in it may change after the run starts, except by a
+dated amendment that says why. All figures come from the **calibrated simulation** (synthetic data).
 
 ## 1. The question
 
@@ -24,7 +24,9 @@ customers in friction?
     sticky.
   - Arms are dealt in shuffled blocks of three within each stratum of risk band (elevated, high)
     x predicted scam group (3 groups), giving 6 strata.
-- **Period:** a separate simulated deployment, seed **20261217**, used for nothing else.
+- **Period:** a separate simulated deployment, main seed **20261217**, used for nothing else.
+  - **Replicates:** the same run on seeds **20261218** and **20261219**. They give ranges and are
+    never pooled into the main estimate.
   - **Month 1, warm-up:** the bank's memory fills up. Everyone gets arm A, nobody is assigned, and
     nothing is analysed.
   - **Months 2 to 1+E, experiment:** arms are randomised.
@@ -48,7 +50,8 @@ customers in friction?
 - **Source:** the simulation's own record of which payments were scams.
   - The bank decisions are linked to the truth by `truth/decision_sources` and
     `truth/scam_outcomes.ts`.
-  - A real bank would not see this directly; section 3.3 gives the measures a real bank could see.
+  - A real bank would not see this directly. The next-but-one section lists the measures a real
+    bank could see.
 
 ### Secondary outcomes
 
@@ -72,8 +75,18 @@ customers in friction?
 - **Not simulated, so not measured:** complaints and calls.
   - Calls happen only on holds, which are not randomised.
   - This is a stated limitation, not a result.
-- **Flag (proposed):** flag arm B or C if its genuine give-up rate is more than 1 percentage
-  point above arm A's, at the one-sided 97.5% confidence bound.
+- **Guardrail flags (Martins, 17 Dec 2026).** Arm B or C is flagged if, against arm A:
+  - **overall:** its genuine give-up rate is more than **1 percentage point** higher; or
+  - **in any single age band:** its genuine give-up rate is more than **2 percentage points**
+    higher.
+
+  How the flags are read:
+  - The flag uses the measured difference (the point estimate), so it errs on the side of
+    protecting customers.
+  - The one-sided 97.5% upper confidence bound is reported beside it, so a flag can be read as
+    clear or uncertain.
+  - The 14 age-band checks (2 arms x 7 bands) are not corrected for multiple testing, for the same
+    reason: a false flag only prompts a closer look.
 
 ## 4. Analysis
 
@@ -89,11 +102,15 @@ customers in friction?
 - **Dollars prevented:** the difference in mean loss per case, with a 95% bootstrap interval
   (10,000 resamples of customers, seed fixed in the code).
 - **Subgroups:** the B-A and C-A differences by subgroup, with Benjamini-Hochberg corrections at
-  5% across all subgroup tests of an outcome.
-  - **By predicted scam group:** chosen before the warning, so it is fair.
-  - **By the simulation's true scam type:** to check against the truth.
-  - **By the type the victim later reports:** see section 7, decision 3. It is descriptive only.
-  - **Guardrails:** each arm vs A within each of the 7 age bands.
+  5% across the subgroup tests of each outcome.
+  - **By predicted scam group (main subgroup analysis, bank-visible):** the group is chosen before
+    the warning, so it is fair.
+  - **By the true scam type (simulator only):** a check against the truth. A real bank could not
+    do this, and every table using it says so.
+  - **By the type the victim later reports (descriptive only, no tests):** victims who stop and
+    lose nothing never file a report. So this table leaves out many of the warnings that worked,
+    and it is shown with that caveat.
+  - **Guardrails:** each arm vs A within each of the 7 age bands (flags above).
 - **Three estimates side by side** (the blueprint's check):
   1. **Experimental:** the randomised B-A and C-A differences above.
   2. **Naive:** what a bank without an experiment might claim. The scam loss rate of warned
@@ -105,8 +122,8 @@ customers in friction?
      this).
 - **Recovered:** the experiment counts as recovering the truth if each true difference lies
   inside its 95% interval.
-- **Ranges:** results are shown as ranges across the replicate seeds (section 5) where they are
-  run.
+- **Ranges:** the main estimates come from the main seed. The same analysis on the two replicate
+  seeds is shown as a range beside them, not pooled.
 - **No peeking:**
   - The run length is fixed below, before the run.
   - While it runs, the runner prints only counts of warned cases per arm per month, never
@@ -160,7 +177,7 @@ analysed) counted warned scam cases per arm per month, with no outcomes:
   - Three seeds, two at a time: about 5-6 hours.
   - Both finish well before 21 Dec if started by 19 Dec.
 
-## 6. Risk-band cut-offs (proposed, for decision)
+## 6. Risk-band cut-offs (decided: kept as proposed)
 
 These are from `docs/model_cards/scam_phase4_bands.json`, fitted on the tune months: Phase 3's
 alert budgets turned into fixed probability cut-offs.
@@ -171,7 +188,22 @@ alert budgets turned into fixed probability cut-offs.
 | high: warned | next 0.4% | 0.00135 |
 | elevated: warned | next 0.5% | 0.00036 |
 
-## 7. Decisions for Martins at stop 1
+## 7. Decisions at stop 1 (Martins, 17 Dec 2026)
+
+1. **Cut-offs:** kept as proposed. The run has 24 experiment months, 27 in all. The hold cut-off
+   is not raised: nobody gets less protection than today.
+2. **Seeds:** the main seed plus 2 replicate seeds, reported as ranges and not pooled.
+3. **Subgroups:**
+   - The tests are by predicted group (main, bank-visible) and by true type (simulator only,
+     labelled so).
+   - The reported type is a descriptive table only, with the caveat that stopped victims never
+     file a report.
+4. **What the run saves:** a slim output, under 1 GB. It holds the decisions with each decided
+   payment's features, the reports and the truth tables. The Phase 3 feature folder stays.
+5. **Guardrail flags:** more than 1 percentage point overall, or more than 2 percentage points in
+   any single age band, against arm A (section 3).
+
+### The options as they were put to Martins
 
 1. **Risk-band cut-offs and run length.** The holds catch most scam cases, so few are warned.
    - **Recommended: keep the cut-offs and run longer:** 24 experiment months (section 5). This
