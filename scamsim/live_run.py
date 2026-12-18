@@ -87,10 +87,17 @@ def summary(sim: Simulation, clock: Clock) -> dict[str, Any]:
     scammers: Any = next((p for p in sim.plugins if p.name == "scammers"), None)
     if scammers is not None:  # hidden truth: which scam cases met which decision
         cases: dict[str, set[int]] = {}
-        for case, act, arm, _ in scammers.outcomes:
+        by_month: dict[int, list[set[int]]] = {}  # warned scam cases per month and arm (counts)
+        for (case, act, arm, _), ts in zip(scammers.outcomes, scammers.outcome_ts, strict=True):
             key = f"warned, arm {'ABC'[arm]}" if act == Action.WARN else ACTION_NAMES[act]
             cases.setdefault(key, set()).add(int(case))
+            if act == Action.WARN:
+                month = sim.config.month_of(int(ts) // 86_400) + 1
+                by_month.setdefault(month, [set(), set(), set()])[arm].add(int(case))
         out["scam_cases (truth)"] = {k: len(v) for k, v in sorted(cases.items())}
+        out["warned_scam_cases_by_month (truth): A/B/C"] = {
+            m: "/".join(str(len(s)) for s in arms) for m, arms in sorted(by_month.items())
+        }
     out["note"] = "All figures come from the calibrated simulation."
     return out
 
