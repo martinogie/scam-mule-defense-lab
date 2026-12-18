@@ -5,7 +5,9 @@
 
 The bank scores every payment with the frozen Phase 3 model and its Phase 4 calibration, sorts it
 into a risk band (cut-offs: docs/model_cards/scam_phase4_bands.json) and warns, holds or blocks
-(scamsim/live_bank.py). With `--write` the run goes to Parquet like any run (scamsim/output.py).
+(scamsim/live_bank.py). With `--write` every event goes to Parquet like any run
+(scamsim/output.py); with `--slim`, only what the experiment analysis needs
+(scamsim/slim_output.py).
 With `--checkpoint` the whole run is saved at the end of every month, so `--resume` can carry on
 after the PC stops, losing at most one simulated month.
 
@@ -108,6 +110,7 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
     from scamsim.config import load_config
     from scamsim.output import ParquetSink, default_folder
     from scamsim.schedule_guard import run_heavy_job
+    from scamsim.slim_output import SlimSink
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--size", default="dev")
@@ -116,7 +119,10 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
     parser.add_argument("--experiment-from-day", type=int, default=0)
     parser.add_argument("--models", type=Path, default=MODELS)
     parser.add_argument("--bands", type=Path, default=BANDS)
-    parser.add_argument("--write", action="store_true", help="write the run to Parquet")
+    parser.add_argument("--write", action="store_true", help="write every event to Parquet")
+    parser.add_argument(
+        "--slim", action="store_true", help="write only what the experiment analysis needs"
+    )
     parser.add_argument("--out", type=Path, help="output folder (implies --write)")
     parser.add_argument("--checkpoint", type=Path, help="save the run here after every month")
     parser.add_argument("--resume", type=Path, help="carry on from this checkpoint")
@@ -148,8 +154,11 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
         sim = Simulation(config, bank_factory=LiveBank.factory(scorer, policy))
         clock = Clock()
         sinks: list[Sink] = [clock]
-        if args.write or args.out:
-            sinks.append(ParquetSink(sim, args.out or default_folder(config, Path("data/live"))))
+        folder = args.out or default_folder(config, Path("data/live"))
+        if args.slim:
+            sinks.append(SlimSink(sim, folder))
+        elif args.write or args.out:
+            sinks.append(ParquetSink(sim, folder))
         sim.run(TeeSink(*sinks), checkpoint=args.checkpoint)
         report(sim, clock)
 

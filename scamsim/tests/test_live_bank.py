@@ -9,6 +9,7 @@ from typing import Any
 
 import numpy as np
 import numpy.typing as npt
+import pyarrow.parquet as pq
 import pytest
 
 import scamsim.agents  # noqa: F401 - registers the built-in plug-ins
@@ -22,6 +23,7 @@ from scamsim.live_bank import ArmAssigner, LiveBank, PolicySettings, RiskBand
 from scamsim.live_run import Clock, settings_from, summary
 from scamsim.live_run import main as live_main
 from scamsim.output import ParquetSink
+from scamsim.slim_output import SlimSink
 
 ONE_MONTH = replace(load_config("dev"), customers=3_000, businesses=150, months=1)
 TWO_MONTHS = replace(ONE_MONTH, months=2)
@@ -272,3 +274,45 @@ def test_the_truth_side_knows_who_made_each_decided_payment() -> None:
     assert len(scammers.outcome_ts) == len(scammers.outcomes) > 0
     scam_decision_ts = sorted(t for t, n in zip(d.ts, names, strict=True) if n == "scammers")
     assert sorted(scammers.outcome_ts) == scam_decision_ts
+
+
+def test_the_slim_output_holds_what_the_analysis_needs_and_resumes(tmp_path: Path) -> None:
+    def live() -> Simulation:
+        return Simulation(
+            replace(TWO_MONTHS, customers=20_000, businesses=1_000),
+            bank_factory=LiveBank.factory(NewPayeeRule(), SETTINGS),
+        )
+
+    whole = live()
+    whole_sink = SlimSink(whole, tmp_path / "whole")
+    whole.run(whole_sink)
+    folder = tmp_path / "whole"
+    decisions = pq.read_table(folder / "bank/decisions").to_pydict()
+    assert set(NAMES) <= set(decisions)
+    assert decisions["decision"] == list(range(len(decisions["decision"])))
+    assert not np.isnan(np.asarray(decisions["log_amount"])).any()
+    sources = pq.read_table(folder / "truth/decision_sources.parquet").to_pydict()
+    assert len(sources["source"]) == len(decisions["decision"])
+    for name in ("bank/accounts.parquet", "bank/reports", "truth/scam_payments"):
+        assert (folder / name).exists(), name
+    assert (folder / "truth/scam_outcomes.parquet").exists()
+    assert not any("warning_effects" in p.name for p in folder.rglob("*"))
+    events_size = 250e6 * 2 / 10  # a full event write, scaled to this 20,000-customer run
+    assert whole_sink.manifest["bytes"] < events_size / 5
+
+    crashed = live()
+    checkpoint = tmp_path / "c.pkl"
+    CRASH_ON_DAY.add(45)
+    with pytest.raises(Crash):
+        crashed.run(CrashingSlimSink(crashed, tmp_path / "resumed"), checkpoint=checkpoint)
+    CRASH_ON_DAY.clear()
+    _, sink, _ = resume(checkpoint)
+    assert isinstance(sink, SlimSink)
+    assert sink.manifest["fingerprint"] == whole_sink.manifest["fingerprint"]
+
+
+class CrashingSlimSink(SlimSink):
+    def write_day(self, r: DayResult) -> None:
+        if r.day in CRASH_ON_DAY:
+            raise Crash
+        super().write_day(r)

@@ -159,6 +159,7 @@ class LiveDecisions:
     group: Int8Array
     band: Int8Array
     score: Floats
+    features: npt.NDArray[np.float64]  # one row per event (NaN where not scored), NAMES order
 
 
 class LiveBank(Bank):
@@ -178,6 +179,9 @@ class LiveBank(Bank):
         self.assigner = ArmAssigner(seed)
         self.keep_features = keep_features  # tests: keep every scored payment's features
         self.features: list[dict[str, np.ndarray]] = []
+        # The features of each payment the bank decided on, in the same order as its decisions
+        # (the experiment's covariates for the uplift model, Phase 4 step 7).
+        self.decision_features: list[npt.NDArray[np.float64]] = []
 
     @staticmethod
     def factory(
@@ -194,6 +198,7 @@ class LiveBank(Bank):
             group=np.full(n, NO_GROUP, np.int8),
             band=np.full(n, -1, np.int8),
             score=np.full(n, -1.0),
+            features=np.full((n, len(NAMES)), np.nan),
         )
         if n == 0:
             return out
@@ -217,7 +222,9 @@ class LiveBank(Bank):
             return out
         if self.keep_features:
             self.features.append(table)
-        p = np.asarray(self.scorer.score(np.column_stack([table[k] for k in NAMES])), np.float64)
+        x = np.column_stack([table[k] for k in NAMES])
+        out.features[rows] = x
+        p = np.asarray(self.scorer.score(x), np.float64)
         band = self.settings.band(p)
         out.score[rows], out.band[rows] = p, band
         s = self.settings
@@ -245,6 +252,10 @@ class LiveBank(Bank):
                 else:
                     out.arm[k] = self.assigner.assign(payer, int(band[j]), int(out.group[k]))
         return out
+
+    def record_features(self, rows: npt.NDArray[np.int64], features: Floats) -> None:
+        if len(rows):
+            self.decision_features.append(features[rows])
 
     def decide(self, batch: EventBatch) -> tuple[Int8Array, Int8Array, Int8Array]:
         raise RuntimeError("the live bank decides whole steps in time order (decide_events)")
