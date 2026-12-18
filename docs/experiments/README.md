@@ -58,3 +58,35 @@ test).
      (range 0.7-1.0).
    - Arm C also keeps the delay's own benefit.
 9. **Reports name a scam type.** A hidden 10% of them (range 5-20%) name the wrong type.
+
+## The bank's live policy (Phase 4 step 2; built, cut-offs PROPOSED)
+
+`scamsim/live_bank.py` replaces the Phase 2 stand-in rules for Phase 4 runs. Phase 2 and 3 runs
+are unchanged.
+
+- **Live scoring.** Every scored payment is scored as it happens with the frozen Phase 3 model
+  plus its Phase 4 calibration. The features use only earlier events.
+  - With nothing stopped, the features at decision time equal the offline features exactly.
+    `scamsim/tests/test_live_bank.py` checks this on every payment of a small run.
+  - One known difference: a payment the bank stopped stays in its memory as an attempt.
+- **Risk bands.** These are Phase 3's alert budgets, turned into fixed probability cut-offs on the
+  tune months (`models/scam/live_bands.py` -> `docs/model_cards/scam_phase4_bands.json`):
+
+  | Band | Share of scored payments | Action |
+  |---|---|---|
+  | very high | top 0.1% | always held and called, never randomised |
+  | high | next 0.4% | warned (experiment) |
+  | elevated | next 0.5% | warned (experiment) |
+  | low | the rest | allowed |
+
+  - The bank acts only on wire, P2P, RTP and FedNow, as the stand-in did. Payees named in reports
+    are still blocked.
+  - **Status:** these cut-offs are PROPOSED. They are decided at review stop 1, together with the
+    power calculation.
+- **Arms.** A customer is assigned at their first warned payment in the experiment and keeps the
+  arm.
+  - Arms are dealt in shuffled blocks of A, B and C within each stratum of risk band (elevated,
+    high) x predicted scam group, so each stratum's arms differ by at most one customer.
+  - Before the experiment starts (the warm-up), every warning is arm A and nobody is assigned.
+- **Checkpoints.** The run is saved at the end of every month. If the PC stops, it resumes from
+  there with identical output. At most one simulated month is lost.

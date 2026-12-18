@@ -104,6 +104,22 @@ class PhaseFourCalibration:
         return np.asarray(p, dtype=np.float64)
 
 
+def load_phase4(path: Path) -> PhaseFourCalibration:
+    """Load phase4_calibrated.joblib from any module.
+
+    The file was saved while this module ran as a script, so it names its classes as
+    `__main__.PhaseFourCalibration` (and `__main__.Isotonic`). The frozen file is kept unchanged
+    (its SHA-256 is recorded); instead, those names are made available before loading it.
+    """
+    import __main__
+
+    for cls in (PhaseFourCalibration, Isotonic, Platt):
+        if not hasattr(__main__, cls.__name__):
+            setattr(__main__, cls.__name__, cls)
+    model: PhaseFourCalibration = load(path)
+    return model
+
+
 def reliability(probs: dict[str, Floats], y: npt.NDArray[np.bool_]) -> list[str]:
     """Per probability band: payments, mean predicted per column, and the share reported."""
     names = list(probs)

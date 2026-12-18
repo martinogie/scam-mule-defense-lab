@@ -53,24 +53,30 @@ def default_folder(config: SimConfig, root: Path = Path("data/sim")) -> Path:
 
 
 class Fingerprint:
-    """A running hash of table contents: same tables in the same order -> same fingerprint."""
+    """A running hash of table contents: same tables in the same order -> same fingerprint.
+
+    Each table's own hash is kept and the fingerprint is the hash of those, in order (Phase 4
+    step 2), so the running state can be saved in a checkpoint; a hash object can't be. Phase 2
+    and 3 manifests used one running hash, so their fingerprints are not comparable with new ones.
+    """
 
     def __init__(self) -> None:
-        self._h = hashlib.sha256()
+        self._parts: list[bytes] = []
 
     def add(self, name: str, table: Table) -> None:
-        self._h.update(name.encode())
+        h = hashlib.sha256(name.encode())
         for column, values in table.items():
-            self._h.update(column.encode())
+            h.update(column.encode())
             v = np.asarray(values)
             if v.dtype == object:
-                self._h.update("\x1f".join(map(str, v.tolist())).encode())
+                h.update("\x1f".join(map(str, v.tolist())).encode())
             else:
-                self._h.update(str(v.dtype).encode())
-                self._h.update(np.ascontiguousarray(v).tobytes())
+                h.update(str(v.dtype).encode())
+                h.update(np.ascontiguousarray(v).tobytes())
+        self._parts.append(h.digest())
 
     def hexdigest(self) -> str:
-        return self._h.hexdigest()
+        return hashlib.sha256(b"".join(self._parts)).hexdigest()
 
 
 class ParquetSink:
@@ -116,6 +122,22 @@ class ParquetSink:
         new = {k: v[self._decisions_done :] for k, v in d.items()}
         self._decisions_done = len(bank.decisions)
         self._write("bank/decisions", f"bank/decisions/month={month + 1:02d}.parquet", new)
+
+    def forget_after(self, month: int) -> None:
+        """Resuming from a checkpoint taken at the end of `month` (0 = the first): remove what
+        was written for later months, so the folder holds exactly what the checkpoint knows."""
+        if self.folder is None:
+            return
+        for tree in ("bank/events", "truth/events", "bank/decisions"):
+            for path in sorted((self.folder / tree).glob("month=*")):
+                number = int(path.name.removesuffix(".parquet").split("=")[1])
+                if number > month + 1:
+                    if path.is_dir():
+                        for f in path.iterdir():
+                            f.unlink()
+                        path.rmdir()
+                    else:
+                        path.unlink()
 
     def close(self) -> None:
         if self.sim.bank is not None and len(self.sim.bank.decisions) > self._decisions_done:

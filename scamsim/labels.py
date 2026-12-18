@@ -63,6 +63,8 @@ BANK_DECISION_COLUMNS = (
     "arm",
     "group",  # the bank's guess of the scam group (scamsim.scam_groups); -1 if none
     "went_ahead",
+    "band",  # the live policy's risk band (scamsim.live_bank.RiskBand); -1 under the stand-in
+    "score",  # the live policy's probability of a report within 60 days; -1 under the stand-in
 )
 KNOWN_MULE_COLUMNS = ("account", "known_ts", "how")
 TRUTH_EVENT_COLUMNS = ("event_id", "source")
@@ -115,6 +117,8 @@ def bank_decisions(d: Decisions, ids: Pseudonyms) -> dict[str, np.ndarray]:
         "arm": np.array(d.arm, dtype=np.int8),
         "group": np.array(d.group, dtype=np.int8),
         "went_ahead": np.array(d.went_ahead, dtype=bool),
+        "band": np.array(d.band, dtype=np.int8),
+        "score": np.array(d.score, dtype=np.float64),
     }
 
 
