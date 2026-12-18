@@ -88,6 +88,7 @@ def _events(rows: list[tuple[int, int, int, int, int, int, int]]) -> dict[str, n
         "device": np.array(cols[6], dtype=np.int64),
         "ip": np.full(n, -1, dtype=np.int64),
         "claim": np.where(np.array(cols[1]) == EventType.REPORT, 1, -1).astype(np.int8),
+        "reported_type": np.where(np.array(cols[1]) == EventType.REPORT, 0, -1).astype(np.int8),
     }
     for name in ("on_call", "remote_access", "confirm_s", "pasted"):
         out[name] = np.full(n, -1, dtype=np.int16 if name == "confirm_s" else np.int8)

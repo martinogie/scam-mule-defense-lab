@@ -243,6 +243,7 @@ class FraudstersPlugin(Plugin):
         rows: npt.NDArray[np.int64],
         action: npt.NDArray[np.int8],
         arm: npt.NDArray[np.int8],
+        group: npt.NDArray[np.int8] | None = None,
     ) -> npt.NDArray[np.bool_]:
         """A warning reaches the criminal (ignored); a call reaches the real customer (stopped)."""
         go = np.asarray(action == Action.WARN)

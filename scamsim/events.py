@@ -74,6 +74,9 @@ DTYPES: dict[str, type[np.generic]] = {
     "device": np.int64,
     "ip": np.int64,
     "claim": np.int8,  # REPORT and BANK_NOTICE only (Claim); -1 otherwise
+    # The scam type the customer names in a scam report (index into scamsim.scams.TYPES; it can
+    # be wrong). Scam reports only (claim SCAM); -1 everywhere else (Phase 4 step 1).
+    "reported_type": np.int8,
     # Session signals (Phase 3 step 1, scamsim.session): online payments by this bank's own
     # customers only; -1 everywhere else. 1/0 flags, and seconds on the confirm screen.
     "on_call": np.int8,
@@ -82,8 +85,15 @@ DTYPES: dict[str, type[np.generic]] = {
     "pasted": np.int8,
 }
 SESSION_COLUMNS = ("on_call", "remote_access", "confirm_s", "pasted")
+SCAM_TYPES = 9  # len(scamsim.scams.TYPES); checked in scamsim/tests (no import here: no cycle)
 # Columns a producer may leave out (then -1 for every event).
-OPTIONAL = {"device": -1, "ip": -1, "claim": -1, **dict.fromkeys(SESSION_COLUMNS, -1)}
+OPTIONAL = {
+    "device": -1,
+    "ip": -1,
+    "claim": -1,
+    "reported_type": -1,
+    **dict.fromkeys(SESSION_COLUMNS, -1),
+}
 
 
 @dataclass(frozen=True)
@@ -99,6 +109,7 @@ class Event:
     device: int = -1
     ip: int = -1
     claim: int = -1
+    reported_type: int = -1
     on_call: int = -1
     remote_access: int = -1
     confirm_s: int = -1
@@ -118,6 +129,7 @@ class EventBatch:
     device: Int64Array
     ip: Int64Array
     claim: Int8Array
+    reported_type: Int8Array
     on_call: Int8Array
     remote_access: Int8Array
     confirm_s: npt.NDArray[np.int16]
@@ -214,6 +226,11 @@ class EventBatch:
             out.append("amount or rail on an event that isn't a payment")
         if np.any(plain & (self.claim != -1)) or np.any(pay & (self.claim != -1)):
             out.append("claim on an event that isn't a report or notice")
+        scam_report = report & (self.claim == Claim.SCAM)
+        if np.any(~scam_report & (self.reported_type != -1)):
+            out.append("a reported scam type on an event that isn't a scam report")
+        if np.any(scam_report & ((self.reported_type < 0) | (self.reported_type >= SCAM_TYPES))):
+            out.append("scam report without a valid reported scam type")
         if np.any((self.event_type == EventType.LOGIN) & (self.counterparty_id != NO_ACCOUNT)):
             out.append("login with a counterparty")
         flags = (self.on_call, self.remote_access, self.pasted)

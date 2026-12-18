@@ -97,3 +97,25 @@ def test_genuine_customers_are_put_off_more_by_a_delay() -> None:
     t = load_effects()
     g = [t.genuine_gives_up[arm] for arm in ARMS]
     assert g[0] <= g[1] <= g[2] < 0.2
+
+
+def test_a_specific_warning_for_the_wrong_group_falls_back_to_the_generic_one() -> None:
+    """Approved 16 Dec 2026: mismatched arm B = generic x mismatch factor; arm C also keeps the
+    delay's own benefit. The generic arm and matched warnings are unchanged."""
+    t = load_effects()
+    assert 0.7 <= t.mismatch_factor <= 1.0
+    assert 0.05 <= t.wrong_reported_type_rate <= 0.20
+    w = t.stop_when_warned
+    for kind in w["generic"]:
+        generic, specific = w["generic"][kind], w["specific"][kind]
+        delay = w["specific_delay"][kind]
+
+        def chance(arm: int, matched: bool, kind: str = kind) -> float:
+            return t.stop_chance(arm, kind, coached=False, age_band=-1, matched=matched)
+
+        assert chance(0, matched=False) == chance(0, matched=True)
+        assert chance(1, matched=True) == pytest.approx(min(1.0, specific))
+        assert chance(1, matched=False) == pytest.approx(min(1.0, generic * t.mismatch_factor))
+        assert chance(2, matched=False) == pytest.approx(
+            min(1.0, generic * t.mismatch_factor + max(0.0, delay - specific))
+        )

@@ -106,6 +106,7 @@ class CustomersPlugin(Plugin):
         rows: npt.NDArray[np.int64],
         action: npt.NDArray[np.int8],
         arm: npt.NDArray[np.int8],
+        group: npt.NDArray[np.int8] | None = None,
     ) -> npt.NDArray[np.bool_]:
         """Genuine customers warned about a genuine payment: most go ahead, a few give up (the
         friction cost of warnings); held payments are usually released after the call."""

@@ -215,11 +215,11 @@ class Simulation:
         payments that don't go ahead are taken out. The bank also reads any reports."""
         if self.bank is None or len(batch) == 0:
             return batch
-        action, arm = self.bank.decide(batch)
+        action, arm, group = self.bank.decide(batch)
         rows = np.flatnonzero(action != 0)
         if len(rows):
-            go = np.asarray(p.react(ctx, rows, action[rows], arm[rows]), dtype=bool)
-            self.bank.record(batch, rows, action, arm, go)
+            go = np.asarray(p.react(ctx, rows, action[rows], arm[rows], group[rows]), dtype=bool)
+            self.bank.record(batch, rows, action, arm, go, group)
             keep = np.ones(len(batch), dtype=bool)
             keep[rows[~go]] = False
             batch = batch.take(np.flatnonzero(keep))

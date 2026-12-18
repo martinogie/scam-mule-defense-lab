@@ -201,6 +201,30 @@ calibration run stops if any does not; a dev run checks it in CI (`scamsim/tests
   The 20-seed check: `uv run python -m scamsim.calibrate --size full --seeds 20 --tail-only` (no
   output files, outside the quiet windows) writes `docs/reviews/phase2_calibration_20seeds_tail.md`
   beside the 5-seed report, which is kept as it is. Tolerances are still never widened.
+- **Rule for rechecking after Phase 4 step 1 (Martins, 16 Dec 2026; written here before the run).**
+  - **The change being checked:** Phase 4 step 1 changes how the simulator behaves. Scam-specific
+    warnings for the wrong scam group work less well, and scam reports name a type.
+  - **The rule:**
+    1. Rerun the 5-seed check (all targets).
+    2. Run the 20-seed check only if any tail-driven target's 5-seed average is **outside its
+       tolerance, or within 10% of a tolerance limit**.
+    3. Otherwise the 5-seed check is enough.
+  - **What "within 10%" means here:** the stricter of the two possible readings, which triggers the
+    20-seed check more often. It counts measured against the limit's own value:
+    - above 0.9 x the upper limit;
+    - or below 1.1 x the lower limit.
+  - **Example:** for `ic3_60plus_share_lost_over_100k` (tolerance 0.0418-0.0818), any average above
+    0.0736 triggers the 20-seed check.
+  - **Results:** the 5-seed result goes to `docs/reviews/phase4_step1_calibration_5seeds.md`.
+  - **Outcome (17 Dec 2026):**
+    - **5 seeds:** 85 of 86 targets OK on the average. The romance loss share (8.15%) was outside
+      its tolerance, and 6 other tail-driven targets were within 10% of a limit. So the rule
+      triggered the 20-seed check.
+    - **20 seeds:** 18 of 18 tail-driven targets OK on the average (romance 6.66%). Report:
+      `docs/reviews/phase4_step1_calibration_20seeds_tail.md`.
+    - **Closest to its limit:** `ic3_60plus_share_lost_over_100k`, 0.0800 against an upper limit of
+      0.0818.
+    - **Nothing changed:** no settings, targets or tolerances.
 - **Where the quiet windows apply (Martins, 2 Dec 2026):** they protect the shared Oracle VM and
   Databricks. A run on Martins' own PC may go ahead inside a window with `--on-pc`, which is never
   used on the VM or Databricks. The 20-seed check was run this way.

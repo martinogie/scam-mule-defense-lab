@@ -32,6 +32,8 @@ from scamsim.mules import Roster
 from scamsim.plugins import DayContext, Plugin, PluginError, SetupContext, StepContext, register
 from scamsim.population import Businesses, Customers
 from scamsim.rails import RULES
+from scamsim.randomness import stream
+from scamsim.scam_groups import GROUP_OF_TYPE, reported_types
 from scamsim.scam_plan import ACCOUNTS_PER_GANG, Plan, plan
 from scamsim.scams import TYPE_IDS, TYPES
 from scamsim.session import SETTINGS as SESSION
@@ -125,6 +127,11 @@ class ScammersPlugin(Plugin):
         self.report_delay = report_delays(c.type, rng)
         unauthorised = rng.random(n) < target("mislabelled_as_unauthorised_rate")
         self.claim = np.where(unauthorised, int(Claim.UNAUTHORISED), int(Claim.SCAM))
+        # The scam type each victim will name when reporting (sometimes wrong). Own random stream,
+        # so no other draw in the run changes (Phase 4 step 1).
+        own = stream(ctx.world.config.seed, "reported_type", self.name)
+        named = reported_types(c.type, truth.wrong_reported_type_rate, own)
+        self.reported_type = np.where(self.claim == int(Claim.SCAM), named, -1).astype(np.int8)
         self.stopped = np.zeros(n, dtype=bool)
         self.blocks = np.zeros(n, dtype=np.int64)
         self.extra: list[
@@ -232,6 +239,11 @@ class ScammersPlugin(Plugin):
             amount_cents=cols[:, 4],
             rail=cols[:, 5],
             claim=cols[:, 7],
+            reported_type=np.where(
+                (cols[:, 1] == int(EventType.REPORT)) & (cols[:, 7] == int(Claim.SCAM)),
+                self.reported_type[np.maximum(cols[:, 6], 0)],
+                -1,
+            ),
         )
         return with_sessions(
             batch, ctx.world, session_rng(ctx, self.name), self._session(cols[:, 6])
@@ -254,6 +266,7 @@ class ScammersPlugin(Plugin):
         rows: npt.NDArray[np.int64],
         action: npt.NDArray[np.int8],
         arm: npt.NDArray[np.int8],
+        group: npt.NDArray[np.int8] | None = None,
     ) -> npt.NDArray[np.bool_]:
         """Victims react to the bank (hidden truth decides how); blocked scammers adapt."""
         c, truth, rng = self.plan.cases, self.truth, ctx.rng
@@ -262,6 +275,8 @@ class ScammersPlugin(Plugin):
             k = int(self._last_case[row])
             act, a = int(action[j]), int(arm[j])
             type_id = TYPES[int(c.type[k])].id
+            # A scam-specific warning only fits if the bank guessed the right scam group.
+            matched = group is None or int(group[j]) == GROUP_OF_TYPE[type_id]
             payment = next((x for x in self._last_rows if x[0] == row), None)
             if payment is None:
                 go[j] = act != Action.BLOCK
@@ -269,7 +284,7 @@ class ScammersPlugin(Plugin):
             _, _, payee, cents, rail, ts = payment
             if act == Action.WARN:
                 if rng.random() < truth.stop_chance(
-                    a, type_id, bool(self.coached[k]), int(c.band[k])
+                    a, type_id, bool(self.coached[k]), int(c.band[k]), matched
                 ):
                     go[j] = False
                     if rng.random() < truth.case_ends_after_stopping:
