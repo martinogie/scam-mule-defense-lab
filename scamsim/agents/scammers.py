@@ -145,6 +145,7 @@ class ScammersPlugin(Plugin):
         self.outcomes: list[
             tuple[int, int, int, str]
         ] = []  # case, action, arm, outcome (truth log)
+        self.outcome_ts: list[int] = []  # when each outcome's payment was attempted (same order)
         self.adaptations: list[
             tuple[int, int, int, int, int, int]
         ] = []  # case, ts, old payee, new payee, parts, rail
@@ -289,17 +290,15 @@ class ScammersPlugin(Plugin):
                     go[j] = False
                     if rng.random() < truth.case_ends_after_stopping:
                         self.stopped[k] = True
-                        self.outcomes.append((k, act, a, "stopped: realised it was a scam"))
+                        self._log(k, act, a, "stopped: realised it was a scam", ts)
                     else:
                         retry = waking(ts + int(rng.uniform(2, 48) * HOUR))
                         self.extra.append(
                             (retry, int(EventType.PAYMENT), int(c.victim[k]), payee, cents, rail, k)
                         )
-                        self.outcomes.append(
-                            (k, act, a, "stopped, but talked round: tries again later")
-                        )
+                        self._log(k, act, a, "stopped, but talked round: tries again later", ts)
                 else:
-                    self.outcomes.append((k, act, a, "went ahead despite the warning"))
+                    self._log(k, act, a, "went ahead despite the warning", ts)
             elif act == Action.HOLD:
                 p = (
                     truth.call_uncovers_scam_if_coached
@@ -309,21 +308,25 @@ class ScammersPlugin(Plugin):
                 if rng.random() < p:
                     go[j] = False
                     self.stopped[k] = True
-                    self.outcomes.append((k, act, a, "bank's call uncovered the scam"))
+                    self._log(k, act, a, "bank's call uncovered the scam", ts)
                 else:
-                    self.outcomes.append((k, act, a, "released after the call"))
+                    self._log(k, act, a, "released after the call", ts)
             else:  # BLOCK: the scammer adapts (new payee, smaller payments, maybe another rail)
                 go[j] = False
                 self.blocks[k] += 1
                 if self.blocks[k] > 2:
                     self.stopped[k] = True
-                    self.outcomes.append((k, act, a, "blocked: scammer gave up"))
+                    self._log(k, act, a, "blocked: scammer gave up", ts)
                 else:
                     self._adapt(ctx, k, ts, payee, cents, rail)
-                    self.outcomes.append((k, act, a, "blocked: scammer adapted"))
+                    self._log(k, act, a, "blocked: scammer adapted", ts)
             if not go[j]:
                 self._rejected.add(row)
         return go
+
+    def _log(self, k: int, act: int, arm: int, outcome: str, ts: int) -> None:
+        self.outcomes.append((k, act, arm, outcome))
+        self.outcome_ts.append(ts)
 
     def _adapt(
         self, ctx: DayContext | StepContext, k: int, ts: int, payee: int, cents: int, rail: int

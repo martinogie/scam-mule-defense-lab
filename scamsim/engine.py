@@ -163,6 +163,9 @@ class Simulation:
         self.with_bank = bank  # False: no bank decisions at all (some engine tests)
         self.bank_factory = bank_factory  # None: the stand-in rules (scamsim/bank.py)
         self.bank: Bank | None = None
+        # Truth side, never shown to the bank: which plug-in made each payment the bank decided
+        # on (index into `plugins`), in the same order as the bank's decisions.
+        self.decision_source: list[int] = []
         chosen = list(plugins) if plugins is not None else create(config.plugins)
         names = [p.name for p in chosen]
         prefixes = [p.prefix for p in chosen]
@@ -253,6 +256,7 @@ class Simulation:
         if len(rows):
             go = np.asarray(p.react(ctx, rows, action[rows], arm[rows], group[rows]), dtype=bool)
             self.bank.record(batch, rows, action, arm, go, group)
+            self.decision_source.extend([self.plugins.index(p)] * len(rows))
             keep = np.ones(len(batch), dtype=bool)
             keep[rows[~go]] = False
             batch = batch.take(np.flatnonzero(keep))
@@ -386,6 +390,7 @@ class Simulation:
                 p = self.plugins[i]
                 go = np.asarray(p.react(ctx, rows, a[rows], m[rows], g[rows]), dtype=bool)
                 bank.record(batch, rows, a, m, go, g, band[start:stop], score[start:stop])
+                self.decision_source.extend([i] * len(rows))
                 keep = np.ones(len(batch), dtype=bool)
                 keep[rows[~go]] = False
                 batch = batch.take(np.flatnonzero(keep))

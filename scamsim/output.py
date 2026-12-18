@@ -9,6 +9,7 @@
         events/month=01/2025-01-01.parquet   which plug-in made each event (joins on event_id)
         scam_cases.parquet, scam_outcomes.parquet, scam_adaptations.parquet,
         mules.parquet, fraud_cases.parquet
+        decision_sources.parquet             which plug-in made each payment the bank decided on
       manifest.json               settings, row counts, size on disk and the run's fingerprint
 
 Every account, device, address and phone in both trees is the same neutral number
@@ -197,6 +198,7 @@ def truth_tables(sim: Simulation, ids: Pseudonyms) -> dict[str, Table]:
             "action": np.array([x[1] for x in o], dtype=np.int64),
             "arm": np.array([x[2] for x in o], dtype=np.int64),
             "outcome": np.array([x[3] for x in o], dtype=object),
+            "ts": np.array(getattr(sc, "outcome_ts", []), dtype=np.int64),  # attempt time
         }
         a = sc.adaptations  # type: ignore[attr-defined]
         out["scam_adaptations"] = {
@@ -230,6 +232,11 @@ def truth_tables(sim: Simulation, ids: Pseudonyms) -> dict[str, Table]:
             "victim": ids(fr.victim),  # type: ignore[attr-defined]
             "start_day": np.asarray(fr.start_day, dtype=np.int64),  # type: ignore[attr-defined]
             "will_report": np.asarray(fr.will_report, dtype=bool),  # type: ignore[attr-defined]
+        }
+    if sim.decision_source:  # row k = the bank's decision k (bank/decisions, in file order)
+        out["decision_sources"] = {
+            "decision": np.arange(len(sim.decision_source), dtype=np.int64),
+            "source": np.array([sim.plugin_names[i] for i in sim.decision_source], dtype=object),
         }
     return out
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import numpy.typing as npt
@@ -253,3 +254,21 @@ def test_the_runner_runs_checkpoints_and_resumes(
     summary_file = tmp_path / "s.json"
     assert live_main(["--resume", str(checkpoint), "--summary", str(summary_file), "--on-pc"]) == 0
     assert "decisions" in json.loads(summary_file.read_text(encoding="utf-8"))
+
+
+def test_the_truth_side_knows_who_made_each_decided_payment() -> None:
+    """For step 5: each decision's plug-in (truth only) and each scam outcome's time."""
+    sim = Simulation(
+        replace(ONE_MONTH, customers=20_000, businesses=1_000),
+        bank_factory=LiveBank.factory(NewPayeeRule(), SETTINGS),
+    )
+    sim.run(MemorySink())
+    assert sim.bank is not None
+    d = sim.bank.decisions
+    assert len(sim.decision_source) == len(d)
+    names = [sim.plugin_names[i] for i in sim.decision_source]
+    assert {"customers", "scammers"} <= set(names)
+    scammers: Any = next(p for p in sim.plugins if p.name == "scammers")
+    assert len(scammers.outcome_ts) == len(scammers.outcomes) > 0
+    scam_decision_ts = sorted(t for t, n in zip(d.ts, names, strict=True) if n == "scammers")
+    assert sorted(scammers.outcome_ts) == scam_decision_ts
