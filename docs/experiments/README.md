@@ -90,3 +90,8 @@ are unchanged.
   - Before the experiment starts (the warm-up), every warning is arm A and nobody is assigned.
 - **Checkpoints.** The run is saved at the end of every month. If the PC stops, it resumes from
   there with identical output. At most one simulated month is lost.
+
+## Analysis plan
+
+- `docs/experiments/phase4_warning_experiment_plan.md`: the analysis plan and power calculation,
+  committed before the run (Phase 4 step 3, review stop 1).
