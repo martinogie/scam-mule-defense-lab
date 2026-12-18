@@ -1,0 +1,75 @@
+{
+  "fitted_on_months": [
+    15,
+    18
+  ],
+  "model": "phase4_calibrated.joblib",
+  "budgets": {
+    "very high": 0.001,
+    "high": 0.005,
+    "elevated": 0.01
+  },
+  "cutoffs": {
+    "very high": 0.005283178360101437,
+    "high": 0.0013537295248409367,
+    "elevated": 0.0003595182455509617
+  },
+  "scored_payments_per_month": 1608632.0,
+  "bands": [
+    {
+      "band": "low",
+      "share_of_scored": 0.9894332575753808,
+      "final_rail_payments_per_month": 489765.75,
+      "reported_per_month": 5.25,
+      "scam_payments_per_month (truth)": 34.25,
+      "scam_cases_per_month (truth)": 25.25,
+      "scam_cases_per_month_by_predicted_group (truth)": {
+        "impersonation": 5.5,
+        "investment_romance": 13.0,
+        "purchase_job_invoice": 10.75
+      }
+    },
+    {
+      "band": "elevated",
+      "share_of_scored": 0.0049929070166451995,
+      "final_rail_payments_per_month": 6384.5,
+      "reported_per_month": 3.5,
+      "scam_payments_per_month (truth)": 20.75,
+      "scam_cases_per_month (truth)": 19.0,
+      "scam_cases_per_month_by_predicted_group (truth)": {
+        "impersonation": 3.75,
+        "investment_romance": 5.75,
+        "purchase_job_invoice": 10.0
+      }
+    },
+    {
+      "band": "high",
+      "share_of_scored": 0.0038587134907175787,
+      "final_rail_payments_per_month": 5009.0,
+      "reported_per_month": 11.25,
+      "scam_payments_per_month (truth)": 39.75,
+      "scam_cases_per_month (truth)": 36.0,
+      "scam_cases_per_month_by_predicted_group (truth)": {
+        "impersonation": 7.5,
+        "investment_romance": 9.75,
+        "purchase_job_invoice": 20.75
+      }
+    },
+    {
+      "band": "very high",
+      "share_of_scored": 0.0017151219172564017,
+      "final_rail_payments_per_month": 2342.75,
+      "reported_per_month": 140.75,
+      "scam_payments_per_month (truth)": 428.5,
+      "scam_cases_per_month (truth)": 195.0,
+      "scam_cases_per_month_by_predicted_group (truth)": {
+        "impersonation": 112.25,
+        "investment_romance": 109.25,
+        "purchase_job_invoice": 69.25
+      }
+    }
+  ],
+  "warned_scam_cases_per_month (truth, elevated + high)": 52.25,
+  "status": "PROPOSED cut-offs; decided at Phase 4 review stop 1 with the power calculation",
+  "note": "All figures come from the calibrated simulation. Tune months only."
+}

@@ -76,12 +76,17 @@ class Decisions:
     arm: list[int] = field(default_factory=list)
     group: list[int] = field(default_factory=list)  # the bank's guess of the scam group
     went_ahead: list[bool] = field(default_factory=list)
+    band: list[int] = field(default_factory=list)  # live policy's risk band (-1: stand-in rules)
+    score: list[float] = field(default_factory=list)  # live policy's probability (-1: stand-in)
 
     def __len__(self) -> int:
         return len(self.ts)
 
 
 class Bank:
+    # The stand-in rules decide each plug-in's batch as it comes; see scamsim/live_bank.py.
+    live = False
+
     def __init__(self, world: World, seed: int) -> None:
         self.world = world
         self.seed = seed
@@ -158,6 +163,8 @@ class Bank:
         arm: Int8Array,
         went_ahead: npt.NDArray[np.bool_],
         group: Int8Array | None = None,
+        band: Int8Array | None = None,
+        score: npt.NDArray[np.float64] | None = None,
     ) -> None:
         d = self.decisions
         for j, k in enumerate(rows.tolist()):
@@ -170,6 +177,8 @@ class Bank:
             d.arm.append(int(arm[k]))
             d.group.append(int(group[k]) if group is not None else NO_GROUP)
             d.went_ahead.append(bool(went_ahead[j]))
+            d.band.append(int(band[k]) if band is not None else -1)
+            d.score.append(float(score[k]) if score is not None else -1.0)
 
     def learn(self, batch: EventBatch) -> None:
         """Reports name payees: the bank blocks further payments to them (from the next step on).
