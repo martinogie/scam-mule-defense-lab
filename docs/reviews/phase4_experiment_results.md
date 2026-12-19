@@ -159,3 +159,106 @@ one arm minus another (simulator only).
 True average chance of stopping, by arm (main run's warned cases):
 
 A 15.4%, B 18.1%, C 23.6%
+
+## Diagnostic: why arm A's measured stop rate sits below its true chance
+
+Asked for at review stop 2 (Martins, 19 Dec 2026). Diagnostic only: the estimates above
+are unchanged. Simulator only. 'Gap in SEs' is (stopped - sum of chances) divided by the
+spread expected from chance alone, so about 95% of gaps lie between -2 and +2.
+
+**1. Each arm, all three seeds together: each case's first warned payment, and every
+warned payment**
+
+| Rows | Payments | Measured stop rate | Average hidden chance | Gap, pts | Gap in SEs |
+|---|---|---|---|---|---|
+| A, first warned payment | 1089 | 13.0% | 15.6% | -2.6 | -2.3 |
+| A, every warned payment | 1227 | 13.0% | 15.1% | -2.2 | -2.1 |
+| B, first warned payment | 1052 | 19.2% | 18.1% | +1.1 | +0.9 |
+| B, every warned payment | 1210 | 18.9% | 17.7% | +1.2 | +1.1 |
+| C, first warned payment | 1117 | 24.5% | 23.6% | +0.9 | +0.7 |
+| C, every warned payment | 1253 | 23.8% | 23.3% | +0.5 | +0.4 |
+
+**2. Arm A by seed (first warned payment)**
+
+| Rows | Payments | Measured stop rate | Average hidden chance | Gap, pts | Gap in SEs |
+|---|---|---|---|---|---|
+| full-seed20261217-27m | 362 | 13.3% | 15.8% | -2.5 | -1.3 |
+| full-seed20261218-27m | 386 | 13.5% | 15.4% | -1.9 | -1.1 |
+| full-seed20261219-27m | 341 | 12.3% | 15.6% | -3.3 | -1.7 |
+
+**3. Arm A, all seeds, first warned payment, split by kind of case**
+
+| Rows | Payments | Measured stop rate | Average hidden chance | Gap, pts | Gap in SEs |
+|---|---|---|---|---|---|
+| coached by the scammer | 177 | 5.6% | 10.6% | -5.0 | -2.1 |
+| not coached | 912 | 14.5% | 16.6% | -2.1 | -1.7 |
+| true group: impersonation | 313 | 12.5% | 15.4% | -3.0 | -1.5 |
+| true group: investment_romance | 438 | 9.1% | 11.4% | -2.2 | -1.5 |
+| true group: purchase_job_invoice | 338 | 18.6% | 21.2% | -2.6 | -1.2 |
+| warned before (warm-up month) | 2 | 0.0% | 15.9% | -15.9 | -0.6 |
+| never warned before | 1087 | 13.1% | 15.6% | -2.5 | -2.3 |
+
+**4. Mix of first warned payments vs every warned payment, arm A (all seeds)**
+
+| Share | First warned payment | Every warned payment |
+|---|---|---|
+| coached | 16.3% | 14.8% |
+| warned before | 0.2% | 11.4% |
+| true group impersonation | 28.7% | 25.9% |
+| true group investment_romance | 40.2% | 46.5% |
+| true group purchase_job_invoice | 31.0% | 27.6% |
+
+**5. How much each arm's own gap moves the lifts (first warned payment, per seed)**
+
+Estimate minus truth = (B or C's gap) minus (A's gap).
+
+| Seed | Gap A | Gap B | Gap C | B-A moved by | C-A moved by |
+|---|---|---|---|---|---|
+| full-seed20261217-27m | -2.5 | -0.4 | +0.5 | +2.1 | +3.1 |
+| full-seed20261218-27m | -1.9 | +3.7 | +3.6 | +5.6 | +5.5 |
+| full-seed20261219-27m | -3.3 | -0.3 | -1.5 | +3.0 | +1.8 |
+
+**What this shows, in plain words**
+
+- **It is not a mix difference.** The true chance is worked out for exactly the same cases as
+  the measured rate, each with its own scam type, coaching, age band and whether the bank
+  guessed its scam group right. So a different mix of victims among first warnings can't open
+  a gap between the two. The check in table 4 agrees: first warnings hold a little less
+  investment/romance than all warnings (40% vs 47%), but the gap is the same in both (table 1:
+  -2.6 and -2.2 points).
+- **It is not one kind of case.** Arm A falls short among coached and uncoached victims and in
+  all three scam groups (table 3). Almost no case was warned in the warm-up month first, so that
+  route doesn't explain it either.
+- **The code agrees with itself.** The victims' decisions and this check use the same hidden
+  chance, with the same inputs (arm, scam type, coaching, age band, matched group).
+- **So the most likely cause is chance.** Every stop is a random draw against the victim's
+  chance. Over the three seeds together, arm A's shortfall is 2.3 standard errors. Each seed on
+  its own is within about 1.7, and B and C sit slightly above their chances. A gap this size in
+  one of three arms happens roughly 1 time in 15 by chance alone: unusual, but not a sign of a
+  fault. Only more seeds could tell for sure (about 10 hours of PC time each); none are run.
+- **Two "arm A" figures:** the truth section's A 15.4% averages arm A's chance over all 1,042
+  cases (all arms). Here it is 15.8%, over the 362 cases that were actually in arm A.
+  Randomisation left arm A with slightly easier cases; the experimental comparison allows for
+  that through its intervals.
+
+**Does it inflate the B and C lifts?** Yes, in these samples. On the main seed the measured lifts
+are about 2 points (B vs A) and 3 points (C vs A) above the truth. Most of that is arm A's
+shortfall (table 5). This is ordinary sampling error, which the 95% intervals are built to
+cover (8 of 9 do), not a bias in the method. The randomised comparison stays fair on average.
+For step 6 it means the main seed's lifts are more likely a little high than low. The tornado
+chart's wider ranges (below) cover this.
+
+## Decisions at review stop 2 (Martins, 19 Dec 2026)
+
+1. **Arm A gap:** investigated as a diagnostic only (above). All committed estimates are unchanged.
+2. **Arm C stays an option in step 6.**
+   - Every extra genuine customer who gives up is counted as a cost, at the approved give-up
+     cost. So the policy uses C only where the risk justifies the friction.
+   - The guardrail flag on C stays in this report.
+   - Step 7's uplift model should target C to the cases where it pays off.
+3. **Effects for step 6:**
+   - The main seed's estimates are the starting values.
+   - The tornado chart uses, for each effect, the wider of its 95% confidence interval and the
+     3-seed range.
+   - **B vs A is not statistically significant on the main seed**, and this is said wherever
+     B's effect is used.

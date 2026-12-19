@@ -18,13 +18,15 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
-from models.policy.experiment import ARMS, Run, warned_cases
-from scamsim.scam_groups import GROUP_OF_TYPE
+from models.policy.experiment import ARMS, STOPPED, Run, warned_cases
+from scamsim.bank import Action
+from scamsim.scam_groups import GROUP_OF_TYPE, GROUPS
 from scamsim.truth import load_effects
 
 ESTIMATES = Path("docs/experiments/phase4_estimates.json")
@@ -91,11 +93,151 @@ def check(estimates: list[dict[str, Any]], truths: list[dict[str, Any]]) -> list
     return lines
 
 
+# --- diagnostic (Martins, stop 2, 19 Dec 2026): why does arm A sit below its true chance? ----
+
+
+def warned_rows(folder: Path) -> dict[str, np.ndarray]:
+    """Every warned scam payment in the experiment months (each case's first and the later ones),
+    with the hidden chance that victim had of stopping at that moment and what happened."""
+    run = Run.load(folder)
+    o, d, effects = run.outcomes, run.decisions, load_effects()
+    scam_rows = np.flatnonzero((run.sources == "scammers") & (d["action"] == Action.WARN))
+    group_at = {(int(d["account"][i]), int(d["ts"][i])): int(d["group"][i]) for i in scam_rows}
+    c = run.cases
+    info = {
+        int(k): (str(t), int(v), bool(co), int(b))
+        for k, t, v, co, b in zip(
+            c["case"].tolist(),
+            c["scam_type"].tolist(),
+            c["victim"].tolist(),
+            c["coached"].tolist(),
+            c["age_band"].tolist(),
+            strict=True,
+        )
+    }
+    before: dict[int, int] = defaultdict(int)  # warnings this case had before, warm-up included
+    in_window: set[int] = set()
+    cols: dict[str, list[Any]] = defaultdict(list)
+    for j in np.argsort(o["ts"], kind="stable").tolist():
+        if o["action"][j] != Action.WARN:
+            continue
+        k, ts = int(o["case"][j]), int(o["ts"][j])
+        n_before = before[k]
+        before[k] += 1
+        if not run.start_ts <= ts < run.end_ts:
+            continue
+        t, v, coached, band = info[k]
+        arm = int(o["arm"][j])
+        matched = group_at.get((v, ts), -1) == GROUP_OF_TYPE[t]
+        cols["arm"].append(arm)
+        cols["stopped"].append(str(o["outcome"][j]) in STOPPED)
+        cols["chance"].append(effects.stop_chance(arm, t, coached, band, matched))
+        cols["first"].append(k not in in_window)
+        cols["warned_before"].append(n_before > 0)
+        cols["coached"].append(coached)
+        cols["group"].append(GROUP_OF_TYPE[t])
+        in_window.add(k)
+    return {k: np.asarray(v) for k, v in cols.items()}
+
+
+def _gap(rows: dict[str, np.ndarray], m: np.ndarray) -> tuple[int, float, float, float]:
+    """Cases, measured stop rate, average hidden chance, and how many standard errors apart."""
+    n = int(m.sum())
+    if n == 0:
+        return (0, float("nan"), float("nan"), float("nan"))
+    obs, p = rows["stopped"][m], rows["chance"][m]
+    sd = float(np.sqrt(np.sum(p * (1 - p))))
+    z = (float(obs.sum()) - float(p.sum())) / sd if sd else float("nan")
+    return (n, float(obs.mean()), float(p.mean()), z)
+
+
+def diagnostic(folders: list[Path]) -> list[str]:
+    per_seed = [warned_rows(f) for f in folders]
+    pooled = {k: np.concatenate([r[k] for r in per_seed]) for k in per_seed[0]}
+
+    def line(label: str, rows: dict[str, np.ndarray], m: np.ndarray) -> str:
+        n, obs, exp, z = _gap(rows, m)
+        return (
+            f"| {label} | {n} | {100 * obs:.1f}% | {100 * exp:.1f}% | "
+            f"{100 * (obs - exp):+.1f} | {z:+.1f} |"
+        )
+
+    head = [
+        "| Rows | Payments | Measured stop rate | Average hidden chance | Gap, pts | Gap in SEs |",
+        "|---|---|---|---|---|---|",
+    ]
+    lines = [
+        "",
+        "## Diagnostic: why arm A's measured stop rate sits below its true chance",
+        "",
+        "Asked for at review stop 2 (Martins, 19 Dec 2026). Diagnostic only: the estimates above",
+        "are unchanged. Simulator only. 'Gap in SEs' is (stopped - sum of chances) divided by the",
+        "spread expected from chance alone, so about 95% of gaps lie between -2 and +2.",
+        "",
+        "**1. Each arm, all three seeds together: each case's first warned payment, and every",
+        "warned payment**",
+        "",
+        *head,
+    ]
+    for a in range(3):
+        arm = pooled["arm"] == a
+        lines.append(line(f"{ARMS[a]}, first warned payment", pooled, arm & pooled["first"]))
+        lines.append(line(f"{ARMS[a]}, every warned payment", pooled, arm))
+    lines += ["", "**2. Arm A by seed (first warned payment)**", "", *head]
+    for f, r in zip(folders, per_seed, strict=True):
+        lines.append(line(f.name, r, (r["arm"] == 0) & r["first"]))
+    lines += ["", "**3. Arm A, all seeds, first warned payment, split by kind of case**", "", *head]
+    a0 = (pooled["arm"] == 0) & pooled["first"]
+    for label, m in (
+        ("coached by the scammer", pooled["coached"]),
+        ("not coached", ~pooled["coached"]),
+        *((f"true group: {g}", pooled["group"] == i) for i, g in enumerate(GROUPS)),
+        ("warned before (warm-up month)", pooled["warned_before"]),
+        ("never warned before", ~pooled["warned_before"]),
+    ):
+        lines.append(line(label, pooled, a0 & m))
+    lines += [
+        "",
+        "**4. Mix of first warned payments vs every warned payment, arm A (all seeds)**",
+        "",
+        "| Share | First warned payment | Every warned payment |",
+        "|---|---|---|",
+    ]
+    every = pooled["arm"] == 0
+    for label, col in (("coached", pooled["coached"]), ("warned before", pooled["warned_before"])):
+        lines.append(f"| {label} | {100 * col[a0].mean():.1f}% | {100 * col[every].mean():.1f}% |")
+    for i, g in enumerate(GROUPS):
+        col = pooled["group"] == i
+        lines.append(
+            f"| true group {g} | {100 * col[a0].mean():.1f}% | {100 * col[every].mean():.1f}% |"
+        )
+    lines += [
+        "",
+        "**5. How much each arm's own gap moves the lifts (first warned payment, per seed)**",
+        "",
+        "Estimate minus truth = (B or C's gap) minus (A's gap).",
+        "",
+        "| Seed | Gap A | Gap B | Gap C | B-A moved by | C-A moved by |",
+        "|---|---|---|---|---|---|",
+    ]
+    for f, r in zip(folders, per_seed, strict=True):
+        per_arm = [_gap(r, (r["arm"] == a) & r["first"]) for a in range(3)]
+        gaps = [100 * (x[1] - x[2]) for x in per_arm]
+        lines.append(
+            f"| {f.name} | {gaps[0]:+.1f} | {gaps[1]:+.1f} | {gaps[2]:+.1f} | "
+            f"{gaps[1] - gaps[0]:+.1f} | {gaps[2] - gaps[0]:+.1f} |"
+        )
+    return lines
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--runs", type=Path, nargs="+", required=True, help="main run first")
     parser.add_argument("--estimates", type=Path, default=ESTIMATES)
     parser.add_argument("--results", type=Path, default=RESULTS)
+    parser.add_argument(
+        "--diagnostic", action="store_true", help="add the arm A gap diagnostic (stop 2)"
+    )
     args = parser.parse_args(argv)
     if not args.estimates.exists() or not args.results.exists():
         print("The experiment's estimates must be written first (models.policy.experiment).")
@@ -104,8 +246,15 @@ def main(argv: list[str] | None = None) -> int:
     if [Path(e["run"]).name for e in estimates] != [f.name for f in args.runs]:
         print("The runs must match the estimates, in the same order.")
         return 1
-    truths = [true_effects(f) for f in args.runs]
     text = args.results.read_text(encoding="utf-8").rstrip("\n")
+    if args.diagnostic:
+        if "## Hidden truth" not in text or "## Diagnostic" in text:
+            print("The diagnostic goes after the truth section, once.")
+            return 1
+        args.results.write_text(text + "\n" + "\n".join(diagnostic(args.runs)) + "\n", "utf-8")
+        print(f"added the diagnostic to {args.results}")
+        return 0
+    truths = [true_effects(f) for f in args.runs]
     if "## Hidden truth" in text:
         print("The truth section is already there; it is added once.")
         return 1

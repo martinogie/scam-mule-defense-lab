@@ -15,7 +15,7 @@ from models.policy.experiment import main as analyse_main
 from scamsim.config import load_config
 from scamsim.engine import Simulation
 from scamsim.experiment_truth import main as truth_main
-from scamsim.experiment_truth import true_effects
+from scamsim.experiment_truth import true_effects, warned_rows
 from scamsim.live_bank import LiveBank, PolicySettings
 from scamsim.slim_output import SlimSink
 
@@ -58,5 +58,16 @@ def test_the_truth_check_refuses_to_run_before_the_estimates(
     assert "## Hidden truth" in text
     assert "Recovered" in text
     assert truth_main(args) == 1  # added once only
+    assert truth_main([*args, "--diagnostic"]) == 0
+    assert "## Diagnostic" in res.read_text(encoding="utf-8")
+    assert truth_main([*args, "--diagnostic"]) == 1  # added once only
     wrong = ["--runs", str(tmp_path), "--estimates", str(est), "--results", str(res)]
     assert truth_main(wrong) == 1
+
+
+def test_the_diagnostic_uses_the_same_first_warnings_as_the_analysis(run_folder: Path) -> None:
+    rows = warned_rows(run_folder)
+    t = true_effects(run_folder)
+    assert int(rows["first"].sum()) == t["cases"]  # one first warned payment per case
+    assert len(rows["arm"]) >= t["cases"]  # plus any later warnings
+    assert ((rows["chance"] >= 0) & (rows["chance"] <= 1)).all()
