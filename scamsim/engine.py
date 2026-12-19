@@ -378,8 +378,9 @@ class Simulation:
         # Back to each part's own positions.
         action, arm, group = np.empty_like(d.action), np.empty_like(d.arm), np.empty_like(d.group)
         band, score = np.empty_like(d.band), np.empty_like(d.score)
+        features = np.empty_like(d.features)
         action[order], arm[order], group[order] = d.action, d.arm, d.group
-        band[order], score[order] = d.band, d.score
+        band[order], score[order], features[order] = d.band, d.score, d.features
         out: list[tuple[EventBatch, int]] = []
         start = 0
         for k, (batch, ctx, i) in enumerate(todo):
@@ -390,6 +391,7 @@ class Simulation:
                 p = self.plugins[i]
                 go = np.asarray(p.react(ctx, rows, a[rows], m[rows], g[rows]), dtype=bool)
                 bank.record(batch, rows, a, m, go, g, band[start:stop], score[start:stop])
+                bank.record_features(rows, features[start:stop])
                 self.decision_source.extend([i] * len(rows))
                 keep = np.ones(len(batch), dtype=bool)
                 keep[rows[~go]] = False
