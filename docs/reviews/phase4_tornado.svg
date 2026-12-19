@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="664" viewBox="0 0 1120 664" font-family="Inter, Arial, sans-serif" font-size="13">
+<rect width="1120" height="664" fill="#ffffff"/>
+<text x="20" y="24" font-size="16" font-weight="600" fill="#191919">Cost to everyone per month, cost policy, fresh simulated period</text>
+<text x="20" y="44" fill="#666666">Each assumption moved to the low and high end of its range, policy re-optimised. Calibrated simulation (synthetic data).</text>
+<rect x="20" y="58" width="12" height="12" rx="2" fill="#257de0"/>
+<text x="38" y="68" fill="#191919">low end</text>
+<rect x="130" y="58" width="12" height="12" rx="2" fill="#f47230"/>
+<text x="148" y="68" fill="#191919">high end</text>
+<line x1="520.8" y1="94" x2="520.8" y2="604" stroke="#e5e5e5" stroke-width="1"/>
+<text x="520.8" y="622" fill="#666666" text-anchor="middle">$80k</text>
+<line x1="674.2" y1="94" x2="674.2" y2="604" stroke="#e5e5e5" stroke-width="1"/>
+<text x="674.2" y="622" fill="#666666" text-anchor="middle">$100k</text>
+<line x1="827.5" y1="94" x2="827.5" y2="604" stroke="#e5e5e5" stroke-width="1"/>
+<text x="827.5" y="622" fill="#666666" text-anchor="middle">$120k</text>
+<line x1="980.9" y1="94" x2="980.9" y2="604" stroke="#e5e5e5" stroke-width="1"/>
+<text x="980.9" y="622" fill="#666666" text-anchor="middle">$140k</text>
+<text x="470" y="118.0" fill="#191919" text-anchor="end">Blocked genuine payment <tspan fill="#666666">($15 to $150)</tspan></text>
+<rect x="507.3" y="105.0" width="298.1" height="8" rx="2" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<rect x="805.4" y="115.0" width="247.3" height="8" rx="2" fill="#f47230" stroke="#ffffff" stroke-width="1"/>
+<text x="470" y="146.0" fill="#191919" text-anchor="end">Handling a reported scam case <tspan fill="#666666">($50 to $300)</tspan></text>
+<rect x="733.2" y="133.0" width="72.2" height="8" rx="2" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<rect x="805.4" y="143.0" width="165.5" height="8" rx="2" fill="#f47230" stroke="#ffffff" stroke-width="1"/>
+<text x="470" y="174.0" fill="#191919" text-anchor="end">True scams per reported scam <tspan fill="#666666">(1.5x to 3.0x)</tspan></text>
+<rect x="805.4" y="161.0" width="33.6" height="8" rx="2" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<rect x="750.6" y="171.0" width="54.8" height="8" rx="2" fill="#f47230" stroke="#ffffff" stroke-width="1"/>
+<text x="470" y="202.0" fill="#191919" text-anchor="end">Stop rate, confirm payee <tspan fill="#666666">(5.0% to 30.0%)</tspan></text>
+<rect x="746.1" y="199.0" width="59.3" height="8" rx="2" fill="#f47230" stroke="#ffffff" stroke-width="1"/>
+<text x="470" y="230.0" fill="#191919" text-anchor="end">Held genuine payment <tspan fill="#666666">($3.00 to $30)</tspan></text>
+<rect x="734.9" y="217.0" width="70.5" height="8" rx="2" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<rect x="791.4" y="227.0" width="14.1" height="8" rx="2" fill="#f47230" stroke="#ffffff" stroke-width="1"/>
+<text x="470" y="258.0" fill="#191919" text-anchor="end">Stop rate, hold and call <tspan fill="#666666">(50.0% to 85.0%)</tspan></text>
+<rect x="791.4" y="245.0" width="14.1" height="8" rx="2" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<rect x="751.4" y="255.0" width="54.1" height="8" rx="2" fill="#f47230" stroke="#ffffff" stroke-width="1"/>
+<text x="470" y="286.0" fill="#191919" text-anchor="end">Confirm payee, genuine customer <tspan fill="#666666">($0.10 to $2.00)</tspan></text>
+<rect x="786.0" y="273.0" width="19.4" height="8" rx="2" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<text x="470" y="314.0" fill="#191919" text-anchor="end">Staff minutes per hold <tspan fill="#666666">(6 min to 25 min)</tspan></text>
+<rect x="774.4" y="301.0" width="31.1" height="8" rx="2" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<rect x="791.4" y="311.0" width="14.1" height="8" rx="2" fill="#f47230" stroke="#ffffff" stroke-width="1"/>
+<text x="470" y="342.0" fill="#191919" text-anchor="end">Stop rate, warning B (measured; lift not significant) <tspan fill="#666666">(13.8% to 22.1%)</tspan></text>
+<rect x="801.7" y="329.0" width="3.7" height="8" rx="2" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<rect x="786.9" y="339.0" width="18.6" height="8" rx="2" fill="#f47230" stroke="#ffffff" stroke-width="1"/>
+<text x="470" y="370.0" fill="#191919" text-anchor="end">Staff cost per hour <tspan fill="#666666">($30 to $70)</tspan></text>
+<rect x="778.7" y="357.0" width="26.7" height="8" rx="2" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<rect x="790.4" y="367.0" width="15.0" height="8" rx="2" fill="#f47230" stroke="#ffffff" stroke-width="1"/>
+<text x="470" y="398.0" fill="#191919" text-anchor="end">30-minute delay, genuine customer <tspan fill="#666666">($1.00 to $10)</tspan></text>
+<rect x="794.6" y="385.0" width="10.8" height="8" rx="2" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<text x="470" y="426.0" fill="#191919" text-anchor="end">Genuine customer gives up <tspan fill="#666666">($2.00 to $30)</tspan></text>
+<rect x="794.1" y="413.0" width="11.3" height="8" rx="2" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<rect x="801.7" y="423.0" width="3.8" height="8" rx="2" fill="#f47230" stroke="#ffffff" stroke-width="1"/>
+<text x="470" y="454.0" fill="#191919" text-anchor="end">Warning, genuine customer <tspan fill="#666666">($0.05 to $1.00)</tspan></text>
+<rect x="796.5" y="441.0" width="8.9" height="8" rx="2" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<rect x="803.3" y="451.0" width="2.1" height="8" rx="2" fill="#f47230" stroke="#ffffff" stroke-width="1"/>
+<text x="470" y="482.0" fill="#191919" text-anchor="end">Stop rate, warning C (measured) <tspan fill="#666666">(19.7% to 28.5%)</tspan></text>
+<rect x="799.7" y="479.0" width="5.8" height="8" rx="2" fill="#f47230" stroke="#ffffff" stroke-width="1"/>
+<text x="470" y="510.0" fill="#191919" text-anchor="end">Stop rate, warning A (measured) <tspan fill="#666666">(10.1% to 17.1%)</tspan></text>
+<rect x="803.7" y="507.0" width="1.7" height="8" rx="2" fill="#f47230" stroke="#ffffff" stroke-width="1"/>
+<text x="470" y="538.0" fill="#191919" text-anchor="end">Genuine give-up rate, warning B (measured) <tspan fill="#666666">(3.8% to 4.1%)</tspan></text>
+<text x="470" y="566.0" fill="#191919" text-anchor="end">Genuine give-up rate, warning A (measured) <tspan fill="#666666">(2.9% to 3.1%)</tspan></text>
+<text x="470" y="594.0" fill="#191919" text-anchor="end">Genuine give-up rate, warning C (measured) <tspan fill="#666666">(7.8% to 8.1%)</tspan></text>
+<line x1="805.4" y1="90" x2="805.4" y2="604" stroke="#191919" stroke-width="1.5"/>
+<text x="805.4" y="84" fill="#191919" text-anchor="middle">base: $117k</text>
+<text x="780.0" y="654" fill="#666666" text-anchor="middle">cost to everyone per month (bank + customers + receiving banks)</text>
+</svg>
