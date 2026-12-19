@@ -1,0 +1,1029 @@
+{
+  "params": {
+    "staff_per_hour": 45.0,
+    "hold_minutes": 12.0,
+    "warning_genuine": 0.25,
+    "delay_genuine": 3.0,
+    "confirm_genuine": 0.5,
+    "held_genuine": 10.0,
+    "blocked_genuine": 40.0,
+    "gives_up": 8.0,
+    "case_handling": 120.0,
+    "stop_a": 0.13259668508287292,
+    "stop_b": 0.1755485893416928,
+    "stop_c": 0.23822714681440443,
+    "stop_confirm": 0.15,
+    "stop_hold": 0.7,
+    "give_up_a": 0.029596450543748744,
+    "give_up_b": 0.039498935026044416,
+    "give_up_c": 0.07947795444234604,
+    "scale_up": 2.0,
+    "stop_block": 1.0
+  },
+  "ranges": {
+    "staff_per_hour": [
+      30.0,
+      70.0
+    ],
+    "hold_minutes": [
+      6.0,
+      25.0
+    ],
+    "warning_genuine": [
+      0.05,
+      1.0
+    ],
+    "delay_genuine": [
+      1.0,
+      10.0
+    ],
+    "confirm_genuine": [
+      0.1,
+      2.0
+    ],
+    "held_genuine": [
+      3.0,
+      30.0
+    ],
+    "blocked_genuine": [
+      15.0,
+      150.0
+    ],
+    "gives_up": [
+      2.0,
+      30.0
+    ],
+    "case_handling": [
+      50.0,
+      300.0
+    ],
+    "stop_a": [
+      0.10148917038823009,
+      0.17141991745145163
+    ],
+    "stop_b": [
+      0.1377313009922733,
+      0.22108710865018957
+    ],
+    "stop_c": [
+      0.19718420287440405,
+      0.2847825653461824
+    ],
+    "stop_confirm": [
+      0.05,
+      0.3
+    ],
+    "stop_hold": [
+      0.5,
+      0.85
+    ],
+    "give_up_a": [
+      0.028534568372024293,
+      0.030795173104284132
+    ],
+    "give_up_b": [
+      0.03827782349948805,
+      0.0407573506759871
+    ],
+    "give_up_c": [
+      0.07777296886165064,
+      0.08121702602448094
+    ],
+    "scale_up": [
+      1.5,
+      3.0
+    ]
+  },
+  "fresh_payments_per_month": 516737.0,
+  "fresh_scam_payments_per_month": 421.3333333333333,
+  "regimes": {
+    "US today": {
+      "cost policy (total)": {
+        "bank": 44663.38637660776,
+        "receiving": 0.0,
+        "customer": 72454.2430167189,
+        "scam_lost": 72162.66808777429,
+        "total": 117117.62939332667,
+        "scam_dollars": 3533497.486666667,
+        "share_of_scam_dollars_stopped": 0.9795775521674845,
+        "actions_per_month": {
+          "allow": 512007.0,
+          "warn A": 0.0,
+          "warn B": 3685.5,
+          "warn C": 0.0,
+          "confirm payee": 0.0,
+          "hold and call": 314.6666666666667,
+          "block": 729.8333333333334
+        },
+        "genuine_interrupted_per_month": 4392.5
+      },
+      "best threshold (total)": {
+        "bank": 177367.405,
+        "receiving": 0.0,
+        "customer": 48020.69500000001,
+        "scam_lost": 50548.1,
+        "total": 225388.1,
+        "scam_dollars": 3533497.486666667,
+        "share_of_scam_dollars_stopped": 0.9856945985696215,
+        "actions_per_month": {
+          "allow": 512186.6666666667,
+          "warn A": 0.0,
+          "warn B": 0.0,
+          "warn C": 0.0,
+          "confirm payee": 0.0,
+          "hold and call": 0.0,
+          "block": 4550.333333333333
+        },
+        "genuine_interrupted_per_month": 4189.5,
+        "rule": {
+          "action": "block",
+          "cutoff": 0.002074688796680498
+        }
+      },
+      "cost policy (bank)": {
+        "bank": 32373.222388175116,
+        "receiving": 0.0,
+        "customer": 213104.42462456142,
+        "scam_lost": 165546.5434644506,
+        "total": 245477.64701273653,
+        "scam_dollars": 3533497.486666667,
+        "share_of_scam_dollars_stopped": 0.9531493812888999,
+        "actions_per_month": {
+          "allow": 409777.1666666667,
+          "warn A": 0.0,
+          "warn B": 0.0,
+          "warn C": 289.0,
+          "confirm payee": 106140.66666666667,
+          "hold and call": 252.0,
+          "block": 278.1666666666667
+        },
+        "genuine_interrupted_per_month": 106539.5
+      },
+      "best threshold (bank)": {
+        "bank": 66927.67825,
+        "receiving": 0.0,
+        "customer": 321625.88675,
+        "scam_lost": 338553.565,
+        "total": 388553.565,
+        "scam_dollars": 3533497.486666667,
+        "share_of_scam_dollars_stopped": 0.9041874046104458,
+        "actions_per_month": {
+          "allow": 515517.6666666667,
+          "warn A": 0.0,
+          "warn B": 0.0,
+          "warn C": 0.0,
+          "confirm payee": 0.0,
+          "hold and call": 0.0,
+          "block": 1219.3333333333333
+        },
+        "genuine_interrupted_per_month": 911.0,
+        "rule": {
+          "action": "block",
+          "cutoff": 0.013332629281072208
+        }
+      },
+      "today's policy": {
+        "bank": 102981.26239072908,
+        "receiving": 0.0,
+        "customer": 1116041.8160522562,
+        "scam_lost": 1150300.8151427256,
+        "total": 1219023.0784429852,
+        "scam_dollars": 3533497.486666667,
+        "share_of_scam_dollars_stopped": 0.6744582897021205,
+        "actions_per_month": {
+          "allow": 502866.6666666667,
+          "warn A": 11493.833333333334,
+          "warn B": 0.0,
+          "warn C": 0.0,
+          "confirm payee": 0.0,
+          "hold and call": 2376.5,
+          "block": 0.0
+        },
+        "genuine_interrupted_per_month": 13477.166666666666
+      },
+      "disagreement": {
+        "payments_per_month": 106657.83333333333,
+        "scam_payments_per_month": 212.5,
+        "scam_dollars_per_month": 269461.99,
+        "everyone -> bank": {
+          "allow -> confirm payee": 102229.83333333333,
+          "warn B -> confirm payee": 3542.3333333333335,
+          "hold and call -> confirm payee": 256.1666666666667,
+          "block -> hold and call": 198.5,
+          "block -> warn C": 140.83333333333334,
+          "warn B -> warn C": 113.5,
+          "block -> confirm payee": 112.33333333333333,
+          "hold and call -> warn C": 34.666666666666664,
+          "warn B -> hold and call": 29.666666666666668
+        }
+      }
+    },
+    "voluntary refund": {
+      "cost policy (total)": {
+        "bank": 77136.58701610619,
+        "receiving": 0.0,
+        "customer": 39981.042377220474,
+        "scam_lost": 72162.66808777429,
+        "total": 117117.62939332667,
+        "scam_dollars": 3533497.486666667,
+        "share_of_scam_dollars_stopped": 0.9795775521674845,
+        "actions_per_month": {
+          "allow": 512007.0,
+          "warn A": 0.0,
+          "warn B": 3685.5,
+          "warn C": 0.0,
+          "confirm payee": 0.0,
+          "hold and call": 314.6666666666667,
+          "block": 729.8333333333334
+        },
+        "genuine_interrupted_per_month": 4392.5
+      },
+      "best threshold (total)": {
+        "bank": 200114.04999999996,
+        "receiving": 0.0,
+        "customer": 25274.05,
+        "scam_lost": 50548.1,
+        "total": 225388.09999999995,
+        "scam_dollars": 3533497.486666667,
+        "share_of_scam_dollars_stopped": 0.9856945985696215,
+        "actions_per_month": {
+          "allow": 512186.6666666667,
+          "warn A": 0.0,
+          "warn B": 0.0,
+          "warn C": 0.0,
+          "confirm payee": 0.0,
+          "hold and call": 0.0,
+          "block": 4550.333333333333
+        },
+        "genuine_interrupted_per_month": 4189.5,
+        "rule": {
+          "action": "block",
+          "cutoff": 0.002074688796680498
+        }
+      },
+      "cost policy (bank)": {
+        "bank": 70491.08667282473,
+        "receiving": 0.0,
+        "customer": 99845.55386368884,
+        "scam_lost": 77728.02439404432,
+        "total": 170336.6405365136,
+        "scam_dollars": 3533497.486666667,
+        "share_of_scam_dollars_stopped": 0.9780025244994954,
+        "actions_per_month": {
+          "allow": 409777.1666666667,
+          "warn A": 0.0,
+          "warn B": 0.0,
+          "warn C": 842.1666666666666,
+          "confirm payee": 105027.83333333333,
+          "hold and call": 637.6666666666666,
+          "block": 452.1666666666667
+        },
+        "genuine_interrupted_per_month": 106539.5
+      },
+      "best threshold (bank)": {
+        "bank": 181034.14416666667,
+        "receiving": 0.0,
+        "customer": 35194.144166666665,
+        "scam_lost": 70388.28833333333,
+        "total": 216228.28833333333,
+        "scam_dollars": 3533497.486666667,
+        "share_of_scam_dollars_stopped": 0.9800797117872767,
+        "actions_per_month": {
+          "allow": 512937.0,
+          "warn A": 0.0,
+          "warn B": 0.0,
+          "warn C": 0.0,
+          "confirm payee": 0.0,
+          "hold and call": 0.0,
+          "block": 3800.0
+        },
+        "genuine_interrupted_per_month": 3445.5,
+        "rule": {
+          "action": "block",
+          "cutoff": 0.002573529411764706
+        }
+      },
+      "today's policy": {
+        "bank": 620616.6292049557,
+        "receiving": 0.0,
+        "customer": 598406.4492380294,
+        "scam_lost": 1150300.8151427256,
+        "total": 1219023.0784429852,
+        "scam_dollars": 3533497.486666667,
+        "share_of_scam_dollars_stopped": 0.6744582897021205,
+        "actions_per_month": {
+          "allow": 502866.6666666667,
+          "warn A": 11493.833333333334,
+          "warn B": 0.0,
+          "warn C": 0.0,
+          "confirm payee": 0.0,
+          "hold and call": 2376.5,
+          "block": 0.0
+        },
+        "genuine_interrupted_per_month": 13477.166666666666
+      },
+      "disagreement": {
+        "payments_per_month": 106201.5,
+        "scam_payments_per_month": 179.0,
+        "scam_dollars_per_month": 108139.47666666664,
+        "everyone -> bank": {
+          "allow -> confirm payee": 102229.83333333333,
+          "warn B -> confirm payee": 2798.0,
+          "warn B -> warn C": 833.6666666666666,
+          "block -> hold and call": 277.6666666666667,
+          "warn B -> hold and call": 53.833333333333336,
+          "hold and call -> warn C": 8.5
+        }
+      }
+    },
+    "UK-style 50/50": {
+      "cost policy (total)": {
+        "bank": 77136.58701610619,
+        "receiving": 36081.334043887146,
+        "customer": 3899.7083333333335,
+        "scam_lost": 72162.66808777429,
+        "total": 117117.62939332666,
+        "scam_dollars": 3533497.486666667,
+        "share_of_scam_dollars_stopped": 0.9795775521674845,
+        "actions_per_month": {
+          "allow": 512007.0,
+          "warn A": 0.0,
+          "warn B": 3685.5,
+          "warn C": 0.0,
+          "confirm payee": 0.0,
+          "hold and call": 314.6666666666667,
+          "block": 729.8333333333334
+        },
+        "genuine_interrupted_per_month": 4392.5
+      },
+      "best threshold (total)": {
+        "bank": 200114.04999999996,
+        "receiving": 25274.05,
+        "customer": 0.0,
+        "scam_lost": 50548.1,
+        "total": 225388.09999999995,
+        "scam_dollars": 3533497.486666667,
+        "share_of_scam_dollars_stopped": 0.9856945985696215,
+        "actions_per_month": {
+          "allow": 512186.6666666667,
+          "warn A": 0.0,
+          "warn B": 0.0,
+          "warn C": 0.0,
+          "confirm payee": 0.0,
+          "hold and call": 0.0,
+          "block": 4550.333333333333
+        },
+        "genuine_interrupted_per_month": 4189.5,
+        "rule": {
+          "action": "block",
+          "cutoff": 0.002074688796680498
+        }
+      },
+      "cost policy (bank)": {
+        "bank": 70001.87374161137,
+        "receiving": 38864.01219702216,
+        "customer": 60945.333333333336,
+        "scam_lost": 77728.02439404432,
+        "total": 169811.21927196687,
+        "scam_dollars": 3533497.486666667,
+        "share_of_scam_dollars_stopped": 0.9780025244994954,
+        "actions_per_month": {
+          "allow": 409777.1666666667,
+          "warn A": 0.0,
+          "warn B": 0.0,
+          "warn C": 843.6666666666666,
+          "confirm payee": 105042.33333333333,
+          "hold and call": 632.8333333333334,
+          "block": 441.0
+        },
+        "genuine_interrupted_per_month": 106539.5
+      },
+      "best threshold (bank)": {
+        "bank": 145469.58583333332,
+        "receiving": 53742.91916666667,
+        "customer": 48660.14000000001,
+        "scam_lost": 156145.97833333336,
+        "total": 247872.645,
+        "scam_dollars": 3533497.486666667,
+        "share_of_scam_dollars_stopped": 0.9558097949913545,
+        "actions_per_month": {
+          "allow": 514360.5,
+          "warn A": 0.0,
+          "warn B": 0.0,
+          "warn C": 0.0,
+          "confirm payee": 0.0,
+          "hold and call": 0.0,
+          "block": 2376.5
+        },
+        "genuine_interrupted_per_month": 2039.6666666666667,
+        "rule": {
+          "action": "block",
+          "cutoff": 0.005283178360101437
+        }
+      },
+      "today's policy": {
+        "bank": 359438.27183478995,
+        "receiving": 313972.0502011971,
+        "customer": 545612.7564069983,
+        "scam_lost": 1150300.8151427256,
+        "total": 1219023.0784429852,
+        "scam_dollars": 3533497.486666667,
+        "share_of_scam_dollars_stopped": 0.6744582897021205,
+        "actions_per_month": {
+          "allow": 502866.6666666667,
+          "warn A": 11493.833333333334,
+          "warn B": 0.0,
+          "warn C": 0.0,
+          "confirm payee": 0.0,
+          "hold and call": 2376.5,
+          "block": 0.0
+        },
+        "genuine_interrupted_per_month": 13477.166666666666
+      },
+      "disagreement": {
+        "payments_per_month": 106223.5,
+        "scam_payments_per_month": 179.0,
+        "scam_dollars_per_month": 108139.47666666664,
+        "everyone -> bank": {
+          "allow -> confirm payee": 102229.83333333333,
+          "warn B -> confirm payee": 2811.8333333333335,
+          "warn B -> warn C": 819.8333333333334,
+          "block -> hold and call": 283.6666666666667,
+          "warn B -> hold and call": 53.833333333333336,
+          "hold and call -> warn C": 18.666666666666668,
+          "block -> warn C": 5.166666666666667,
+          "hold and call -> confirm payee": 0.6666666666666666
+        }
+      }
+    }
+  },
+  "bank_share_sensitivity": {
+    "US today": {
+      "0.0": {
+        "bank": 23714.723763596037,
+        "receiving": 0.0,
+        "customer": 650792.5996655126,
+        "scam_lost": 595743.0996655124,
+        "total": 674507.3234291086,
+        "scam_dollars": 3533497.486666667,
+        "share_of_scam_dollars_stopped": 0.8314012952001536,
+        "actions_per_month": {
+          "allow": 409777.1666666667,
+          "warn A": 0.0,
+          "warn B": 0.0,
+          "warn C": 157.16666666666666,
+          "confirm payee": 106354.5,
+          "hold and call": 211.16666666666666,
+          "block": 237.0
+        },
+        "genuine_interrupted_per_month": 106539.5
+      },
+      "0.15": {
+        "bank": 44414.19681534639,
+        "receiving": 0.0,
+        "customer": 162100.91013362186,
+        "scam_lost": 123471.2668238689,
+        "total": 206515.10694896826,
+        "scam_dollars": 3533497.486666667,
+        "share_of_scam_dollars_stopped": 0.9650569252448101,
+        "actions_per_month": {
+          "allow": 409777.1666666667,
+          "warn A": 0.0,
+          "warn B": 0.0,
+          "warn C": 467.8333333333333,
+          "confirm payee": 105823.66666666667,
+          "hold and call": 338.1666666666667,
+          "block": 330.1666666666667
+        },
+        "genuine_interrupted_per_month": 106539.5
+      }
+    },
+    "voluntary refund": {
+      "0.25": {
+        "bank": 53029.85410338351,
+        "receiving": 0.0,
+        "customer": 134840.97360520545,
+        "scam_lost": 102031.74258471838,
+        "total": 187870.82770858897,
+        "scam_dollars": 3533497.486666667,
+        "share_of_scam_dollars_stopped": 0.9711244332365522,
+        "actions_per_month": {
+          "allow": 409777.1666666667,
+          "warn A": 0.0,
+          "warn B": 0.0,
+          "warn C": 587.8333333333334,
+          "confirm payee": 105573.33333333333,
+          "hold and call": 427.1666666666667,
+          "block": 371.5
+        },
+        "genuine_interrupted_per_month": 106539.5
+      },
+      "1.0": {
+        "bank": 98433.11682772606,
+        "receiving": 0.0,
+        "customer": 64952.583333333336,
+        "scam_lost": 59613.4151846722,
+        "total": 163385.7001610594,
+        "scam_dollars": 3533497.486666667,
+        "share_of_scam_dollars_stopped": 0.983129062519609,
+        "actions_per_month": {
+          "allow": 409777.1666666667,
+          "warn A": 0.0,
+          "warn B": 0.0,
+          "warn C": 1221.1666666666667,
+          "confirm payee": 104192.5,
+          "hold and call": 955.0,
+          "block": 591.1666666666666
+        },
+        "genuine_interrupted_per_month": 106539.5
+      }
+    }
+  },
+  "tornado": [
+    {
+      "assumption": "staff_per_hour",
+      "label": "Staff cost per hour",
+      "low": 30.0,
+      "high": 70.0,
+      "at_low": {
+        "policy": 113633.43536057643,
+        "threshold": 225388.1
+      },
+      "at_high": {
+        "policy": 115159.21218577385,
+        "threshold": 225388.1
+      }
+    },
+    {
+      "assumption": "hold_minutes",
+      "label": "Staff minutes per hold",
+      "low": 6.0,
+      "high": 25.0,
+      "at_low": {
+        "policy": 113067.23782835505,
+        "threshold": 225388.1
+      },
+      "at_high": {
+        "policy": 115285.10061850838,
+        "threshold": 225388.1
+      }
+    },
+    {
+      "assumption": "warning_genuine",
+      "label": "Warning, genuine customer",
+      "low": 0.05,
+      "high": 1.0,
+      "at_low": {
+        "policy": 115956.92253168309,
+        "threshold": 225388.1
+      },
+      "at_high": {
+        "policy": 116839.42770355343,
+        "threshold": 225388.1
+      }
+    },
+    {
+      "assumption": "delay_genuine",
+      "label": "30-minute delay, genuine customer",
+      "low": 1.0,
+      "high": 10.0,
+      "at_low": {
+        "policy": 115708.9526209652,
+        "threshold": 225388.1
+      },
+      "at_high": {
+        "policy": 117117.62939332667,
+        "threshold": 225388.1
+      }
+    },
+    {
+      "assumption": "confirm_genuine",
+      "label": "Confirm payee, genuine customer",
+      "low": 0.1,
+      "high": 2.0,
+      "at_low": {
+        "policy": 114589.3656411508,
+        "threshold": 225388.1
+      },
+      "at_high": {
+        "policy": 117117.62939332667,
+        "threshold": 225388.1
+      }
+    },
+    {
+      "assumption": "held_genuine",
+      "label": "Held genuine payment",
+      "low": 3.0,
+      "high": 30.0,
+      "at_low": {
+        "policy": 107926.34928123654,
+        "threshold": 225388.1
+      },
+      "at_high": {
+        "policy": 115285.10061850838,
+        "threshold": 225388.1
+      }
+    },
+    {
+      "assumption": "blocked_genuine",
+      "label": "Blocked genuine payment",
+      "low": 15.0,
+      "high": 150.0,
+      "at_low": {
+        "policy": 78232.29184146234,
+        "threshold": 187296.76833333337
+      },
+      "at_high": {
+        "policy": 149371.79522666003,
+        "threshold": 472235.9783333334
+      }
+    },
+    {
+      "assumption": "gives_up",
+      "label": "Genuine customer gives up",
+      "low": 2.0,
+      "high": 30.0,
+      "at_low": {
+        "policy": 115638.77469470659,
+        "threshold": 225388.1
+      },
+      "at_high": {
+        "policy": 116627.43914257587,
+        "threshold": 225388.1
+      }
+    },
+    {
+      "assumption": "case_handling",
+      "label": "Handling a reported scam case",
+      "low": 50.0,
+      "high": 300.0,
+      "at_low": {
+        "policy": 107697.841433909,
+        "threshold": 221153.1
+      },
+      "at_high": {
+        "policy": 138697.67469741643,
+        "threshold": 236278.1
+      }
+    },
+    {
+      "assumption": "stop_a",
+      "label": "Stop rate, warning A (measured)",
+      "low": 0.10148917038823009,
+      "high": 0.17141991745145163,
+      "at_low": {
+        "policy": 117117.62939332667,
+        "threshold": 225388.1
+      },
+      "at_high": {
+        "policy": 116895.88439638766,
+        "threshold": 225388.1
+      }
+    },
+    {
+      "assumption": "stop_b",
+      "label": "Stop rate, warning B (measured; lift not significant)",
+      "low": 0.1377313009922733,
+      "high": 0.22108710865018957,
+      "at_low": {
+        "policy": 116630.44258333332,
+        "threshold": 225388.1
+      },
+      "at_high": {
+        "policy": 114696.71339727222,
+        "threshold": 225388.1
+      }
+    },
+    {
+      "assumption": "stop_c",
+      "label": "Stop rate, warning C (measured)",
+      "low": 0.19718420287440405,
+      "high": 0.2847825653461824,
+      "at_low": {
+        "policy": 117117.62939332667,
+        "threshold": 225388.1
+      },
+      "at_high": {
+        "policy": 116367.37782497343,
+        "threshold": 225388.1
+      }
+    },
+    {
+      "assumption": "stop_confirm",
+      "label": "Stop rate, confirm payee",
+      "low": 0.05,
+      "high": 0.3,
+      "at_low": {
+        "policy": 117117.62939332667,
+        "threshold": 225388.1
+      },
+      "at_high": {
+        "policy": 109380.57916666666,
+        "threshold": 225388.1
+      }
+    },
+    {
+      "assumption": "stop_hold",
+      "label": "Stop rate, hold and call",
+      "low": 0.5,
+      "high": 0.85,
+      "at_low": {
+        "policy": 115285.10061850838,
+        "threshold": 225388.1
+      },
+      "at_high": {
+        "policy": 110065.72865368135,
+        "threshold": 225388.1
+      }
+    },
+    {
+      "assumption": "give_up_a",
+      "label": "Genuine give-up rate, warning A (measured)",
+      "low": 0.028534568372024293,
+      "high": 0.030795173104284132,
+      "at_low": {
+        "policy": 117117.62939332667,
+        "threshold": 225388.1
+      },
+      "at_high": {
+        "policy": 117117.62939332667,
+        "threshold": 225388.1
+      }
+    },
+    {
+      "assumption": "give_up_b",
+      "label": "Genuine give-up rate, warning B (measured)",
+      "low": 0.03827782349948805,
+      "high": 0.0407573506759871,
+      "at_low": {
+        "policy": 117079.7769997589,
+        "threshold": 225388.1
+      },
+      "at_high": {
+        "policy": 117162.7482230498,
+        "threshold": 225388.1
+      }
+    },
+    {
+      "assumption": "give_up_c",
+      "label": "Genuine give-up rate, warning C (measured)",
+      "low": 0.07777296886165064,
+      "high": 0.08121702602448094,
+      "at_low": {
+        "policy": 117117.62939332667,
+        "threshold": 225388.1
+      },
+      "at_high": {
+        "policy": 117117.62939332667,
+        "threshold": 225388.1
+      }
+    },
+    {
+      "assumption": "scale_up",
+      "label": "True scams per reported scam",
+      "low": 1.5,
+      "high": 3.0,
+      "at_low": {
+        "policy": 121500.12908514738,
+        "threshold": 225388.1
+      },
+      "at_high": {
+        "policy": 109972.69943294772,
+        "threshold": 225388.1
+      }
+    }
+  ],
+  "stress_tests": [
+    {
+      "test": "approved values",
+      "policy": {
+        "bank": 44663.38637660776,
+        "receiving": 0.0,
+        "customer": 72454.2430167189,
+        "scam_lost": 72162.66808777429,
+        "total": 117117.62939332667,
+        "scam_dollars": 3533497.486666667,
+        "share_of_scam_dollars_stopped": 0.9795775521674845,
+        "actions_per_month": {
+          "allow": 512007.0,
+          "warn A": 0.0,
+          "warn B": 3685.5,
+          "warn C": 0.0,
+          "confirm payee": 0.0,
+          "hold and call": 314.6666666666667,
+          "block": 729.8333333333334
+        },
+        "genuine_interrupted_per_month": 4392.5
+      },
+      "threshold": {
+        "bank": 177367.405,
+        "receiving": 0.0,
+        "customer": 48020.69500000001,
+        "scam_lost": 50548.1,
+        "total": 225388.1,
+        "scam_dollars": 3533497.486666667,
+        "share_of_scam_dollars_stopped": 0.9856945985696215,
+        "actions_per_month": {
+          "allow": 512186.6666666667,
+          "warn A": 0.0,
+          "warn B": 0.0,
+          "warn C": 0.0,
+          "confirm payee": 0.0,
+          "hold and call": 0.0,
+          "block": 4550.333333333333
+        },
+        "genuine_interrupted_per_month": 4189.5
+      },
+      "rule": {
+        "action": "block",
+        "cutoff": 0.002074688796680498
+      }
+    },
+    {
+      "test": "a block prevents 50% of the loss (the scammer often comes back)",
+      "policy": {
+        "bank": 92452.4385099411,
+        "receiving": 0.0,
+        "customer": 1055328.0668833856,
+        "scam_lost": 1101707.0440877746,
+        "total": 1147780.5053933267,
+        "scam_dollars": 3533497.486666667,
+        "share_of_scam_dollars_stopped": 0.6882106048624723,
+        "actions_per_month": {
+          "allow": 512007.0,
+          "warn A": 0.0,
+          "warn B": 3685.5,
+          "warn C": 0.0,
+          "confirm payee": 0.0,
+          "hold and call": 1044.5,
+          "block": 0.0
+        },
+        "genuine_interrupted_per_month": 4392.5
+      },
+      "threshold": {
+        "bank": 115974.64580000001,
+        "receiving": 0.0,
+        "customer": 1082556.2702000001,
+        "scam_lost": 1095432.9160000002,
+        "total": 1198530.9160000002,
+        "scam_dollars": 3533497.486666667,
+        "share_of_scam_dollars_stopped": 0.689986218998735,
+        "actions_per_month": {
+          "allow": 512186.6666666667,
+          "warn A": 0.0,
+          "warn B": 0.0,
+          "warn C": 0.0,
+          "confirm payee": 0.0,
+          "hold and call": 4550.333333333333,
+          "block": 0.0
+        },
+        "genuine_interrupted_per_month": 4189.5
+      },
+      "rule": {
+        "action": "hold and call",
+        "cutoff": 0.002074688796680498
+      }
+    },
+    {
+      "test": "a block prevents 25% of the loss",
+      "policy": {
+        "bank": 92452.4385099411,
+        "receiving": 0.0,
+        "customer": 1055328.0668833856,
+        "scam_lost": 1101707.0440877746,
+        "total": 1147780.5053933267,
+        "scam_dollars": 3533497.486666667,
+        "share_of_scam_dollars_stopped": 0.6882106048624723,
+        "actions_per_month": {
+          "allow": 512007.0,
+          "warn A": 0.0,
+          "warn B": 3685.5,
+          "warn C": 0.0,
+          "confirm payee": 0.0,
+          "hold and call": 1044.5,
+          "block": 0.0
+        },
+        "genuine_interrupted_per_month": 4392.5
+      },
+      "threshold": {
+        "bank": 115974.64580000001,
+        "receiving": 0.0,
+        "customer": 1082556.2702000001,
+        "scam_lost": 1095432.9160000002,
+        "total": 1198530.9160000002,
+        "scam_dollars": 3533497.486666667,
+        "share_of_scam_dollars_stopped": 0.689986218998735,
+        "actions_per_month": {
+          "allow": 512186.6666666667,
+          "warn A": 0.0,
+          "warn B": 0.0,
+          "warn C": 0.0,
+          "confirm payee": 0.0,
+          "hold and call": 4550.333333333333,
+          "block": 0.0
+        },
+        "genuine_interrupted_per_month": 4189.5
+      },
+      "rule": {
+        "action": "hold and call",
+        "cutoff": 0.002074688796680498
+      }
+    },
+    {
+      "test": "warning B works no better than A",
+      "policy": {
+        "bank": 43811.901295833326,
+        "receiving": 0.0,
+        "customer": 72818.5412875,
+        "scam_lost": 71374.69258333334,
+        "total": 116630.44258333332,
+        "scam_dollars": 3533497.486666667,
+        "share_of_scam_dollars_stopped": 0.9798005537423872,
+        "actions_per_month": {
+          "allow": 512104.1666666667,
+          "warn A": 0.0,
+          "warn B": 0.0,
+          "warn C": 0.0,
+          "confirm payee": 3558.5,
+          "hold and call": 344.5,
+          "block": 729.8333333333334
+        },
+        "genuine_interrupted_per_month": 4296.0
+      },
+      "threshold": {
+        "bank": 177367.405,
+        "receiving": 0.0,
+        "customer": 48020.69500000001,
+        "scam_lost": 50548.1,
+        "total": 225388.1,
+        "scam_dollars": 3533497.486666667,
+        "share_of_scam_dollars_stopped": 0.9856945985696215,
+        "actions_per_month": {
+          "allow": 512186.6666666667,
+          "warn A": 0.0,
+          "warn B": 0.0,
+          "warn C": 0.0,
+          "confirm payee": 0.0,
+          "hold and call": 0.0,
+          "block": 4550.333333333333
+        },
+        "genuine_interrupted_per_month": 4189.5
+      },
+      "rule": {
+        "action": "block",
+        "cutoff": 0.002074688796680498
+      }
+    }
+  ],
+  "true_scams_per_predicted_report": {
+    "tune months 15-18": 3.3288423869968353,
+    "fresh period": 2.9459069007127767
+  },
+  "policy_by_amount": {
+    "$0-100": {
+      "allow": 317762.8333333333,
+      "warn A": 0.0,
+      "warn B": 289.3333333333333,
+      "warn C": 0.0,
+      "confirm payee": 0.0,
+      "hold and call": 12.333333333333334,
+      "block": 85.66666666666667
+    },
+    "$100-1,000": {
+      "allow": 153153.5,
+      "warn A": 0.0,
+      "warn B": 927.8333333333334,
+      "warn C": 0.0,
+      "confirm payee": 0.0,
+      "hold and call": 47.333333333333336,
+      "block": 175.33333333333334
+    },
+    "$1,000-5,000": {
+      "allow": 27857.333333333332,
+      "warn A": 0.0,
+      "warn B": 1115.3333333333333,
+      "warn C": 0.0,
+      "confirm payee": 0.0,
+      "hold and call": 66.66666666666667,
+      "block": 154.0
+    },
+    "$5,000-25,000": {
+      "allow": 9890.166666666666,
+      "warn A": 0.0,
+      "warn B": 911.5,
+      "warn C": 0.0,
+      "confirm payee": 0.0,
+      "hold and call": 126.83333333333333,
+      "block": 173.33333333333334
+    },
+    "$25,000+": {
+      "allow": 3343.1666666666665,
+      "warn A": 0.0,
+      "warn B": 441.5,
+      "warn C": 0.0,
+      "confirm payee": 0.0,
+      "hold and call": 61.5,
+      "block": 141.5
+    }
+  }
+}
