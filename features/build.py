@@ -231,6 +231,7 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
     parser = argparse.ArgumentParser(description=main.__doc__)
     parser.add_argument("--size", default="dev")
     parser.add_argument("--months", type=int)
+    parser.add_argument("--seed", type=int, help="override the config's seed (a fresh period)")
     parser.add_argument("--out", type=Path)
     parser.add_argument(
         "--on-pc", action="store_true", help="on Martins' PC: quiet windows don't apply"
@@ -239,6 +240,8 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
     config = load_config(args.size)
     if args.months:
         config = replace(config, months=args.months)
+    if args.seed is not None:
+        config = replace(config, seed=args.seed)
     folder = args.out or default_folder(config)
 
     def work() -> None:

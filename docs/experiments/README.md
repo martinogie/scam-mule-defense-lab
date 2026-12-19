@@ -20,7 +20,7 @@ test).
 
 ## Decisions for Phase 4 (Martins, 16 Dec 2026)
 
-4. **Costs approved as proposed** (docs/reviews/phase4_cost_proposal.md, local until Phase 4 step 6).
+4. **Costs approved as proposed** (docs/reviews/phase4_cost_proposal.md).
    - **The three warning stop rates** stay placeholders until the experiment measures them.
    - **Scale-up from reported to true scams:** the model's probability counts only reported scams.
      It is multiplied by 2.0 (range 1.5-3x) and capped at 1.0.

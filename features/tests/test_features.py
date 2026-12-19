@@ -175,7 +175,8 @@ def test_the_build_writes_bank_and_truth_apart(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     out = tmp_path / "f"
-    assert main(["--size", "dev", "--months", "1", "--out", str(out)], now=TUESDAY_MORNING) == 0
+    argv = ["--size", "dev", "--months", "1", "--seed", "7", "--out", str(out)]
+    assert main(argv, now=TUESDAY_MORNING) == 0
     days = sorted((out / "bank" / "features").rglob("*.parquet"))
     assert len(days) == 31
     assert tuple(pq.read_schema(days[0]).names) == (*ROW_COLUMNS, *NAMES)
@@ -190,6 +191,7 @@ def test_the_build_writes_bank_and_truth_apart(
     assert accounts.num_rows > 10_000
     m = json.loads((out / "manifest.json").read_text("utf-8"))
     assert m["scored_payments"] == sum(pq.read_metadata(d).num_rows for d in days)
+    assert m["config"]["seed"] == 7  # a fresh period: the seed can be chosen
     with pytest.raises(FileExistsError):
         FeatureSink(Simulation(SMALL), out)
     assert "scored payments written" in capsys.readouterr().out
