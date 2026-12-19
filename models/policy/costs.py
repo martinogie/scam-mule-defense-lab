@@ -14,6 +14,9 @@ Arm B's lift over arm A is NOT statistically significant on the main seed (+4.3 
 The share of a blocked case's loss that a block actually prevents is an approved assumption
 (Martins, 19 Dec 2026): 50%, range 25-100%. Reason: in the simulator a blocked scammer often comes
 back with a new account, smaller payments or another rail.
+
+Likewise the share of an uncovered hold's loss actually prevented (Martins, 19 Dec 2026): 85%,
+range 60-100%. A hold's chance of stopping a scam is the call's stop rate times this share.
 """
 
 from __future__ import annotations
@@ -66,6 +69,10 @@ class Params:
     # in the simulator a blocked scammer often retries with a new account, smaller amounts or
     # another rail.
     stop_block: float = 0.5
+    # Share of an uncovered hold's loss actually prevented (approved 19 Dec 2026, range 60-100%):
+    # higher than for blocks because staff explained the scam, but a coached victim may be
+    # talked round or sent to another bank.
+    hold_share_prevented: float = 0.85
 
     def stop(self) -> Floats:
         """Chance each action stops a scam payment."""
@@ -75,7 +82,7 @@ class Params:
             self.stop_b,
             self.stop_c,
             self.stop_confirm,
-            self.stop_hold,
+            self.stop_hold * self.hold_share_prevented,
             self.stop_block,
         )
         return np.array(s)
@@ -113,6 +120,7 @@ APPROVED_RANGES: dict[str, tuple[float, float]] = {
     "stop_hold": (0.50, 0.85),
     "scale_up": (1.5, 3.0),
     "stop_block": (0.25, 1.0),
+    "hold_share_prevented": (0.60, 1.0),
 }
 
 LABELS = {
@@ -135,12 +143,15 @@ LABELS = {
     "give_up_c": "Genuine give-up rate, warning C (measured)",
     "scale_up": "True scams per reported scam",
     "stop_block": "Share of a blocked case's loss prevented",
+    "hold_share_prevented": "Share of an uncovered hold's loss prevented",
 }
 MEASURED = ("stop_a", "stop_b", "stop_c", "give_up_a", "give_up_b", "give_up_c")
 # One-line reasons for assumptions approved after the cost proposal.
 REASONS = {
     "stop_block": "approved 19 Dec 2026: in the simulator a blocked scammer often retries with a "
     "new account, smaller amounts or another rail",
+    "hold_share_prevented": "approved 19 Dec 2026: staff explained the scam, but a coached victim "
+    "may be talked round or sent to another bank",
 }
 
 

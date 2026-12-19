@@ -28,7 +28,7 @@ def _pct(x: float) -> str:
 
 
 def _value(name: str, v: float) -> str:
-    if name.startswith(("stop_", "give_up_")):
+    if name.startswith(("stop_", "give_up_")) or name.endswith("_prevented"):
         return _pct(v)
     if name == "scale_up":
         return f"{v:.1f}x"
@@ -163,8 +163,9 @@ def _headline(results: dict[str, Any]) -> list[str]:
     )
     acts = pol["actions_per_month"]
     return [
-        f"- **With a block preventing {_pct(block)} of a blocked case's loss (the approved",
-        f"  starting value), the cost policy costs everyone {_usd(pol['total'])} a month** on the",
+        f"- **With a block preventing {_pct(block)} of a blocked case's loss and an uncovered",
+        f"  hold {_pct(results['params']['hold_share_prevented'])} (the approved starting values),"
+        f" the cost policy costs everyone {_usd(pol['total'])} a month** on the",
         f"  fresh period, against {_usd(thr['total'])} for the best single threshold and",
         f"  {_usd(today['total'])} for today's policy. It is "
         f"{_pct(1 - pol['total'] / thr['total'])} cheaper than the best threshold and stops",
@@ -173,7 +174,8 @@ def _headline(results: dict[str, Any]) -> list[str]:
         "- It is cheaper than the best threshold at "
         + ("both ends of every approved range" if beats else "most, not all, ends of the ranges")
         + " (tornado chart below).",
-        "- **Upper end of the block range (a block prevents 100%, the earlier value):** the",
+        "- **Upper end of the block range (a block prevents 100%, the earlier value; holds at",
+        "  their starting value):** the",
         f"  policy costs {_usd(up_pol['total'])} against {_usd(up_thr['total'])} for the best"
         " threshold. The",
         "  big gap there comes from blocking large risky payments, and it shrinks as blocks get",
@@ -380,11 +382,9 @@ def write_report(results: dict[str, Any], out: Path, chart: Path) -> None:
         "  A real bank couldn't see this. The approved 2.0 is kept (Martins, 19 Dec 2026); the",
         "  tornado",
         f'  bar "{LABELS["scale_up"]}" shows the cost at 3.0.',
-        "- **A successful hold is assumed to stop that payment's loss for good.** In the",
-        "  simulator, when the bank's call uncovers a scam the case ends: the scammer never tries",
-        "  again. A",
-        "  real scammer may coach the victim and try again elsewhere. A range for this was",
-        "  proposed to Martins on 19 Dec 2026 and is not applied.",
+        "- **In the simulator a successful hold ends the case for good** (the scammer never",
+        "  tries again). The cost table does not rely on that: it counts only the approved share",
+        "  of an uncovered hold's loss as prevented (85%, range 60-100%).",
         "- **Today's policy** here leaves out the live bank's blocking of reported payees.",
         "",
         "## Decisions applied (review stop 2, 19 Dec 2026)",
@@ -400,6 +400,9 @@ def write_report(results: dict[str, Any], out: Path, chart: Path) -> None:
         "- The share of a blocked case's loss that a block prevents is an approved assumption:",
         "  starting value 50%, range 25-100%. It replaces the earlier 100% and the separate block",
         "  stress tests; 100% is reported above as the upper end of the range.",
+        "- Likewise for holds: the share of an uncovered hold's loss that is prevented is an",
+        "  approved assumption, starting value 85%, range 60-100%. A hold's chance of stopping a",
+        "  scam is the call's stop rate (70%) times this share.",
         "- The scale-up stays at the approved 2.0.",
     ]
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")

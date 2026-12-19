@@ -49,7 +49,8 @@ def test_expected_cost_matches_the_formula_by_hand() -> None:
     )
     assert e[WARN_C] == pytest.approx(warn_c)
     assert e[ALLOW] == pytest.approx(q * (1_000 + p.case_handling))
-    hold = q * (1 - p.stop_hold) * 1_120 + (1 - q) * p.held_genuine + p.hold_minutes / 60 * 45
+    hold_stop = p.stop_hold * p.hold_share_prevented
+    hold = q * (1 - hold_stop) * 1_120 + (1 - q) * p.held_genuine + p.hold_minutes / 60 * 45
     assert e[HOLD] == pytest.approx(hold)
 
 
@@ -126,7 +127,7 @@ def test_the_measured_effects_come_from_the_experiment() -> None:
     assert set(all_ranges(ranges)) == {
         k for k in Params.__dataclass_fields__ if k in all_ranges(ranges)
     }
-    assert len(all_ranges(ranges)) == 19  # 18 + the block share (19 Dec 2026)
+    assert len(all_ranges(ranges)) == 20  # 18 + the block and hold shares (19 Dec 2026)
 
 
 def test_the_whole_analysis_writes_a_report_and_a_chart(tmp_path: Path) -> None:
@@ -146,7 +147,7 @@ def test_the_whole_analysis_writes_a_report_and_a_chart(tmp_path: Path) -> None:
     assert us["cost policy (total)"]["total"] <= us["best threshold (total)"]["total"]
     totals = {r: v["cost policy (total)"]["total"] for r, v in results["regimes"].items()}
     assert len({round(t, 6) for t in totals.values()}) == 1  # who pays doesn't change the total
-    assert len(results["tornado"]) == 19  # the block share is now in the tornado
+    assert len(results["tornado"]) == 20  # the block and hold shares are now in the tornado
     assert results["block_upper_end"]["stop_block"] == 1.0
     assert [t["test"] for t in results["stress_tests"]] == [
         "approved values",

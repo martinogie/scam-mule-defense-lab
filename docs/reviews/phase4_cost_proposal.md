@@ -8,7 +8,9 @@ assumption changes the answer most.
 
 Amended by Martins, 19 Dec 2026 (step 6 review): the block row is now "share of a blocked case's
 loss actually prevented", starting at 50% with range 25-100%, because in the simulator a blocked
-scammer often retries with a new account, smaller amounts or another rail.
+scammer often retries with a new account, smaller amounts or another rail. Likewise, a new row:
+"share of an uncovered hold's loss actually prevented", 85% with range 60-100%; a hold's stop
+chance is the call's stop rate times this share.
 
 ## How a decision is made
 
