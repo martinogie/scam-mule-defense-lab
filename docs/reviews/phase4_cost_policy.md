@@ -10,18 +10,20 @@ RTP, FedNow).*
 
 ## Headline
 
-- **With the approved costs, the cost policy costs everyone $117,118 a month
-  on the fresh period, against $225,388 for the best single threshold and
-  $1,219,023 for today's policy.** It stops 98.0% of scam dollars.
+- **With a block preventing 50.0% of a blocked case's loss (the approved
+  starting value), the cost policy costs everyone $1,147,781 a month** on the
+  fresh period, against $1,198,531 for the best single threshold and
+  $1,219,023 for today's policy. It is 4.2% cheaper than the best threshold and stops
+  68.8% of scam dollars, with 1,044 holds and 0 blocks a month.
 - It is cheaper than the best threshold at both ends of every approved range (tornado chart below).
-- **That gap leans on one approved assumption: a block stops 100% of a scam payment.**
-  The policy blocks large, risky payments. If a block prevents only half the loss (in the
-  simulation a blocked scammer usually tries again), the policy stops blocking and costs
-  $1,147,781 against $1,198,531 for the best threshold.
-- It uses warning C on 0 payments a month: at
-  these costs C's extra give-ups and delay outweigh its extra stops. It prefers warning
-  B, whose lift over A is not significant; the stress test with B no better than A shows
-  how much rests on that.
+- **Upper end of the block range (a block prevents 100%, the earlier value):** the
+  policy costs $117,118 against $225,388 for the best threshold. The
+  big gap there comes from blocking large risky payments, and it shrinks as blocks get
+  less effective.
+- It uses warning C on 0 payments a month: at these costs C's
+  extra give-ups and delay outweigh its extra stops. Where it warns, it prefers
+  warning B, whose lift over A is not significant; the stress test with B no better
+  than A shows how much rests on that.
 - **A bank looking only at its own cost** under today's US practice would put 106,141 payments a month
   through confirm-payee: to the bank that check looks free, because its cost falls on
   customers.
@@ -72,6 +74,7 @@ RTP, FedNow).*
 | Genuine give-up rate, warning B (measured) | 3.9% | 3.8% to 4.1% | measured (experiment, main seed; range = wider of 95% interval and 3 seeds) |
 | Genuine give-up rate, warning C (measured) | 7.9% | 7.8% to 8.1% | measured (experiment, main seed; range = wider of 95% interval and 3 seeds) |
 | True scams per reported scam | 2.0x | 1.5x to 3.0x | approved assumption (16 Dec 2026) |
+| Share of a blocked case's loss prevented | 50.0% | 25.0% to 100.0% | approved assumption (approved 19 Dec 2026: in the simulator a blocked scammer often retries with a new account, smaller amounts or another rail) |
 
 ## The result on the fresh period
 
@@ -79,43 +82,40 @@ RTP, FedNow).*
 
 | Policy | Cost to everyone | Bank's own cost | Customers | Receiving banks | Scam $ lost | Scam $ stopped | Warn A / B / C / confirm / hold / block | Genuine payments interrupted |
 |---|---|---|---|---|---|---|---|---|
-| cost policy (total) | $117,118 | $44,663 | $72,454 | $0 | $72,163 | 98.0% | 0 / 3,686 / 0 / 0 / 315 / 730 | 4,392 |
-| best threshold (total) (block if p >= 0.00207) | $225,388 | $177,367 | $48,021 | $0 | $50,548 | 98.6% | 0 / 0 / 0 / 0 / 0 / 4,550 | 4,190 |
+| cost policy (total) | $1,147,781 | $92,452 | $1,055,328 | $0 | $1,101,707 | 68.8% | 0 / 3,686 / 0 / 0 / 1,044 / 0 | 4,392 |
+| best threshold (total) (hold and call if p >= 0.00207) | $1,198,531 | $115,975 | $1,082,556 | $0 | $1,095,433 | 69.0% | 0 / 0 / 0 / 0 / 4,550 / 0 | 4,190 |
 | today's policy | $1,219,023 | $102,981 | $1,116,042 | $0 | $1,150,301 | 67.4% | 11,494 / 0 / 0 / 0 / 2,376 / 0 | 13,477 |
-| cost policy (bank) | $245,478 | $32,373 | $213,104 | $0 | $165,547 | 95.3% | 0 / 0 / 289 / 106,141 / 252 / 278 | 106,540 |
-| best threshold (bank) (block if p >= 0.01333) | $388,554 | $66,928 | $321,626 | $0 | $338,554 | 90.4% | 0 / 0 / 0 / 0 / 0 / 1,219 | 911 |
+| cost policy (bank) | $1,231,908 | $88,025 | $1,143,883 | $0 | $1,144,509 | 67.6% | 0 / 0 / 289 / 106,141 / 530 / 0 | 106,540 |
+| best threshold (bank) (hold and call if p >= 0.00528) | $1,233,403 | $102,122 | $1,131,281 | $0 | $1,169,351 | 66.9% | 0 / 0 / 0 / 0 / 2,376 / 0 | 2,040 |
 
-**Where the bank's own cost and the cost to everyone disagree (US today):** 106,658 payments a month get a different action, of which 212 are scams carrying $269,462 a month.
+**Where the bank's own cost and the cost to everyone disagree (US today):** 106,459 payments a month get a different action, of which 174 are scams carrying $160,974 a month.
 
 | Cost to everyone says | Bank's own cost says | Payments per month |
 |---|---|---|
 | allow | confirm payee | 102,230 |
 | warn B | confirm payee | 3,542 |
-| hold and call | confirm payee | 256 |
-| block | hold and call | 198 |
-| block | warn C | 141 |
+| hold and call | confirm payee | 368 |
+| hold and call | warn C | 176 |
 | warn B | warn C | 114 |
-| block | confirm payee | 112 |
-| hold and call | warn C | 35 |
+| warn B | hold and call | 30 |
 
 ### Refund regime: voluntary refund
 
 | Policy | Cost to everyone | Bank's own cost | Customers | Receiving banks | Scam $ lost | Scam $ stopped | Warn A / B / C / confirm / hold / block | Genuine payments interrupted |
 |---|---|---|---|---|---|---|---|---|
-| cost policy (total) | $117,118 | $77,137 | $39,981 | $0 | $72,163 | 98.0% | 0 / 3,686 / 0 / 0 / 315 / 730 | 4,392 |
-| best threshold (total) (block if p >= 0.00207) | $225,388 | $200,114 | $25,274 | $0 | $50,548 | 98.6% | 0 / 0 / 0 / 0 / 0 / 4,550 | 4,190 |
+| cost policy (total) | $1,147,781 | $588,221 | $559,560 | $0 | $1,101,707 | 68.8% | 0 / 3,686 / 0 / 0 / 1,044 / 0 | 4,392 |
+| best threshold (total) (hold and call if p >= 0.00207) | $1,198,531 | $608,919 | $589,611 | $0 | $1,095,433 | 69.0% | 0 / 0 / 0 / 0 / 4,550 / 0 | 4,190 |
 | today's policy | $1,219,023 | $620,617 | $598,406 | $0 | $1,150,301 | 67.4% | 11,494 / 0 / 0 / 0 / 2,376 / 0 | 13,477 |
-| cost policy (bank) | $170,337 | $70,491 | $99,846 | $0 | $77,728 | 97.8% | 0 / 0 / 842 / 105,028 / 638 / 452 | 106,540 |
-| best threshold (bank) (block if p >= 0.00257) | $216,228 | $181,034 | $35,194 | $0 | $70,388 | 98.0% | 0 / 0 / 0 / 0 / 0 / 3,800 | 3,446 |
+| cost policy (bank) | $1,194,377 | $582,974 | $611,403 | $0 | $1,096,326 | 69.0% | 0 / 0 / 842 / 105,028 / 1,090 / 0 | 106,540 |
+| best threshold (bank) (hold and call if p >= 0.00207) | $1,198,531 | $608,919 | $589,611 | $0 | $1,095,433 | 69.0% | 0 / 0 / 0 / 0 / 4,550 / 0 | 4,190 |
 
-**Where the bank's own cost and the cost to everyone disagree (voluntary refund):** 106,202 payments a month get a different action, of which 179 are scams carrying $108,139 a month.
+**Where the bank's own cost and the cost to everyone disagree (voluntary refund):** 105,924 payments a month get a different action, of which 156 are scams carrying $71,651 a month.
 
 | Cost to everyone says | Bank's own cost says | Payments per month |
 |---|---|---|
 | allow | confirm payee | 102,230 |
 | warn B | confirm payee | 2,798 |
 | warn B | warn C | 834 |
-| block | hold and call | 278 |
 | warn B | hold and call | 54 |
 | hold and call | warn C | 8 |
 
@@ -123,23 +123,21 @@ RTP, FedNow).*
 
 | Policy | Cost to everyone | Bank's own cost | Customers | Receiving banks | Scam $ lost | Scam $ stopped | Warn A / B / C / confirm / hold / block | Genuine payments interrupted |
 |---|---|---|---|---|---|---|---|---|
-| cost policy (total) | $117,118 | $77,137 | $3,900 | $36,081 | $72,163 | 98.0% | 0 / 3,686 / 0 / 0 / 315 / 730 | 4,392 |
-| best threshold (total) (block if p >= 0.00207) | $225,388 | $200,114 | $0 | $25,274 | $50,548 | 98.6% | 0 / 0 / 0 / 0 / 0 / 4,550 | 4,190 |
+| cost policy (total) | $1,147,781 | $340,847 | $503,453 | $303,480 | $1,101,707 | 68.8% | 0 / 3,686 / 0 / 0 / 1,044 / 0 | 4,392 |
+| best threshold (total) (hold and call if p >= 0.00207) | $1,198,531 | $361,546 | $536,642 | $300,343 | $1,095,433 | 69.0% | 0 / 0 / 0 / 0 / 4,550 / 0 | 4,190 |
 | today's policy | $1,219,023 | $359,438 | $545,613 | $313,972 | $1,150,301 | 67.4% | 11,494 / 0 / 0 / 0 / 2,376 / 0 | 13,477 |
-| cost policy (bank) | $169,811 | $70,002 | $60,945 | $38,864 | $77,728 | 97.8% | 0 / 0 / 844 / 105,042 / 633 / 441 | 106,540 |
-| best threshold (bank) (block if p >= 0.00528) | $247,873 | $145,470 | $48,660 | $53,743 | $156,146 | 95.6% | 0 / 0 / 0 / 0 / 0 / 2,376 | 2,040 |
+| cost policy (bank) | $1,194,086 | $335,458 | $557,839 | $300,790 | $1,096,326 | 69.0% | 0 / 0 / 844 / 105,042 / 1,074 / 0 | 106,540 |
+| best threshold (bank) (hold and call if p >= 0.00207) | $1,198,531 | $361,546 | $536,642 | $300,343 | $1,095,433 | 69.0% | 0 / 0 / 0 / 0 / 4,550 / 0 | 4,190 |
 
-**Where the bank's own cost and the cost to everyone disagree (UK-style 50/50):** 106,224 payments a month get a different action, of which 179 are scams carrying $108,139 a month.
+**Where the bank's own cost and the cost to everyone disagree (UK-style 50/50):** 105,940 payments a month get a different action, of which 156 are scams carrying $71,651 a month.
 
 | Cost to everyone says | Bank's own cost says | Payments per month |
 |---|---|---|
 | allow | confirm payee | 102,230 |
 | warn B | confirm payee | 2,812 |
 | warn B | warn C | 820 |
-| block | hold and call | 284 |
 | warn B | hold and call | 54 |
-| hold and call | warn C | 19 |
-| block | warn C | 5 |
+| hold and call | warn C | 24 |
 | hold and call | confirm payee | 1 |
 
 **Reading the regimes.** The cost to everyone is the same under every regime: a refund
@@ -151,11 +149,11 @@ cost, and so what a bank looking only at its own cost would do.
 
 | Amount | allow | warn A | warn B | warn C | confirm payee | hold and call | block |
 |---|---|---|---|---|---|---|---|
-| $0-100 | 317,763 | 0 | 289 | 0 | 0 | 12 | 86 |
-| $100-1,000 | 153,154 | 0 | 928 | 0 | 0 | 47 | 175 |
-| $1,000-5,000 | 27,857 | 0 | 1,115 | 0 | 0 | 67 | 154 |
-| $5,000-25,000 | 9,890 | 0 | 912 | 0 | 0 | 127 | 173 |
-| $25,000+ | 3,343 | 0 | 442 | 0 | 0 | 62 | 142 |
+| $0-100 | 317,763 | 0 | 289 | 0 | 0 | 98 | 0 |
+| $100-1,000 | 153,154 | 0 | 928 | 0 | 0 | 223 | 0 |
+| $1,000-5,000 | 27,857 | 0 | 1,115 | 0 | 0 | 221 | 0 |
+| $5,000-25,000 | 9,890 | 0 | 912 | 0 | 0 | 300 | 0 |
+| $25,000+ | 3,343 | 0 | 442 | 0 | 0 | 203 | 0 |
 
 ## Tornado chart: which assumption matters most
 
@@ -166,47 +164,54 @@ policy is re-optimised and the best threshold re-chosen on the tune months each 
 
 | Assumption | Range | Policy, low end | Policy, high end | Best threshold, low end | Best threshold, high end | Policy cheaper at both ends? |
 |---|---|---|---|---|---|---|
-| Blocked genuine payment | $15 to $150 | $78,232 | $149,372 | $187,297 | $472,236 | yes |
-| Handling a reported scam case | $50 to $300 | $107,698 | $138,698 | $221,153 | $236,278 | yes |
-| True scams per reported scam | 1.5x to 3.0x | $121,500 | $109,973 | $225,388 | $225,388 | yes |
-| Stop rate, confirm payee | 5.0% to 30.0% | $117,118 | $109,381 | $225,388 | $225,388 | yes |
-| Held genuine payment | $3.00 to $30 | $107,926 | $115,285 | $225,388 | $225,388 | yes |
-| Stop rate, hold and call | 50.0% to 85.0% | $115,285 | $110,066 | $225,388 | $225,388 | yes |
-| Confirm payee, genuine customer | $0.10 to $2.00 | $114,589 | $117,118 | $225,388 | $225,388 | yes |
-| Staff minutes per hold | 6 min to 25 min | $113,067 | $115,285 | $225,388 | $225,388 | yes |
-| Stop rate, warning B (measured; lift not significant) | 13.8% to 22.1% | $116,630 | $114,697 | $225,388 | $225,388 | yes |
-| Staff cost per hour | $30 to $70 | $113,633 | $115,159 | $225,388 | $225,388 | yes |
-| 30-minute delay, genuine customer | $1.00 to $10 | $115,709 | $117,118 | $225,388 | $225,388 | yes |
-| Genuine customer gives up | $2.00 to $30 | $115,639 | $116,627 | $225,388 | $225,388 | yes |
-| Warning, genuine customer | $0.05 to $1.00 | $115,957 | $116,839 | $225,388 | $225,388 | yes |
-| Stop rate, warning C (measured) | 19.7% to 28.5% | $117,118 | $116,367 | $225,388 | $225,388 | yes |
-| Stop rate, warning A (measured) | 10.1% to 17.1% | $117,118 | $116,896 | $225,388 | $225,388 | yes |
-| Genuine give-up rate, warning B (measured) | 3.8% to 4.1% | $117,080 | $117,163 | $225,388 | $225,388 | yes |
-| Genuine give-up rate, warning A (measured) | 2.9% to 3.1% | $117,118 | $117,118 | $225,388 | $225,388 | yes |
-| Genuine give-up rate, warning C (measured) | 7.8% to 8.1% | $117,118 | $117,118 | $225,388 | $225,388 | yes |
+| Stop rate, hold and call | 50.0% to 85.0% | $1,847,931 | $620,128 | $1,903,781 | $669,594 | yes |
+| Share of a blocked case's loss prevented | 25.0% to 100.0% | $1,147,781 | $117,118 | $1,198,531 | $225,388 | yes |
+| Handling a reported scam case | $50 to $300 | $1,132,331 | $1,184,486 | $1,186,718 | $1,228,906 | yes |
+| Held genuine payment | $3.00 to $30 | $1,133,830 | $1,167,988 | $1,226,705 | $1,267,668 | yes |
+| Staff minutes per hold | 6 min to 25 min | $1,139,746 | $1,158,460 | $1,178,054 | $1,242,897 | yes |
+| Staff cost per hour | $30 to $70 | $1,141,937 | $1,154,001 | $1,184,880 | $1,221,283 | yes |
+| Stop rate, confirm payee | 5.0% to 30.0% | $1,147,781 | $1,140,043 | $1,198,531 | $1,198,531 | yes |
+| True scams per reported scam | 1.5x to 3.0x | $1,150,084 | $1,144,492 | $1,198,531 | $1,198,531 | yes |
+| Confirm payee, genuine customer | $0.10 to $2.00 | $1,145,252 | $1,147,781 | $1,198,531 | $1,198,531 | yes |
+| Stop rate, warning B (measured; lift not significant) | 13.8% to 22.1% | $1,147,293 | $1,145,360 | $1,198,531 | $1,198,531 | yes |
+| 30-minute delay, genuine customer | $1.00 to $10 | $1,146,372 | $1,147,781 | $1,198,531 | $1,198,531 | yes |
+| Genuine customer gives up | $2.00 to $30 | $1,146,302 | $1,147,290 | $1,198,531 | $1,198,531 | yes |
+| Warning, genuine customer | $0.05 to $1.00 | $1,146,620 | $1,147,502 | $1,198,531 | $1,198,531 | yes |
+| Stop rate, warning C (measured) | 19.7% to 28.5% | $1,147,781 | $1,147,030 | $1,198,531 | $1,198,531 | yes |
+| Stop rate, warning A (measured) | 10.1% to 17.1% | $1,147,781 | $1,147,559 | $1,198,531 | $1,198,531 | yes |
+| Genuine give-up rate, warning B (measured) | 3.8% to 4.1% | $1,147,743 | $1,147,826 | $1,198,531 | $1,198,531 | yes |
+| Blocked genuine payment | $15 to $150 | $1,147,781 | $1,147,781 | $1,198,531 | $1,198,531 | yes |
+| Genuine give-up rate, warning A (measured) | 2.9% to 3.1% | $1,147,781 | $1,147,781 | $1,198,531 | $1,198,531 | yes |
+| Genuine give-up rate, warning C (measured) | 7.8% to 8.1% | $1,147,781 | $1,147,781 | $1,198,531 | $1,198,531 | yes |
 
-## Stress tests (outside the approved ranges)
+## Upper end of the block range: a block prevents 100% of the loss
 
-These are not approved values. They show what the result leans on. A block is approved
-as stopping 100% of *that payment*, but in the simulation a blocked scammer usually
-tries again with a new account, smaller payments or another rail. And the policy
-prefers warning B, whose lift over A is not significant.
+This was the value before 19 Dec 2026 and is now the top of the approved range (25-100%).
+It is shown in full because it is the most favourable case for blocking.
+
+| Policy | Cost to everyone | Bank's own cost | Customers | Receiving banks | Scam $ lost | Scam $ stopped | Warn A / B / C / confirm / hold / block | Genuine payments interrupted |
+|---|---|---|---|---|---|---|---|---|
+| cost policy (total) | $117,118 | $44,663 | $72,454 | $0 | $72,163 | 98.0% | 0 / 3,686 / 0 / 0 / 315 / 730 | 4,392 |
+| best threshold (total) (block if p >= 0.00207) | $225,388 | $177,367 | $48,021 | $0 | $50,548 | 98.6% | 0 / 0 / 0 / 0 / 0 / 4,550 | 4,190 |
+
+## Stress test (outside the approved ranges)
+
+Not an approved value. The policy prefers warning B, whose lift over A is not
+significant; this shows what the result leans on if B works no better than A.
 
 | Test | Policy: cost to everyone | Policy: scam $ stopped | Policy: blocks / holds a month | Best threshold: cost to everyone | Best threshold rule |
 |---|---|---|---|---|---|
-| approved values | $117,118 | 98.0% | 730 / 315 | $225,388 | block if p >= 0.00207 |
-| a block prevents 50% of the loss (the scammer often comes back) | $1,147,781 | 68.8% | 0 / 1,044 | $1,198,531 | hold and call if p >= 0.00207 |
-| a block prevents 25% of the loss | $1,147,781 | 68.8% | 0 / 1,044 | $1,198,531 | hold and call if p >= 0.00207 |
-| warning B works no better than A | $116,630 | 98.0% | 730 / 344 | $225,388 | block if p >= 0.00207 |
+| approved values | $1,147,781 | 68.8% | 0 / 1,044 | $1,198,531 | hold and call if p >= 0.00207 |
+| warning B works no better than A | $1,147,293 | 68.8% | 0 / 1,074 | $1,198,531 | hold and call if p >= 0.00207 |
 
 **The bank's share of a scam loss (bank-only policy, bank's own cost):**
 
 | Regime | Bank's share | Bank's own cost | Cost to everyone | Scam $ stopped |
 |---|---|---|---|---|
-| US today | 0.0% | $23,715 | $674,507 | 83.1% |
-| US today | 15.0% | $44,414 | $206,515 | 96.5% |
-| voluntary refund | 25.0% | $53,030 | $187,871 | 97.1% |
-| voluntary refund | 100.0% | $98,433 | $163,386 | 98.3% |
+| US today | 0.0% | $30,580 | $1,465,727 | 61.0% |
+| US today | 15.0% | $200,146 | $1,212,903 | 68.2% |
+| voluntary refund | 25.0% | $310,349 | $1,203,529 | 68.6% |
+| voluntary refund | 100.0% | $1,122,691 | $1,191,201 | 69.3% |
 
 ## Limitations
 
@@ -223,11 +228,18 @@ prefers warning B, whose lift over A is not significant.
   Holds per month are shown above.
 - Unauthorised fraud and mule forwards count as non-scam payments here (warnings don't
   act on them).
-- **The scale-up of 2.0 looks low in the simulation.** Counting with the truth, there are
-  3.3 true scam payments per predicted reported one on the
-  tune months and 2.9 on the fresh period. (Reports also include
-  unauthorised fraud, so this is a rough comparison.) A real bank couldn't see this. The
-  approved 2.0 is kept; the tornado chart shows the effect up to 3.0.
+- **The scale-up of 2.0 looks low in the simulation, which suggests about 3.** Counting
+  with the truth, there are 3.3 true scam payments per
+  predicted reported one on the tune months and 2.9 on the fresh
+  period. (Reports also include unauthorised fraud, so this is a rough comparison.)
+  A real bank couldn't see this. The approved 2.0 is kept (Martins, 19 Dec 2026); the
+  tornado
+  bar "True scams per reported scam" shows the cost at 3.0.
+- **A successful hold is assumed to stop that payment's loss for good.** In the
+  simulator, when the bank's call uncovers a scam the case ends: the scammer never tries
+  again. A
+  real scammer may coach the victim and try again elsewhere. A range for this was
+  proposed to Martins on 19 Dec 2026 and is not applied.
 - **Today's policy** here leaves out the live bank's blocking of reported payees.
 
 ## Decisions applied (review stop 2, 19 Dec 2026)
@@ -237,3 +249,10 @@ prefers warning B, whose lift over A is not significant.
 - Main-seed estimates as starting values; tornado ranges are the wider of each 95%
   interval and the 3-seed range.
 - B vs A is not significant on the main seed: noted wherever B's effect is used.
+
+## Decisions applied (step 6 review, 19 Dec 2026)
+
+- The share of a blocked case's loss that a block prevents is an approved assumption:
+  starting value 50%, range 25-100%. It replaces the earlier 100% and the separate block
+  stress tests; 100% is reported above as the upper end of the range.
+- The scale-up stays at the approved 2.0.

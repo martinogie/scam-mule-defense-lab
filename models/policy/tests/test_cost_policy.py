@@ -69,7 +69,8 @@ def test_realised_costs_use_the_truth() -> None:
     x = pay([0.5, 0.5], [1_000.0, 1_000.0], [True, False])
     c = cp.realised_costs(P, VOLUNTARY, x)
     assert c["scam_lost"][0, ALLOW] == 1_000.0
-    assert c["scam_lost"][0, BLOCK] == 0.0
+    # A block prevents only the approved share of the loss (50%; the scammer often comes back).
+    assert c["scam_lost"][0, BLOCK] == pytest.approx(1_000.0 * (1 - P.stop_block))
     assert c["bank"][0, ALLOW] == pytest.approx(500 + P.case_handling)
     assert c["customer"][0, ALLOW] == pytest.approx(500)
     assert c["customer"][1, WARN_C] == pytest.approx(P.warning_genuine + P.delay_genuine)
@@ -125,7 +126,7 @@ def test_the_measured_effects_come_from_the_experiment() -> None:
     assert set(all_ranges(ranges)) == {
         k for k in Params.__dataclass_fields__ if k in all_ranges(ranges)
     }
-    assert len(all_ranges(ranges)) == 18
+    assert len(all_ranges(ranges)) == 19  # 18 + the block share (19 Dec 2026)
 
 
 def test_the_whole_analysis_writes_a_report_and_a_chart(tmp_path: Path) -> None:
@@ -145,7 +146,12 @@ def test_the_whole_analysis_writes_a_report_and_a_chart(tmp_path: Path) -> None:
     assert us["cost policy (total)"]["total"] <= us["best threshold (total)"]["total"]
     totals = {r: v["cost policy (total)"]["total"] for r, v in results["regimes"].items()}
     assert len({round(t, 6) for t in totals.values()}) == 1  # who pays doesn't change the total
-    assert len(results["tornado"]) == 18
+    assert len(results["tornado"]) == 19  # the block share is now in the tornado
+    assert results["block_upper_end"]["stop_block"] == 1.0
+    assert [t["test"] for t in results["stress_tests"]] == [
+        "approved values",
+        "warning B works no better than A",
+    ]
     out, chart = tmp_path / "r.md", tmp_path / "t.svg"
     from models.policy.policy_report import write_report
 
@@ -153,6 +159,7 @@ def test_the_whole_analysis_writes_a_report_and_a_chart(tmp_path: Path) -> None:
     text = out.read_text(encoding="utf-8")
     assert "not statistically significant" in text
     assert "fresh simulated" in text
+    assert "Upper end of the block range" in text
     svg = chart.read_text(encoding="utf-8")
     assert svg.startswith("<svg")
     assert "low end" in svg

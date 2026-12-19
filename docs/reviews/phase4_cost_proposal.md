@@ -6,6 +6,10 @@ replaced by the experiment's measured values (Phase 4 step 6:
 docs/reviews/phase4_cost_policy.md). The ranges feed the tornado chart, which shows which
 assumption changes the answer most.
 
+Amended by Martins, 19 Dec 2026 (step 6 review): the block row is now "share of a blocked case's
+loss actually prevented", starting at 50% with range 25-100%, because in the simulator a blocked
+scammer often retries with a new account, smaller amounts or another rail.
+
 ## How a decision is made
 
 For each payment the policy adds up the expected cost of every action and picks the cheapest:
@@ -36,7 +40,7 @@ For each payment the policy adds up the expected cost of every action and picks 
 | Specific warning + delay (C) | 44% | 25-60% | Same |
 | Confirm the payee's name | 15% | 5-30% | Assumption; weak when the scammer explains the mismatch |
 | Hold and call | 70% | 50-85% | Assumption; coached victims may still insist |
-| Block | 100% of that payment | - | The scammer may try again another way |
+| Block | ~~100% of that payment~~ 50% of the blocked case's loss (amended 19 Dec) | 25-100% | The scammer often tries again another way |
 
 The simulator's hidden true effects were **not** looked at when choosing these. The experiment's
 measured effects replace the first three rows.

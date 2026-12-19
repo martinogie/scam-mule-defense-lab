@@ -48,6 +48,7 @@ from features.definitions import NAMES
 from models.policy.costs import (
     ACTIONS,
     ALLOW,
+    APPROVED_RANGES,
     B_NOT_SIGNIFICANT,
     HOLD,
     LABELS,
@@ -314,6 +315,7 @@ def analyse(tune: Payments, fresh: Payments) -> dict[str, Any]:
     out["bank_share_sensitivity"] = sensitivity
     out["tornado"] = tornado(params, out["ranges"], tune, fresh)
     out["stress_tests"] = stress_tests(params, tune, fresh)
+    out["block_upper_end"] = block_upper_end(params, tune, fresh)
     out["true_scams_per_predicted_report"] = {
         "tune months 15-18": float(tune.scam.sum() / tune.p.sum()),
         "fresh period": float(fresh.scam.sum() / fresh.p.sum()),
@@ -324,10 +326,24 @@ def analyse(tune: Payments, fresh: Payments) -> dict[str, Any]:
 
 STRESS_TESTS: tuple[tuple[str, dict[str, Any]], ...] = (
     ("approved values", {}),
-    ("a block prevents 50% of the loss (the scammer often comes back)", {"stop_block": 0.5}),
-    ("a block prevents 25% of the loss", {"stop_block": 0.25}),
     ("warning B works no better than A", {"stop_b": None}),
 )
+
+
+def block_upper_end(base: Params, tune: Payments, fresh: Payments) -> dict[str, Any]:
+    """The headline comparison at the upper end of the block range: a block prevents 100% of the
+    blocked case's loss (the value before 19 Dec 2026)."""
+    p = replace(base, stop_block=APPROVED_RANGES["stop_block"][1])
+    regime = REGIMES[0]
+    rule = best_threshold(p, regime, tune, "total")
+    return {
+        "stop_block": p.stop_block,
+        "cost policy (total)": evaluate(p, regime, fresh, cost_policy(p, regime, fresh, "total")),
+        "best threshold (total)": {
+            **evaluate(p, regime, fresh, rule.apply(fresh)),
+            "rule": {"action": ACTIONS[rule.action], "cutoff": rule.cutoff},
+        },
+    }
 
 
 def stress_tests(base: Params, tune: Payments, fresh: Payments) -> list[dict[str, Any]]:

@@ -10,6 +10,10 @@ decided at review stop 2 (19 Dec 2026):
 
 Arm B's lift over arm A is NOT statistically significant on the main seed (+4.3 points,
 -1.1 to +9.8). Every output that uses B's stop rate says so.
+
+The share of a blocked case's loss that a block actually prevents is an approved assumption
+(Martins, 19 Dec 2026): 50%, range 25-100%. Reason: in the simulator a blocked scammer often comes
+back with a new account, smaller payments or another rail.
 """
 
 from __future__ import annotations
@@ -58,7 +62,10 @@ class Params:
     give_up_b: float = 0.039
     give_up_c: float = 0.079
     scale_up: float = 2.0  # true scams per reported scam (the model predicts reported ones)
-    stop_block: float = 1.0  # approved: a block stops 100% of that payment (no range approved)
+    # Share of a blocked case's loss actually prevented (approved 19 Dec 2026, range 25-100%):
+    # in the simulator a blocked scammer often retries with a new account, smaller amounts or
+    # another rail.
+    stop_block: float = 0.5
 
     def stop(self) -> Floats:
         """Chance each action stops a scam payment."""
@@ -105,6 +112,7 @@ APPROVED_RANGES: dict[str, tuple[float, float]] = {
     "stop_confirm": (0.05, 0.30),
     "stop_hold": (0.50, 0.85),
     "scale_up": (1.5, 3.0),
+    "stop_block": (0.25, 1.0),
 }
 
 LABELS = {
@@ -126,9 +134,14 @@ LABELS = {
     "give_up_b": "Genuine give-up rate, warning B (measured)",
     "give_up_c": "Genuine give-up rate, warning C (measured)",
     "scale_up": "True scams per reported scam",
-    "stop_block": "Stop rate, block",
+    "stop_block": "Share of a blocked case's loss prevented",
 }
 MEASURED = ("stop_a", "stop_b", "stop_c", "give_up_a", "give_up_b", "give_up_c")
+# One-line reasons for assumptions approved after the cost proposal.
+REASONS = {
+    "stop_block": "approved 19 Dec 2026: in the simulator a blocked scammer often retries with a "
+    "new account, smaller amounts or another rail",
+}
 
 
 def measured(path: Path = ESTIMATES) -> tuple[Params, dict[str, tuple[float, float]]]:

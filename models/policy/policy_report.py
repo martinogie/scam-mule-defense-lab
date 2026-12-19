@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from models.policy.costs import ACTIONS, B_NOT_SIGNIFICANT, LABELS, MEASURED
+from models.policy.costs import ACTIONS, B_NOT_SIGNIFICANT, LABELS, MEASURED, REASONS
 
 # Validated default palette (dataviz skill): categorical slots 1 and 2 on a white surface.
 LOW_COLOUR, HIGH_COLOUR = "#257de0", "#f47230"
@@ -153,30 +153,35 @@ def _policy_row(name: str, r: dict[str, Any]) -> str:
 def _headline(results: dict[str, Any]) -> list[str]:
     us = next(iter(results["regimes"].values()))
     pol, thr, today = us["cost policy (total)"], us["best threshold (total)"], us["today's policy"]
-    tests = {t["test"]: t for t in results["stress_tests"]}
-    half = next(t for name, t in tests.items() if "50%" in name)
+    up = results["block_upper_end"]
+    up_pol, up_thr = up["cost policy (total)"], up["best threshold (total)"]
+    block = results["params"]["stop_block"]
     beats = all(
         r[e]["policy"] <= r[e]["threshold"]
         for r in results["tornado"]
         for e in ("at_low", "at_high")
     )
+    acts = pol["actions_per_month"]
     return [
-        f"- **With the approved costs, the cost policy costs everyone {_usd(pol['total'])} a month",
-        f"  on the fresh period, against {_usd(thr['total'])} for the best single threshold and",
-        f"  {_usd(today['total'])} for today's policy.** It stops "
-        f"{_pct(pol['share_of_scam_dollars_stopped'])} of scam dollars.",
+        f"- **With a block preventing {_pct(block)} of a blocked case's loss (the approved",
+        f"  starting value), the cost policy costs everyone {_usd(pol['total'])} a month** on the",
+        f"  fresh period, against {_usd(thr['total'])} for the best single threshold and",
+        f"  {_usd(today['total'])} for today's policy. It is "
+        f"{_pct(1 - pol['total'] / thr['total'])} cheaper than the best threshold and stops",
+        f"  {_pct(pol['share_of_scam_dollars_stopped'])} of scam dollars, with "
+        f"{acts['hold and call']:,.0f} holds and {acts['block']:,.0f} blocks a month.",
         "- It is cheaper than the best threshold at "
         + ("both ends of every approved range" if beats else "most, not all, ends of the ranges")
         + " (tornado chart below).",
-        "- **That gap leans on one approved assumption: a block stops 100% of a scam payment.**",
-        "  The policy blocks large, risky payments. If a block prevents only half the loss (in the",
-        "  simulation a blocked scammer usually tries again), the policy stops blocking and costs",
-        f"  {_usd(half['policy']['total'])} against {_usd(half['threshold']['total'])} for the"
-        " best threshold.",
-        f"- It uses warning C on {pol['actions_per_month']['warn C']:,.0f} payments a month: at",
-        "  these costs C's extra give-ups and delay outweigh its extra stops. It prefers warning",
-        "  B, whose lift over A is not significant; the stress test with B no better than A shows",
-        "  how much rests on that.",
+        "- **Upper end of the block range (a block prevents 100%, the earlier value):** the",
+        f"  policy costs {_usd(up_pol['total'])} against {_usd(up_thr['total'])} for the best"
+        " threshold. The",
+        "  big gap there comes from blocking large risky payments, and it shrinks as blocks get",
+        "  less effective.",
+        f"- It uses warning C on {acts['warn C']:,.0f} payments a month: at these costs C's",
+        "  extra give-ups and delay outweigh its extra stops. Where it warns, it prefers",
+        "  warning B, whose lift over A is not significant; the stress test with B no better",
+        "  than A shows how much rests on that.",
         "- **A bank looking only at its own cost** under today's US practice would put "
         f"{us['cost policy (bank)']['actions_per_month']['confirm payee']:,.0f} payments a month",
         "  through confirm-payee: to the bank that check looks free, because its cost falls on",
@@ -249,6 +254,8 @@ def write_report(results: dict[str, Any], out: Path, chart: Path) -> None:
         )
         if name == "stop_b":
             src += "; lift over A not significant"
+        if name in REASONS:
+            src = f"approved assumption ({REASONS[name]})"
         lines.append(
             f"| {LABELS[name]} | {_value(name, p[name])} | {_value(name, lo)} to "
             f"{_value(name, hi)} | {src} |"
@@ -309,14 +316,23 @@ def write_report(results: dict[str, Any], out: Path, chart: Path) -> None:
             f"{_value(r['assumption'], r['high'])} | {_usd(lo['policy'])} | {_usd(hi['policy'])} | "
             f"{_usd(lo['threshold'])} | {_usd(hi['threshold'])} | {'yes' if wins else 'NO'} |"
         )
+    up = results["block_upper_end"]
     lines += [
         "",
-        "## Stress tests (outside the approved ranges)",
+        "## Upper end of the block range: a block prevents 100% of the loss",
         "",
-        "These are not approved values. They show what the result leans on. A block is approved",
-        "as stopping 100% of *that payment*, but in the simulation a blocked scammer usually",
-        "tries again with a new account, smaller payments or another rail. And the policy",
-        "prefers warning B, whose lift over A is not significant.",
+        "This was the value before 19 Dec 2026 and is now the top of the approved range (25-100%).",
+        "It is shown in full because it is the most favourable case for blocking.",
+        "",
+        head,
+        sep,
+        _policy_row("cost policy (total)", up["cost policy (total)"]),
+        _policy_row("best threshold (total)", up["best threshold (total)"]),
+        "",
+        "## Stress test (outside the approved ranges)",
+        "",
+        "Not an approved value. The policy prefers warning B, whose lift over A is not",
+        "significant; this shows what the result leans on if B works no better than A.",
         "",
         "| Test | Policy: cost to everyone | Policy: scam $ stopped | Policy: blocks / holds a"
         " month | Best threshold: cost to everyone | Best threshold rule |",
@@ -357,11 +373,18 @@ def write_report(results: dict[str, Any], out: Path, chart: Path) -> None:
         "  Holds per month are shown above.",
         "- Unauthorised fraud and mule forwards count as non-scam payments here (warnings don't",
         "  act on them).",
-        "- **The scale-up of 2.0 looks low in the simulation.** Counting with the truth, there are",
-        f"  {ratio['tune months 15-18']:.1f} true scam payments per predicted reported one on the",
-        f"  tune months and {ratio['fresh period']:.1f} on the fresh period. (Reports also include",
-        "  unauthorised fraud, so this is a rough comparison.) A real bank couldn't see this. The",
-        "  approved 2.0 is kept; the tornado chart shows the effect up to 3.0.",
+        "- **The scale-up of 2.0 looks low in the simulation, which suggests about 3.** Counting",
+        f"  with the truth, there are {ratio['tune months 15-18']:.1f} true scam payments per",
+        f"  predicted reported one on the tune months and {ratio['fresh period']:.1f} on the fresh",
+        "  period. (Reports also include unauthorised fraud, so this is a rough comparison.)",
+        "  A real bank couldn't see this. The approved 2.0 is kept (Martins, 19 Dec 2026); the",
+        "  tornado",
+        f'  bar "{LABELS["scale_up"]}" shows the cost at 3.0.',
+        "- **A successful hold is assumed to stop that payment's loss for good.** In the",
+        "  simulator, when the bank's call uncovers a scam the case ends: the scammer never tries",
+        "  again. A",
+        "  real scammer may coach the victim and try again elsewhere. A range for this was",
+        "  proposed to Martins on 19 Dec 2026 and is not applied.",
         "- **Today's policy** here leaves out the live bank's blocking of reported payees.",
         "",
         "## Decisions applied (review stop 2, 19 Dec 2026)",
@@ -371,5 +394,12 @@ def write_report(results: dict[str, Any], out: Path, chart: Path) -> None:
         "- Main-seed estimates as starting values; tornado ranges are the wider of each 95%",
         "  interval and the 3-seed range.",
         "- B vs A is not significant on the main seed: noted wherever B's effect is used.",
+        "",
+        "## Decisions applied (step 6 review, 19 Dec 2026)",
+        "",
+        "- The share of a blocked case's loss that a block prevents is an approved assumption:",
+        "  starting value 50%, range 25-100%. It replaces the earlier 100% and the separate block",
+        "  stress tests; 100% is reported above as the upper end of the range.",
+        "- The scale-up stays at the approved 2.0.",
     ]
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
