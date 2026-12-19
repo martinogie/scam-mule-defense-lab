@@ -40,9 +40,11 @@ import numpy as np
 import numpy.typing as npt
 import pyarrow.parquet as pq
 
+from models.policy.power import power_at
 from scamsim.bank import FINAL_RAILS, Action
 from scamsim.config import add_months
 from scamsim.scam_groups import GROUP_OF_TYPE, GROUPS
+from scamsim.scams import TYPES
 
 Z95 = NormalDist().inv_cdf(0.975)
 DAY = 86_400
@@ -467,6 +469,14 @@ def _pts(x: float) -> str:
     return "n/a" if x != x else f"{100 * x:+.1f}"
 
 
+def _pts2(x: float) -> str:
+    return "n/a" if x != x else f"{100 * x:+.2f}"
+
+
+def _type_name(code: int) -> str:
+    return "no scam report filed" if code < 0 else TYPES[code].id
+
+
 def _ci(t: tuple[float, ...]) -> str:
     return f"{_pts(t[0])} ({_pts(t[1])} to {_pts(t[2])})"
 
@@ -487,6 +497,13 @@ def write_up(results: list[dict[str, Any]]) -> list[str]:
         "",
         f"{main['cases']} scam cases were first warned in the experiment months "
         f"({main['cases_without_band']} without a matched bank decision).",
+        f"The plan needed 336 per arm; the smallest arm has {min(m['n'])}.",
+        "At these sizes the planned test (18% -> 28%, Holm, 2.5% per comparison) has "
+        + ", ".join(
+            f"{_pct(power_at(min(m['n'][0], m['n'][a]), 0.18, 0.28, alpha=0.025))} power for {n}"
+            for a, n in ((1, "B-A"), (2, "C-A"))
+        )
+        + " (planned: 80%).",
         "",
         "| Arm | Cases | Stopped | Stop rate (95% interval) |",
         "|---|---|---|---|",
@@ -575,12 +592,12 @@ def write_up(results: list[dict[str, Any]]) -> list[str]:
     lines += [
         "**By the type the victim later reported (descriptive only; no tests).** Victims who stop",
         "and lose nothing never file a report, so this table leaves out many of the warnings that",
-        "worked. -1 = no scam report filed.",
+        "worked.",
         "",
         "| Reported type | Cases A/B/C |",
         "|---|---|",
         *(
-            f"| {t} | {'/'.join(map(str, v))} |"
+            f"| {_type_name(t)} | {'/'.join(map(str, v))} |"
             for t, v in main["by_reported_type (descriptive)"].items()
         ),
         "",
@@ -589,14 +606,14 @@ def write_up(results: list[dict[str, Any]]) -> list[str]:
         "Flags (plan, 17 Dec 2026): more than 1 point above arm A overall, or more than 2 points",
         "in any age band (measured difference; the one-sided 97.5% upper bound beside it).",
         "",
-        "| Group | Warned A/B/C | Gave up A/B/C | B-A (upper) | C-A (upper) | Flag |",
+        "| Group | Warned A/B/C | Gave up A/B/C | B-A, pts (upper) | C-A, pts (upper) | Flag |",
         "|---|---|---|---|---|---|",
     ]
     g = main["guardrails"]
     for label, res in [("overall", g["overall"]), *g["by_age"].items()]:
         flags = [n for n in ("B-A", "C-A") if res.get(n, {}).get("flag")]
         cells = [
-            f"{_pts(res[n]['diff'])} ({_pts(res[n]['upper_97_5'])})" if n in res else "n/a"
+            f"{_pts2(res[n]['diff'])} ({_pts2(res[n]['upper_97_5'])})" if n in res else "n/a"
             for n in ("B-A", "C-A")
         ]
         lines.append(
