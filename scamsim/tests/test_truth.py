@@ -13,7 +13,7 @@ from scamsim.truth import ARMS, EFFECTS_FILE, load_effects
 ROOT = Path(__file__).resolve().parents[2]
 # Code that must never see the truth: the models and everything the bank itself runs.
 FORBIDDEN_DIRS = ("models", "features", "serving", "streaming", "casemgmt")
-FORBIDDEN_FILES = ("scamsim/bank.py", "scamsim/labels.py")
+FORBIDDEN_FILES = ("scamsim/bank.py", "scamsim/labels.py", "scamsim/live_bank.py")
 
 
 def imports_truth(path: Path) -> bool:
