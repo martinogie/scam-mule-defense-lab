@@ -1,1 +1,1 @@
-"""Warning A/B test analysis and uplift models (Phase 4)."""
+"""Phase 4 step 7: which warning works best for which payment (uplift models, Qini curves)."""
