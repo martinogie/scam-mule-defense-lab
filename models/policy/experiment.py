@@ -210,6 +210,7 @@ class Cases:
     true_type: np.ndarray
     true_group: np.ndarray
     reported_type: np.ndarray  # -1 when the victim filed no scam report
+    row: np.ndarray  # index of the first warning in run.decisions (-1 if not found); step 7
 
 
 def warned_cases(run: Run) -> Cases:
@@ -220,7 +221,7 @@ def warned_cases(run: Run) -> Cases:
     # The bank's decision for each scam payment: (payer, time) -> (band, group).
     scam_rows = np.flatnonzero((run.sources == "scammers") & (d["action"] == Action.WARN))
     decided = {
-        (int(d["account"][i]), int(d["ts"][i])): (int(d["band"][i]), int(d["group"][i]))
+        (int(d["account"][i]), int(d["ts"][i])): (int(d["band"][i]), int(d["group"][i]), int(i))
         for i in scam_rows
     }
     first: dict[int, int] = {}
@@ -251,7 +252,7 @@ def warned_cases(run: Run) -> Cases:
     rows: dict[str, list[Any]] = defaultdict(list)
     for k, j in sorted(first.items()):
         ts, v = int(o["ts"][j]), int(victim[k])
-        band, group = decided.get((v, ts), (-1, -1))
+        band, group, row = decided.get((v, ts), (-1, -1, -1))
         loss = sum(c for t, c in pay_by_victim.get(v, []) if ts <= t < ts + WINDOW_DAYS * DAY)
         rows["case"].append(k)
         rows["arm"].append(int(o["arm"][j]))
@@ -263,6 +264,7 @@ def warned_cases(run: Run) -> Cases:
         rows["true_type"].append(true_type[k])
         rows["true_group"].append(GROUP_OF_TYPE.get(str(true_type[k]), -1))
         rows["reported_type"].append(reported.get(v, -1))
+        rows["row"].append(row)
     return Cases(**{k: np.asarray(rows[k]) for k in Cases.__dataclass_fields__})
 
 

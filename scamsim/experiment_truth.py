@@ -24,18 +24,20 @@ from typing import Any
 
 import numpy as np
 
-from models.policy.experiment import ARMS, STOPPED, Run, warned_cases
+from models.policy.experiment import ARMS, STOPPED, Cases, Run, warned_cases
 from scamsim.bank import Action
 from scamsim.scam_groups import GROUP_OF_TYPE, GROUPS
 from scamsim.truth import load_effects
 
 ESTIMATES = Path("docs/experiments/phase4_estimates.json")
 RESULTS = Path("docs/reviews/phase4_experiment_results.md")
+UPLIFT_PREDICTIONS = Path("data/uplift/predictions.npz")
+UPLIFT_RESULTS = Path("docs/reviews/phase4_uplift.md")
+UPLIFT_MODELS = (("two-model", "two_model"), ("causal forest", "forest"))
 
 
-def true_effects(folder: Path) -> dict[str, Any]:
-    run = Run.load(folder)
-    cases = warned_cases(run)
+def case_chances(run: Run, cases: Cases) -> np.ndarray:
+    """Each case's hidden chance of stopping under arms A, B and C: shape (cases, 3)."""
     effects = load_effects()
     info = {
         int(k): (bool(c), int(b))
@@ -54,6 +56,13 @@ def true_effects(folder: Path) -> dict[str, Any]:
         matched = int(g) == GROUP_OF_TYPE[str(t)]
         for arm in range(3):
             chance[i, arm] = effects.stop_chance(arm, str(t), coached, band, matched)
+    return chance
+
+
+def true_effects(folder: Path) -> dict[str, Any]:
+    run = Run.load(folder)
+    cases = warned_cases(run)
+    chance = case_chances(run, cases)
     mean = chance.mean(axis=0) if len(chance) else np.full(3, np.nan)
     return {
         "run": folder.as_posix(),
@@ -230,6 +239,64 @@ def diagnostic(folders: list[Path]) -> list[str]:
     return lines
 
 
+def _ranks(x: np.ndarray) -> np.ndarray:
+    r = np.empty(len(x))
+    r[np.argsort(x, kind="stable")] = np.arange(len(x))
+    return r
+
+
+def uplift_check(folders: list[Path], predictions: Path) -> list[str]:
+    """Compare the held-out uplift predictions (step 7) with each case's hidden true uplift."""
+    pred = np.load(predictions)
+    true: dict[tuple[int, int], np.ndarray] = {}
+    for f in folders:
+        seed = int(json.loads((f / "manifest.json").read_text(encoding="utf-8"))["config"]["seed"])
+        run = Run.load(f)
+        cases = warned_cases(run)
+        for k, c in zip(cases.case.tolist(), case_chances(run, cases), strict=True):
+            true[(seed, int(k))] = c
+    keys = list(zip(pred["seed"].tolist(), pred["case"].tolist(), strict=True))
+    missing = [k for k in keys if k not in true]
+    if missing:
+        raise ValueError(f"{len(missing)} predicted cases not found in the runs")
+    chance = np.array([true[k] for k in keys])
+    lines = [
+        "",
+        "## Hidden truth: did the uplift models find the right cases?",
+        "",
+        "*Added by scamsim/experiment_truth.py --uplift after the results above were written.",
+        "The hidden truth gives each case's true chance of stopping under each warning; the",
+        "true uplift is the difference. The predictions are the held-out ones (each from models",
+        "that never saw the case's seed).*",
+        "",
+        "| Comparison | Model | Correlation with true uplift | Rank correlation | True uplift,"
+        " top 25% by model | True uplift, all cases | True uplift, best possible 25% |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for pair, arm, suffix in (("C over A", 2, "c"), ("B over A", 1, "b")):
+        t = chance[:, arm] - chance[:, 0]
+        k = max(1, round(len(t) * 0.25))
+        best = float(np.sort(t)[::-1][:k].mean())
+        for label, key in UPLIFT_MODELS:
+            p = pred[f"{key}_{suffix}"]
+            corr = float(np.corrcoef(p, t)[0, 1]) if p.std() > 0 else float("nan")
+            rank = float(np.corrcoef(_ranks(p), _ranks(t))[0, 1]) if p.std() > 0 else float("nan")
+            top = float(t[np.argsort(-p, kind="stable")[:k]].mean())
+            lines.append(
+                f"| {pair} | {label} | {corr:.2f} | {rank:.2f} | {100 * top:+.1f} pts | "
+                f"{100 * t.mean():+.1f} pts | {100 * best:+.1f} pts |"
+            )
+    spread = chance[:, 2] - chance[:, 0]
+    lines += [
+        "",
+        "The true C-over-A uplift varies from case to case: the middle half of cases lie between",
+        f"{100 * np.quantile(spread, 0.25):+.1f} and {100 * np.quantile(spread, 0.75):+.1f} points"
+        f" (all {len(spread):,} cases, 3 seeds). A model that ranks well puts more of the true",
+        "uplift in its top 25% than the average over all cases.",
+    ]
+    return lines
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--runs", type=Path, nargs="+", required=True, help="main run first")
@@ -238,7 +305,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--diagnostic", action="store_true", help="add the arm A gap diagnostic (stop 2)"
     )
+    parser.add_argument("--uplift", action="store_true", help="check the step 7 uplift predictions")
+    parser.add_argument("--predictions", type=Path, default=UPLIFT_PREDICTIONS)
+    parser.add_argument("--uplift-results", type=Path, default=UPLIFT_RESULTS)
     args = parser.parse_args(argv)
+    if args.uplift:
+        if not args.predictions.exists() or not args.uplift_results.exists():
+            print("The uplift results must be written first (models.uplift.uplift).")
+            return 1
+        text = args.uplift_results.read_text(encoding="utf-8").rstrip("\n")
+        if "## Hidden truth" in text:
+            print("The truth section is already there; it is added once.")
+            return 1
+        lines = uplift_check(args.runs, args.predictions)
+        args.uplift_results.write_text(text + "\n" + "\n".join(lines) + "\n", "utf-8")
+        print(f"added the uplift truth check to {args.uplift_results}")
+        return 0
     if not args.estimates.exists() or not args.results.exists():
         print("The experiment's estimates must be written first (models.policy.experiment).")
         return 1

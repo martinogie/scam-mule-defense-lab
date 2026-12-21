@@ -36,6 +36,9 @@ dependencies = [
     "lightgbm>=4.7.0",
     # Plain-English reasons for each scam score (SHAP values, Phase 3).
     "shap>=0.54.1",
+    # Causal forest for the warning uplift model (Phase 4 step 7, approved 19 Dec 2026). Pinned:
+    # uplift estimates must not shift with a library update.
+    "econml==0.17.1",
 ]
 
 [dependency-groups]
@@ -112,7 +115,7 @@ packages = ["common", "scamsim", "intel", "features", "models", "serving", "stre
 
 [[tool.mypy.overrides]]
 # scikit-learn ships without type information; check our code, not its internals.
-module = ["sklearn", "sklearn.*", "joblib", "pyarrow", "pyarrow.*", "lightgbm", "lightgbm.*", "shap", "shap.*", "airflow", "airflow.*"]
+module = ["sklearn", "sklearn.*", "joblib", "pyarrow", "pyarrow.*", "lightgbm", "lightgbm.*", "shap", "shap.*", "econml", "econml.*", "airflow", "airflow.*"]
 ignore_missing_imports = true
 
 # --- pytest and coverage ----------------------------------------------------------------------
@@ -132,11 +135,11 @@ testpaths = [
 [tool.coverage.run]
 branch = true
 # Only the folders with a coverage target are measured.
-source = ["common", "scamsim", "intel", "features", "models/policy", "serving"]
+source = ["common", "scamsim", "intel", "features", "models/policy", "models/uplift", "serving"]
 omit = ["**/tests/**"]
 
 [tool.coverage.report]
-# Project rule: at least 80% for scamsim/, features/, models/policy/ and serving/ (plus common/
+# Project rule: at least 80% for scamsim/, features/, models/policy/, models/uplift/ and serving/ (plus common/
 # and intel/, whose downloaders feed every real-data figure).
 # CI runs this gate on exactly those folders; see .github/workflows/ci.yml.
 fail_under = 80
