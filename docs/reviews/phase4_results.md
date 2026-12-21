@@ -91,8 +91,13 @@ below.*
 - **Choosing actions by cost beats a single risk cut-off, but only slightly** at the
   approved values. Most scam money is lost on payments that no action here stops.
 - **Per-payment targeting of warnings is not supported yet.** With this much data, the simple
-  rule (B on warned payments) is as good as any model. Targeting C would need several times
-  more scam cases.
+  rule (B on warned payments) is as good as any model.
+- **The likely reason the uplift models found nothing:** what decides who responds to C may
+  not be visible to the bank. The hidden truth makes the effect depend on things such as
+  whether a scammer is coaching the victim live on the phone, the true scam type and the
+  victim's age. The bank sees only rough traces of these: an "on a phone call" signal that
+  genuine customers also show, and a scam-type guess that is right only part of the time. If
+  the clues are missing from the inputs, more data alone may not help; better signals would.
 
 ## Recorded limitations
 
@@ -109,12 +114,17 @@ below.*
 - Policies are scored with average action effects. Criminals adapting to a new policy are not
   modelled here (Phase 8).
 
-## What Martins needs to do
+## Decisions (Martins, 20 Dec 2026)
 
-1. Review and merge the step 7 PR. It includes this report and the EconML dependency.
-2. Sign off Phase 4, or say what to change.
-3. Decide whether a larger uplift study (more seeds or longer runs) is worth it, or whether
-   "B on warned payments, C not targeted" stands for now.
+- **Phase 4 signed off** (#53 merged).
+- **Warning policy:** "warning B on warned payments, C not targeted" stands.
+- **No bigger uplift study now.** It is recorded below as future work.
+
+## Future work
+
+- **A bigger uplift study.** Run more seeds or a longer experiment to see whether *who*
+  responds to C can be found. Do it only together with better bank-visible signals of live
+  coaching, because the missing clues, not only the sample size, are the likely obstacle.
 
 ## Next: Phase 5, mule detection
 
