@@ -232,15 +232,14 @@ def write_report(r: dict[str, Any], giveaway: dict[str, float] | None, out: Path
         "  or business, day opened, day closed, registered phone) and the truth-only **roles**",
         "  table (`truth/roles`: landlords, online sellers, event organisers, partners). They add",
         "  files only: the same small run gives the same events on `main` and on this branch.",
-        f"- The bank has {r['accounts']['total']:,} accounts "
-        + ", ".join(f"({n:,} {kind})" for kind, n in r["accounts"]["by_kind"].items())
-        + f"; {r['accounts']['opened_during_run']:,} were opened during the run.",
+        f"- The bank has {r['accounts']['total']:,} accounts ("
+        + ", ".join(f"{n:,} {kind}" for kind, n in r["accounts"]["by_kind"].items())
+        + f"); {r['accounts']['opened_during_run']:,} were opened during the run.",
         "",
         "## Mules (truth)",
         "",
-        f"- {m['total']:,} mule accounts, {m['with_scam_money']:,} of which received scam money: "
-        + ", ".join(f"{n:,} {kind}" for kind, n in m["by_kind"].items())
-        + ".",
+        f"- {m['total']:,} mule accounts, {m['with_scam_money']:,} of which received scam money."
+        " By kind: " + ", ".join(f"{kind} {n:,}" for kind, n in m["by_kind"].items()) + ".",
         f"- They forwarded {_usd(money['forwarded_by_mules'])} in all.",
         f"- {r['mules_with_a_lookalike_role']:,} mules also have an honest lookalike role (a",
         "  recruited customer can also be a landlord or a seller).",
@@ -257,7 +256,7 @@ def write_report(r: dict[str, Any], giveaway: dict[str, float] | None, out: Path
         " run.",
         f"- **Sometimes wrong:** {k['honest_accounts_named']:,} honest accounts are on the list"
         " (named in a mistaken report). They stay in the training labels as noise, as a real"
-        " bank's would. Their roles: "
+        " bank's would. By lookalike role: "
         + ", ".join(f"{role} {n}" for role, n in k["honest_named_roles"].items())
         + ".",
         f"- **Today's process** (freeze only once the bank learns): mules forwarded"
