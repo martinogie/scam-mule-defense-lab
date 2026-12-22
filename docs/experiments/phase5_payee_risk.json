@@ -1,0 +1,242 @@
+{
+  "note": "All figures come from the calibrated simulation (synthetic data).",
+  "refit": {
+    "refits": [
+      {
+        "month": 6,
+        "trained_before_day": 91,
+        "positives": 36
+      },
+      {
+        "month": 7,
+        "trained_before_day": 121,
+        "positives": 998
+      },
+      {
+        "month": 8,
+        "trained_before_day": 152,
+        "positives": 1873
+      },
+      {
+        "month": 9,
+        "trained_before_day": 183,
+        "positives": 2870
+      },
+      {
+        "month": 10,
+        "trained_before_day": 213,
+        "positives": 3708
+      },
+      {
+        "month": 11,
+        "trained_before_day": 244,
+        "positives": 4533
+      },
+      {
+        "month": 12,
+        "trained_before_day": 274,
+        "positives": 5442
+      },
+      {
+        "month": 13,
+        "trained_before_day": 305,
+        "positives": 6368
+      },
+      {
+        "month": 14,
+        "trained_before_day": 336,
+        "positives": 7335
+      },
+      {
+        "month": 15,
+        "trained_before_day": 364,
+        "positives": 8437
+      },
+      {
+        "month": 16,
+        "trained_before_day": 395,
+        "positives": 9879
+      },
+      {
+        "month": 17,
+        "trained_before_day": 425,
+        "positives": 10814
+      },
+      {
+        "month": 18,
+        "trained_before_day": 456,
+        "positives": 11852
+      },
+      {
+        "month": 19,
+        "trained_before_day": 486,
+        "positives": 12911
+      },
+      {
+        "month": 20,
+        "trained_before_day": 517,
+        "positives": 13807
+      },
+      {
+        "month": 21,
+        "trained_before_day": 548,
+        "positives": 14677
+      },
+      {
+        "month": 22,
+        "trained_before_day": 578,
+        "positives": 15761
+      },
+      {
+        "month": 23,
+        "trained_before_day": 609,
+        "positives": 16851
+      },
+      {
+        "month": 24,
+        "trained_before_day": 639,
+        "positives": 17945
+      }
+    ],
+    "rows_scored": 7868846
+  },
+  "frozen_phase3_sha256": {
+    "model": "226c76c8b8cdc094ace176bb56a4312728a739367ffd95d8e5e68d210af262d0",
+    "calibrated": "109a9171228239369f9836a21f1a467d394ffa4324b601878b362b07bbda0172"
+  },
+  "train": {
+    "rows": 454555,
+    "reported": 2157,
+    "rows_with_payee_risk": 13777,
+    "challenger_sha256": "6aab11b3ce96aae90712939e789926e70b64baf1be35e893e187df8385a1a985"
+  },
+  "tune": {
+    "scored_payments": 6434528,
+    "frozen Phase 3 model": {
+      "auc_bank": 0.9988,
+      "budget_0.001": {
+        "alerts": 6435.0,
+        "vdr_bank": 0.9719,
+        "vdr_scam": 0.8596,
+        "vdr_fraud": NaN,
+        "precision_bank": 0.0942,
+        "precision_truth": 0.2985,
+        "alerts_per_reported": 10.6188,
+        "cases_caught": 798.0,
+        "cases_total": 966.0,
+        "alerts_per_case": 5.5764,
+        "friction_18-29": 0.0009,
+        "friction_30-39": 0.0009,
+        "friction_40-49": 0.0009,
+        "friction_50-59": 0.001,
+        "friction_60-69": 0.0009,
+        "friction_70-79": 0.0009,
+        "friction_80+": 0.0008,
+        "friction_business": 0.0
+      },
+      "budget_0.005": {
+        "alerts": 32173.0,
+        "vdr_bank": 0.9856,
+        "vdr_scam": 0.9556,
+        "vdr_fraud": NaN,
+        "precision_bank": 0.0209,
+        "precision_truth": 0.069,
+        "alerts_per_reported": 47.8053,
+        "cases_caught": 900.0,
+        "cases_total": 966.0,
+        "alerts_per_case": 33.1011,
+        "friction_18-29": 0.0063,
+        "friction_30-39": 0.0063,
+        "friction_40-49": 0.0062,
+        "friction_50-59": 0.0064,
+        "friction_60-69": 0.006,
+        "friction_70-79": 0.0059,
+        "friction_80+": 0.006,
+        "friction_business": 0.0001
+      },
+      "budget_0.01": {
+        "alerts": 64346.0,
+        "vdr_bank": 0.9953,
+        "vdr_scam": 0.9841,
+        "vdr_fraud": NaN,
+        "precision_bank": 0.0108,
+        "precision_truth": 0.0364,
+        "alerts_per_reported": 92.3185,
+        "cases_caught": 933.0,
+        "cases_total": 966.0,
+        "alerts_per_case": 66.1844,
+        "friction_18-29": 0.0132,
+        "friction_30-39": 0.0129,
+        "friction_40-49": 0.0128,
+        "friction_50-59": 0.0129,
+        "friction_60-69": 0.0124,
+        "friction_70-79": 0.0125,
+        "friction_80+": 0.0127,
+        "friction_business": 0.0002
+      }
+    },
+    "with payee mule risk": {
+      "auc_bank": 0.9988,
+      "budget_0.001": {
+        "alerts": 6435.0,
+        "vdr_bank": 0.9611,
+        "vdr_scam": 0.8134,
+        "vdr_fraud": NaN,
+        "precision_bank": 0.0929,
+        "precision_truth": 0.3001,
+        "alerts_per_reported": 10.7609,
+        "cases_caught": 811.0,
+        "cases_total": 966.0,
+        "alerts_per_case": 5.4612,
+        "friction_18-29": 0.0009,
+        "friction_30-39": 0.0009,
+        "friction_40-49": 0.0009,
+        "friction_50-59": 0.001,
+        "friction_60-69": 0.0009,
+        "friction_70-79": 0.0009,
+        "friction_80+": 0.0008,
+        "friction_business": 0.0
+      },
+      "budget_0.005": {
+        "alerts": 32173.0,
+        "vdr_bank": 0.9848,
+        "vdr_scam": 0.955,
+        "vdr_fraud": NaN,
+        "precision_bank": 0.0208,
+        "precision_truth": 0.0694,
+        "alerts_per_reported": 48.0194,
+        "cases_caught": 901.0,
+        "cases_total": 966.0,
+        "alerts_per_case": 33.0067,
+        "friction_18-29": 0.0061,
+        "friction_30-39": 0.0063,
+        "friction_40-49": 0.0063,
+        "friction_50-59": 0.0063,
+        "friction_60-69": 0.006,
+        "friction_70-79": 0.006,
+        "friction_80+": 0.006,
+        "friction_business": 0.0
+      },
+      "budget_0.01": {
+        "alerts": 64346.0,
+        "vdr_bank": 0.998,
+        "vdr_scam": 0.9886,
+        "vdr_fraud": NaN,
+        "precision_bank": 0.0109,
+        "precision_truth": 0.0366,
+        "alerts_per_reported": 91.661,
+        "cases_caught": 934.0,
+        "cases_total": 966.0,
+        "alerts_per_case": 66.0803,
+        "friction_18-29": 0.0132,
+        "friction_30-39": 0.0128,
+        "friction_40-49": 0.0128,
+        "friction_50-59": 0.0129,
+        "friction_60-69": 0.0125,
+        "friction_70-79": 0.0125,
+        "friction_80+": 0.0125,
+        "friction_business": 0.0001
+      }
+    }
+  }
+}

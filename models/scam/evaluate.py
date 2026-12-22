@@ -19,7 +19,7 @@ This module may read the truth folder: it is evaluation only. Training never imp
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -53,10 +53,16 @@ class Window:
 
 
 def score_window(
-    folder: Path, months: range, models: dict[str, Any], keep_x: int = 0, seed: int = 0
+    folder: Path,
+    months: range,
+    models: dict[str, Any],
+    keep_x: int = 0,
+    seed: int = 0,
+    extra: Callable[[dict[str, np.ndarray]], np.ndarray] | None = None,
 ) -> Window:
     """Score every scored payment of `months` with each model (keeps a random sample of rows'
-    features, `keep_x` of them, for explanations)."""
+    features, `keep_x` of them, for explanations). `extra`, if given, adds columns after the
+    standard features (a challenger with a new input; the frozen model ignores them)."""
     reports, end = Reports.load(folder), run_end_ts(folder)
     truth = {k: v.tolist() for k, v in read_parts(folder / "truth", "scored").items()}
     t_ids = np.array(truth["event_id"], dtype=np.int64)
@@ -77,6 +83,8 @@ def score_window(
     rng = np.random.default_rng(seed)
     for t in days(folder, months, reports, end):
         x = np.column_stack([t[n] for n in NAMES])
+        if extra is not None:
+            x = np.column_stack([x, extra(t)])
         for name, m in models.items():
             scores[name].append(m.score(x).astype(np.float32))
         pos = np.minimum(np.searchsorted(t_ids, t["event_id"]), max(len(t_ids) - 1, 0))
