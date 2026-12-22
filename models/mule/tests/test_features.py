@@ -184,3 +184,106 @@ def test_command_line(run: Path, tmp_path: Path, capsys: pytest.CaptureFixture[s
     out = tmp_path / "cli"
     assert main(["--run", str(run), "--out", str(out), "--days", "95"]) == 0
     assert "rows" in capsys.readouterr().out
+
+
+def snapshot_at(
+    run: Path, days: list[pa.Table], d: int, accounts: Accounts | None = None
+) -> dict[str, np.ndarray]:
+    accounts = accounts or Accounts.load(run / "bank" / "accounts.parquet")
+    b = FeatureBuilder(accounts, KnownMules.load(run / "bank" / "known_mules.parquet", accounts))
+    for k in range(d):
+        b.add_day(k, days[k])
+    b.features(d)
+    return b.snapshot()
+
+
+def test_snapshot_has_links_features_and_no_future(run: Path, days: list[pa.Table]) -> None:
+    snap = snapshot_at(run, days, CUT)
+    assert len(snap["src"]) == len(snap["dst"]) == len(snap["edge"]) > 0
+    assert snap["x"].shape == (len(snap["node_account"]), len(FEATURES))
+    age = snap["edge"][:, 2] * F.LONG
+    assert (age >= 0).all()
+    assert (age <= F.LONG).all()
+    assert set(np.unique(snap["edge"][:, 4])) <= {0.0, 1.0}
+    # Every candidate of the day is a node, with the same features as its row.
+    rows = features_at(run, days, CUT)
+    ours_acc, ours_x = snap["node_account"][snap["node_ours"]], snap["x"][snap["node_ours"]]
+    pos = np.searchsorted(ours_acc, rows["account"])  # the bank's own nodes come first, sorted
+    assert np.array_equal(ours_acc[pos], rows["account"])
+    assert np.allclose(ours_x[pos, 0], rows["age_days"])
+    # Cut-off: dropping events from day CUT on (and later accounts) gives the same snapshot.
+    cut = [t.filter(pc.less(t["ts"], CUT * DAY)) for t in days]
+    accounts = Accounts.load(run / "bank" / "accounts.parquet")
+    keep = accounts.opened_day < CUT
+    older = Accounts(*(getattr(accounts, k)[keep] for k in accounts.__dataclass_fields__))
+    other = snapshot_at(run, cut, CUT, accounts=older)
+    ours = snap["node_ours"]
+    assert np.array_equal(snap["node_account"][ours], other["node_account"][other["node_ours"]])
+    assert np.array_equal(snap["x"][ours], other["x"][other["node_ours"]])
+    assert edges_by_id(snap) == edges_by_id(other)
+
+
+def edges_by_id(snap: dict[str, np.ndarray]) -> list[tuple[int, int, tuple[float, ...]]]:
+    """Links written with account ids, not row numbers (those shift when accounts are left out)."""
+    ids = snap["node_account"]
+    return sorted(
+        (int(ids[s]), int(ids[t]), tuple(e.tolist()))
+        for s, t, e in zip(snap["src"], snap["dst"], snap["edge"], strict=True)
+    )
+
+
+def test_snapshots_from_both_routes_match(run: Path, tmp_path: Path) -> None:
+    a, b = tmp_path / "a", tmp_path / "b"
+    build(run, tmp_path / "f", first_day=30, last_day=50, log=False, snapshots=a)
+    assert F.build_snapshots(run, b, first_day=30, last_day=50) == 3
+    names = sorted(p.name for p in a.glob("*.npz"))
+    assert (
+        names
+        == sorted(p.name for p in b.glob("*.npz"))
+        == [
+            "day=0030.npz",
+            "day=0037.npz",
+            "day=0044.npz",
+        ]
+    )
+    for name in names:
+        x, y = np.load(a / name), np.load(b / name)
+        assert all(np.array_equal(x[k], y[k]) for k in x.files)
+
+
+def test_command_line_snapshots(run: Path, tmp_path: Path) -> None:
+    out = tmp_path / "s"
+    assert (
+        main(
+            [
+                "--run",
+                str(run),
+                "--out",
+                str(out),
+                "--days",
+                "40",
+                "--first-day",
+                "30",
+                "--snapshots-only",
+            ]
+        )
+        == 0
+    )
+    assert len(list((tmp_path / "s-snapshots").glob("*.npz"))) == 2
+    assert (
+        main(
+            [
+                "--run",
+                str(run),
+                "--out",
+                str(out),
+                "--days",
+                "40",
+                "--first-day",
+                "30",
+                "--snapshots",
+            ]
+        )
+        == 0
+    )
+    assert (tmp_path / "s" / "month=02.parquet").exists() or list(out.glob("*.parquet"))

@@ -55,6 +55,20 @@ dev = [
     "types-openpyxl>=3.1.5.20261122",
     "types-pyyaml>=6.0.12.20261113",
 ]
+# GraphSAGE, the mule model's graph challenger (Phase 5, approved 22 Dec 2026). CPU-only wheels:
+# the PC has no graphics card. A separate group so the Airflow image doesn't carry it.
+graph = ["torch>=2.5"]
+
+[tool.uv]
+default-groups = ["dev", "graph"]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
 
 [build-system]
 requires = ["hatchling"]

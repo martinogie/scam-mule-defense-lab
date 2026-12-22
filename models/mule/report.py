@@ -1,10 +1,11 @@
-"""Phase 5 Stop 2: baselines and LightGBM on the tune months, in plain words.
+"""Phase 5: the baselines, LightGBM and GraphSAGE on the tune months, in plain words.
 
     uv run python -m models.mule.report
 
 Reads docs/experiments/phase5_tune.json (models/mule/evaluate.py), phase5_lightgbm.json
-(models/mule/train.py) and phase5_features.json (the feature build's summary), and writes
-docs/reviews/phase5_stop2.md. Every number is computed; none typed in.
+(models/mule/train.py), phase5_graphsage.json (models/mule/graphsage.py, if present) and
+phase5_features.json (the feature build's summary), and writes docs/reviews/phase5_tune.md.
+Every number is computed; none typed in.
 """
 
 from __future__ import annotations
@@ -47,12 +48,18 @@ def _usd(x: float) -> str:
     return f"${x:,.0f}"
 
 
-def write(tune: dict[str, Any], lgbm: dict[str, Any], feats: dict[str, Any], out: Path) -> None:
+def write(
+    tune: dict[str, Any],
+    lgbm: dict[str, Any],
+    feats: dict[str, Any],
+    out: Path,
+    sage: dict[str, Any] | None = None,
+) -> None:
     results = tune["results"]
     today = next(r for r in results if r["name"] == "today's process")
     winner, why = choose(results)
     lines = [
-        "# Phase 5 Stop 2: baselines and LightGBM on the tune months",
+        "# Phase 5: the baselines, LightGBM and GraphSAGE on the tune months",
         "",
         "*All figures come from the calibrated simulation (synthetic data): seed 20261129, tune"
         " months 15-18. This is the tune period only; the one-time test (months 19-24) has not"
@@ -78,6 +85,7 @@ def write(tune: dict[str, Any], lgbm: dict[str, Any], feats: dict[str, Any], out
         )
         + ".",
         "",
+        *_sage_lines(sage),
         "## The review queue on the tune months (10 reviews a day)",
         "",
         "| | Today's process | " + " | ".join(r["name"] for r in results[1:]) + " |",
@@ -114,16 +122,30 @@ def write(tune: dict[str, Any], lgbm: dict[str, Any], feats: dict[str, Any], out
         "With no freezes at all, mules would have forwarded"
         f" {_usd(today['dollars_forwarded_no_freeze'])} in these four months.",
         "",
-        "## What the committed rule would pick today",
+        "## What the committed rule picks",
         "",
-        f"**{winner}**: {why}. (GraphSAGE is not in the running unless torch is approved.)",
+        f"**{winner}**: {why}.",
         "",
-        "## Decision needed (Stop 2)",
-        "",
-        "Torch (CPU-only) and torch-geometric for the GraphSAGE challenger: approve, or stop at"
-        " LightGBM.",
+        "The choice is then frozen (file hashes recorded, docs/experiments/phase5_frozen.json)"
+        " before the one-time test on months 19-24.",
     ]
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _sage_lines(sage: dict[str, Any] | None) -> list[str]:
+    if sage is None:
+        return ["GraphSAGE has not been trained.", ""]
+    s = sage["settings"]
+    return [
+        "## GraphSAGE training (weekly snapshots of the build months)",
+        "",
+        f"- {sage['snapshots_trained_on']} weekly snapshots, {sage['rows_trained_on']:,} candidate"
+        f" rows, {sage['positive_rows']:,} labelled mule; {s['layers']} layers of {s['hidden']},"
+        f" {s['epochs']} passes, {sage['train_seconds'] / 60:.0f} minutes on the PC's CPU.",
+        "- Loss by pass: " + ", ".join(f"{x:.4f}" for x in sage["loss_by_epoch"]) + ".",
+        "- Each link carries: " + ", ".join(sage["edge_inputs"]).replace("_", " ") + ".",
+        "",
+    ]
 
 
 def _stopped(r: dict[str, Any]) -> float:
@@ -138,18 +160,24 @@ def _days(x: float | None) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--experiments", type=Path, default=Path("docs/experiments"))
-    parser.add_argument("--out", type=Path, default=Path("docs/reviews/phase5_stop2.md"))
+    parser.add_argument("--out", type=Path, default=Path("docs/reviews/phase5_tune.md"))
     args = parser.parse_args(argv)
 
     def load(name: str) -> dict[str, Any]:
         data: dict[str, Any] = json.loads((args.experiments / name).read_text(encoding="utf-8"))
         return data
 
+    sage = (
+        load("phase5_graphsage.json")
+        if (args.experiments / "phase5_graphsage.json").exists()
+        else None
+    )
     write(
         load("phase5_tune.json"),
         load("phase5_lightgbm.json"),
         load("phase5_features.json"),
         args.out,
+        sage,
     )
     print(f"wrote {args.out}")
     return 0

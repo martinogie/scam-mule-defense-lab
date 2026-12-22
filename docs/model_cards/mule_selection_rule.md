@@ -32,6 +32,16 @@ notice) keeps running alongside. Details: `models/mule/review.py`.
 4. **GraphSAGE** (only if torch and torch-geometric are approved at Stop 2): weekly 30-day snapshots, link age
    as an input. Its fixed settings will be added to this file, dated, before it is trained.
 
+   *Added 22 December 2026, before GraphSAGE was trained (Martins approved torch, CPU only, that day; the
+   layer is plain torch, so torch-geometric is not needed):* `models/mule/graphsage.py`. One snapshot a week
+   (the days communities are refreshed) of the last 30 days of payments without busy hubs; each link carries
+   payments, dollars, link age (days since its first payment in the 30 days), brand-new link, and direction.
+   Two GraphSAGE layers of 32 (mean of neighbours' messages plus the account's own), then a small head on the
+   candidate's features that day plus its embedding from the latest snapshot on or before that day. Inputs
+   are log(1 + x), centred and scaled on the build snapshot days' rows. Adam, learning rate 0.005, weight decay 0.0001,
+   8 passes over the snapshot days of the mature build months (one snapshot per step, every candidate row
+   that day, unweighted), seed 0. Same bank-visible labels as LightGBM. No search over these settings.
+
 ## The rule
 - **Primary measure:** on the tune months (15-18), at 10 reviews a day, the **dollars mules forwarded before
   their account was frozen**. Fewer is better.

@@ -72,6 +72,19 @@ def read_rows(features: Path, days: tuple[int, int]) -> pa.Table:
     return pa.concat_tables(parts)
 
 
+def read_days(features: Path, days: list[int]) -> pa.Table:
+    """Candidate rows of the listed days only (less memory than a whole range)."""
+    want = pa.array(sorted(days), type=pa.int64())
+    parts = []
+    for p in sorted(features.glob("month=*.parquet")):
+        t = pq.read_table(p, filters=[("day", "in", want.to_pylist())])
+        if t.num_rows:
+            parts.append(t)
+    if not parts:
+        raise ValueError(f"no feature rows for the listed days in {features}")
+    return pa.concat_tables(parts)
+
+
 def labels(day: Ints, account: Ints, known_account: Ints, known_ts: Ints) -> Ints:
     """1 if the bank put the account on its known-mule list within 60 days after the row's day."""
     when = dict(zip(known_account.tolist(), known_ts.tolist(), strict=True))
@@ -95,7 +108,12 @@ class Sample:
 def training_sample(run: Path, features: Path) -> Sample:
     """Every positive row of the mature build days, plus 5% of the others (weight 20)."""
     split = Split.of(RunInfo.load(run))
-    t = read_rows(features, (split.build[0], split.mature_build_end()))
+    return sample_days(run, features, (split.build[0], split.mature_build_end()))
+
+
+def sample_days(run: Path, features: Path, days: tuple[int, int]) -> Sample:
+    """The same sampling over any day range (the caller makes sure its labels are mature)."""
+    t = read_rows(features, days)
     known = pq.read_table(run / "bank" / "known_mules.parquet")
     y = labels(
         t["day"].to_numpy(),
