@@ -82,7 +82,8 @@ FEATURES: dict[str, str] = {
     "ip_share_max_30": "most other accounts seen on one of its internet addresses, last 30 days",
     "phone_share": "other accounts registered to the same phone",
     "km_phone": "known mules registered to the same phone",
-    "km_device_ip_30": "known mules seen on one of its devices or addresses, last 30 days",
+    "km_device_30": "known mules seen on one of its devices, last 30 days",
+    "km_ip_30": "known mules seen on one of its internet addresses, last 30 days",
     "km_1hop_30": "known mules it paid or was paid by, last 30 days",
     "km_1hop_usd_30": "dollars to or from known mules, last 30 days",
     "km_2hop_30": "two-step payment paths to known mules (busy hubs left out), last 30 days",
@@ -313,13 +314,11 @@ class FeatureBuilder:
         f["devices_30"] = _distinct_count(
             cat.seen_acc[cat.seen_device >= 0], cat.seen_device[cat.seen_device >= 0], n
         )
-        km_link = np.zeros(n, dtype=np.float64)
         for name, ident in (("device", cat.seen_device), ("ip", cat.seen_ip)):
             ok = ident >= 0
             share, km = _shared(cat.seen_acc[ok], ident[ok], known, n)
             f[f"{name}_share_max_30"] = share
-            km_link += km
-        f["km_device_ip_30"] = km_link
+            f[f"km_{name}_30"] = km
         phone = self.accounts.phone
         has = (phone >= 0) & (self.accounts.opened_day < d)  # no account opened later
         share, km = _shared(np.flatnonzero(has), phone[has], known, n)
