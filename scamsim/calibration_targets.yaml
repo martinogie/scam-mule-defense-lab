@@ -512,3 +512,21 @@ targets:
      description: "Of scam victims' first payments to a payee they added, the share added more than 24 hours before",
      reason: "Most victims are coached to add and pay at once, but in long scams (investment, romance, invoice redirection) the payee is sometimes set up days or weeks earlier.",
      source: Assumption (approved by Martins; no published figure), source_date: 2026-12-11}
+
+  # --- Mule review (Phase 5): the fraud team's daily review, not simulated by scamsim. ----------------
+  # Used by the mule-detection scoring (models/mule). Approved by Martins, 22 Dec 2026.
+  - {id: review_accounts_per_day, group: mule_review, kind: assumption, unit: accounts_per_day,
+     value: 10, tolerance: {range: [5, 25]}, status: approved,
+     description: "Accounts the fraud team reviews for money muling each day",
+     reason: "About one analyst-day of account reviews at a mid-sized bank.",
+     source: Assumption (approved by Martins; no published figure), source_date: 2026-12-22}
+  - {id: review_confirms_true_mule_rate, group: mule_review, kind: assumption, unit: share,
+     value: 0.90, tolerance: {range: [0.75, 1.0]}, status: approved,
+     description: "Of true mule accounts reviewed, the share the reviewer confirms (and freezes that day)",
+     reason: "Some mules look ordinary for a while, so a review does not always catch them.",
+     source: Assumption (approved by Martins; no published figure), source_date: 2026-12-22}
+  - {id: review_wrong_freeze_rate, group: mule_review, kind: assumption, unit: share,
+     value: 0.02, tolerance: {range: [0.0, 0.05]}, status: approved,
+     description: "Of honest accounts reviewed, the share wrongly frozen",
+     reason: "Reviewers sometimes err on the side of caution with an account that looks like a mule.",
+     source: Assumption (approved by Martins; no published figure), source_date: 2026-12-22}

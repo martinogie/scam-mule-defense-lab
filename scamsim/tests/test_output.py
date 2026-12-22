@@ -14,8 +14,13 @@ import pytest
 import scamsim.agents  # noqa: F401 - registers the built-in plug-ins
 from scamsim.config import load_config
 from scamsim.engine import Simulation
-from scamsim.labels import BANK_DECISION_COLUMNS, BANK_EVENT_COLUMNS, KNOWN_MULE_COLUMNS
-from scamsim.output import OutputExistsError, ParquetSink, default_folder, read_events
+from scamsim.labels import (
+    ACCOUNT_COLUMNS,
+    BANK_DECISION_COLUMNS,
+    BANK_EVENT_COLUMNS,
+    KNOWN_MULE_COLUMNS,
+)
+from scamsim.output import ROLES, OutputExistsError, ParquetSink, default_folder, read_events
 from scamsim.repeat import main as repeat_main
 from scamsim.repeat import written_run
 from scamsim.replay import main as replay_main
@@ -56,6 +61,33 @@ def test_bank_tables_have_only_the_allowed_columns(written: tuple[Path, Simulati
     assert tuple(known.column_names) == KNOWN_MULE_COLUMNS
     for path in (folder / "bank").rglob("*.parquet"):
         assert "source" not in pq.read_schema(path).names
+
+
+def test_the_accounts_table_gives_no_mule_away(written: tuple[Path, Simulation]) -> None:
+    """Phase 5: the bank's account records hold nothing that is missing or different only for
+    mules (no age band; every account has a phone and an opening day)."""
+    folder, sim = written
+    accounts = pq.read_table(folder / "bank" / "accounts.parquet")
+    assert tuple(accounts.column_names) == ACCOUNT_COLUMNS
+    a = accounts.to_pydict()
+    assert set(a["kind"]) == {"customer", "business"}
+    assert min(a["phone"]) >= 0
+    mules = pq.read_table(folder / "truth" / "mules.parquet")["account"].to_numpy()
+    ours = np.array(a["account"])
+    here = mules[np.isin(mules, ours)]
+    assert len(here) > 0  # the mules' own accounts are the bank's accounts too
+    raw = set(sim.world.accounts.ids().tolist())
+    assert not set(a["account"]) & raw  # neutral numbers only
+
+
+def test_the_roles_table_names_the_honest_lookalikes(written: tuple[Path, Simulation]) -> None:
+    folder, _ = written
+    roles = pq.read_table(folder / "truth" / "roles.parquet").to_pydict()
+    assert set(roles["role"]) <= set(ROLES)
+    for role in ("landlord", "online seller", "partner banking here"):
+        assert role in roles["role"]
+    ours = set(pq.read_table(folder / "bank" / "accounts.parquet")["account"].to_pylist())
+    assert set(roles["account"]) <= ours
 
 
 def test_the_partial_last_month_keeps_its_decisions(written: tuple[Path, Simulation]) -> None:

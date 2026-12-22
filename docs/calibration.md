@@ -1,7 +1,7 @@
 # Calibration: which real figures the simulator must match
 
 The targets live in [`scamsim/calibration_targets.yaml`](../scamsim/calibration_targets.yaml):
-87 of them (47 published, 1 ranking, 39 assumptions, all approved). Each has a value, a tolerance, a source and
+90 of them (47 published, 1 ranking, 42 assumptions, all approved). Each has a value, a tolerance, a source and
 a date. In Phase 2 every target becomes a CI test of the simulator's output; in Phase 1 a CI test
 checks that every target is complete (`scamsim/tests/test_calibration.py`).
 
@@ -172,6 +172,17 @@ hairdresser or cleaner again and again); without this, payees set up on the spot
 **Structural check:** every genuine electronic payment (ACH, wire, P2P, RTP, FedNow; not checks or
 direct debits to billers) by the bank's customers or businesses has a setup record. A full
 calibration run stops if any does not; a dev run checks it in CI (`scamsim/tests/test_payee_setup.py`).
+
+### Mule review (Phase 5): approved by Martins (22 Dec 2026)
+
+These describe the bank's fraud team, not the simulator, so no simulated figure is checked against
+them. The mule-detection scoring (`models/mule`) uses them for its daily review queue.
+
+| Target | Value | Range | Reason |
+|---|---|---|---|
+| `review_accounts_per_day` | 10 | 5-25 | About one analyst-day of account reviews at a mid-sized bank. |
+| `review_confirms_true_mule_rate` | 90% | 75%-100% | Some mules look ordinary for a while, so a review does not always catch them. |
+| `review_wrong_freeze_rate` | 2% | 0%-5% | Reviewers sometimes err on the side of caution with an account that looks like a mule. |
 
 ## How the targets are checked (Martins' decision, 1 Dec 2026, for Phase 2 step 8)
 
