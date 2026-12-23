@@ -1,0 +1,105 @@
+{
+  "chosen": "lightgbm",
+  "why": "fewest dollars forwarded before the freeze among those finding at least as many mules per review day as the rules",
+  "selection_rule_sha256": "847d34e7a61a4b7155f558d8bf3b4c6514e06122c8e92cc62a663a75391354ba",
+  "tune": {
+    "today's process": {
+      "name": "today's process",
+      "days": [
+        424,
+        546
+      ],
+      "reviewed": 0,
+      "mules_found": 0,
+      "mules_found_per_review_day": 0.0,
+      "wrongly_frozen": 0,
+      "false_alarms": {
+        "landlord": 0,
+        "online seller": 0,
+        "event organiser": 0,
+        "partner sharing a device or phone": 0,
+        "other": 0
+      },
+      "dollars_forwarded_no_freeze": 3190639,
+      "dollars_forwarded_before_freeze": 1807920,
+      "mules_started": 156,
+      "detected_in_period": 132,
+      "detect_days_median": 16.624699074074073,
+      "detect_days_p90": 31.40017361111111
+    },
+    "rules": {
+      "name": "rules",
+      "days": [
+        424,
+        546
+      ],
+      "reviewed": 1220,
+      "mules_found": 40,
+      "mules_found_per_review_day": 0.328,
+      "wrongly_frozen": 14,
+      "false_alarms": {
+        "landlord": 2,
+        "online seller": 12,
+        "event organiser": 133,
+        "partner sharing a device or phone": 0,
+        "other": 1014
+      },
+      "dollars_forwarded_no_freeze": 3190639,
+      "dollars_forwarded_before_freeze": 1424493,
+      "mules_started": 156,
+      "detected_in_period": 134,
+      "detect_days_median": 13.444751157407406,
+      "detect_days_p90": 31.039939814814815
+    },
+    "lightgbm": {
+      "name": "lightgbm",
+      "days": [
+        424,
+        546
+      ],
+      "reviewed": 1220,
+      "mules_found": 139,
+      "mules_found_per_review_day": 1.139,
+      "wrongly_frozen": 11,
+      "false_alarms": {
+        "landlord": 3,
+        "online seller": 126,
+        "event organiser": 9,
+        "partner sharing a device or phone": 8,
+        "other": 913
+      },
+      "dollars_forwarded_no_freeze": 3190639,
+      "dollars_forwarded_before_freeze": 611283,
+      "mules_started": 156,
+      "detected_in_period": 147,
+      "detect_days_median": 1.0798958333333333,
+      "detect_days_p90": 16.159333333333336
+    },
+    "graphsage": {
+      "name": "graphsage",
+      "days": [
+        424,
+        546
+      ],
+      "reviewed": 1220,
+      "mules_found": 141,
+      "mules_found_per_review_day": 1.156,
+      "wrongly_frozen": 19,
+      "false_alarms": {
+        "landlord": 4,
+        "online seller": 42,
+        "event organiser": 60,
+        "partner sharing a device or phone": 40,
+        "other": 895
+      },
+      "dollars_forwarded_no_freeze": 3190639,
+      "dollars_forwarded_before_freeze": 708981,
+      "mules_started": 156,
+      "detected_in_period": 147,
+      "detect_days_median": 1.1614814814814816,
+      "detect_days_p90": 15.509053240740752
+    }
+  },
+  "model_file": "data/models/mule/lightgbm-full-seed20261129-24m.txt",
+  "model_sha256": "8837bc0adb9dcea37735e4892db1bc6ad0ce125f44df315a571a1e951a4b21a2"
+}
