@@ -95,16 +95,20 @@ services:
     # The live feature store ("first payment to this payee?", "third transfer in 10 minutes?").
     image: redis:8.8.4-alpine
     <<: *shared
-    # Memory-only cache: live features are rebuilt from the event stream, so nothing is saved to
-    # disk. When full, Redis drops the least recently used keys instead of failing.
+    # Memory only: live features are rebuilt from the event stream, so nothing is saved to disk.
+    # When full, Redis REFUSES new writes (noeviction) and the stream processor stops loudly.
+    # Never "drop the least recently used keys": that would silently forget a customer's history
+    # and give wrong scores with no error (Martins, 23 Dec 2026; ADR 0008). The processor and
+    # /health warn at 80% of maxmemory. maxmemory leaves 128 MB of the container cap for Redis's
+    # own overhead.
     command:
       - sh
       - -c
       - >-
         exec redis-server
         --requirepass "$$REDIS_PASSWORD"
-        --maxmemory 256mb
-        --maxmemory-policy allkeys-lru
+        --maxmemory 384mb
+        --maxmemory-policy noeviction
         --save ""
         --appendonly no
     environment:

@@ -47,6 +47,7 @@ dependencies = [
 [dependency-groups]
 # Tools for checking the code. Installed by `uv sync`, never shipped.
 dev = [
+    "httpx==0.29.0",  # FastAPI's test client needs it (Phase 6, approved 23 Dec 2026)
     "mypy>=2.4.1",
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
@@ -58,9 +59,22 @@ dev = [
 # GraphSAGE, the mule model's graph challenger (Phase 5, approved 22 Dec 2026). CPU-only wheels:
 # the PC has no graphics card. A separate group so the Airflow image doesn't carry it.
 graph = ["torch>=2.5"]
+# The real-time path (Phase 6, approved 23 Dec 2026). Exact pins: the live service must match
+# what was tested. Its own group, so the Airflow image doesn't carry it; the scoring image
+# installs this group only.
+serve = [
+    "confluent-kafka==2.16.2",  # Kafka client built on librdkafka: fast, wheels for amd64 + arm64
+    "fastapi==0.168.4",  # the scoring web service; brings pydantic for strict input checks
+    "redis==8.2.1",  # Redis client, with pipelines so one round trip carries many commands
+    "uvicorn==0.58.0",  # the server that runs the FastAPI app
+]
+# The load test (Phase 6). Never in the service image.
+load = [
+    "locust==2.48.0",  # sends payments at a set rate and records each response's latency
+]
 
 [tool.uv]
-default-groups = ["dev", "graph"]
+default-groups = ["dev", "graph", "serve", "load"]
 
 [[tool.uv.index]]
 name = "pytorch-cpu"
@@ -152,11 +166,11 @@ testpaths = [
 [tool.coverage.run]
 branch = true
 # Only the folders with a coverage target are measured.
-source = ["common", "scamsim", "intel", "features", "models/policy", "models/uplift", "models/mule", "serving"]
-omit = ["**/tests/**"]
+source = ["common", "scamsim", "intel", "features", "models/policy", "models/uplift", "models/mule", "serving", "streaming"]
+omit = ["**/tests/**", "serving/load/locustfile.py"]  # run by Locust, not by pytest
 
 [tool.coverage.report]
-# Project rule: at least 80% for scamsim/, features/, models/policy/, models/uplift/, models/mule/ and serving/ (plus common/
+# Project rule: at least 80% for scamsim/, features/, models/policy/, models/uplift/, models/mule/, serving/ and streaming/ (plus common/
 # and intel/, whose downloaders feed every real-data figure).
 # CI runs this gate on exactly those folders; see .github/workflows/ci.yml.
 fail_under = 80
