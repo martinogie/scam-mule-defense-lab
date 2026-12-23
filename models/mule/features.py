@@ -412,12 +412,19 @@ def _share(part: Floats, whole: Floats) -> Floats:
     return np.divide(part, whole, out=np.zeros_like(part, dtype=np.float64), where=whole > 0)
 
 
+def _first_of_each_pair(a: Ints, b: Ints) -> Ints:
+    """Row numbers of the first occurrence of each different (a, b) pair. One 64-bit key per
+    pair, sorted once: much faster than sorting pairs of columns on millions of rows."""
+    _, first = np.unique(_pair_keys(a, b), return_index=True)
+    return np.asarray(first, dtype=np.int64)
+
+
 def _distinct_count(idx: Ints, other: Ints, n: int) -> Floats:
     """Number of different `other` values per account."""
     if len(idx) == 0:
         return np.zeros(n)
-    pairs = np.unique(np.stack([idx, other]), axis=1)
-    return np.bincount(pairs[0], minlength=n).astype(np.float64)
+    first = _first_of_each_pair(idx, other)
+    return np.bincount(idx[first], minlength=n).astype(np.float64)
 
 
 def _shared(acc: Ints, ident: Ints, known: npt.NDArray[np.bool_], n: int) -> tuple[Floats, Floats]:
@@ -427,8 +434,8 @@ def _shared(acc: Ints, ident: Ints, known: npt.NDArray[np.bool_], n: int) -> tup
     km = np.zeros(n)
     if len(acc) == 0:
         return share, km
-    pairs = np.unique(np.stack([acc, ident]), axis=1)
-    a, ids = pairs[0], pairs[1]
+    first = _first_of_each_pair(acc, ident)
+    a, ids = acc[first], ident[first]
     _, inv, counts = np.unique(ids, return_inverse=True, return_counts=True)
     known_on = np.bincount(inv, weights=known[a].astype(np.float64))
     np.maximum.at(share, a, counts[inv] - 1.0)
