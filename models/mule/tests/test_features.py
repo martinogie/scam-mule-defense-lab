@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import ast
 import json
-from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -13,7 +12,6 @@ import pyarrow.compute as pc
 import pyarrow.parquet as pq
 import pytest
 
-import scamsim.agents  # noqa: F401 - registers the built-in plug-ins
 from models.mule import features as F
 from models.mule.features import (
     COLUMNS,
@@ -26,20 +24,13 @@ from models.mule.features import (
     day_files,
     main,
 )
-from scamsim.config import load_config
-from scamsim.engine import Simulation
-from scamsim.output import ParquetSink
 
-SMALL = replace(load_config("dev"), customers=3_000, businesses=150, months=2)
 CUT = 45  # the day the leakage tests look at
 
 
 @pytest.fixture(scope="module")
-def run(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    folder = tmp_path_factory.mktemp("run") / "small"
-    sim = Simulation(SMALL)
-    sim.run(ParquetSink(sim, folder))
-    return folder
+def run(small_run: Path) -> Path:
+    return small_run
 
 
 @pytest.fixture(scope="module")
