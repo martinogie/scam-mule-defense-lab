@@ -31,3 +31,21 @@ services:
     restart: "no"
     environment:
       POSTGRES_DB: scam_mule_dev
+  stream:
+    restart: "no"
+    environment:
+      SCAM_ENV: dev
+    volumes: &code
+      # On the PC, the containers run the working copy's code (read-only), so a code change
+      # needs no image rebuild. The VM runs the code baked into the image.
+      - ./common:/app/common:ro
+      - ./scamsim:/app/scamsim:ro
+      - ./features:/app/features:ro
+      - ./models:/app/models:ro
+      - ./serving:/app/serving:ro
+      - ./streaming:/app/streaming:ro
+  scoring:
+    restart: "no"
+    environment:
+      SCAM_ENV: dev
+    volumes: *code
