@@ -12,6 +12,21 @@ services:
     restart: "no"   # on the PC, start it when you need it; don't hold memory after a reboot
   redis:
     restart: "no"
+    # PC only: room for the full-size live-vs-offline check (three months of a 210,000-customer
+    # bank). The VM keeps the prod file's 512 MB container / 384 MB Redis cap; its demo replays
+    # the dev-size bank (ADR 0004, ADR 0008).
+    command:
+      - sh
+      - -c
+      - >-
+        exec redis-server
+        --requirepass "$$REDIS_PASSWORD"
+        --maxmemory 1280mb
+        --maxmemory-policy noeviction
+        --save ""
+        --appendonly no
+    mem_limit: 1536m
+    memswap_limit: 1536m
   postgres:
     restart: "no"
     environment:
