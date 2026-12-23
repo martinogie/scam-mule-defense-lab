@@ -66,3 +66,6 @@ dbt/.user.yml
 .DS_Store
 Thumbs.db
 .claude/settings.local.json
+
+# The website draft: generated map data (rebuilt by scamsim.viz, see site/README.md)
+site/map/data/
