@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scam &amp; Mule Defense Lab · Martins Ogiekpolor</title>
+<meta name="description" content="Stopping scam payments before the money leaves and finding the mule accounts that receive it, on a calibrated simulation of a US bank.">
+<meta name="robots" content="noindex">
+<!-- LOCAL DRAFT for Phase 10. Not published: publishing needs Martins' approval. The design files in
+     design/ are the portfolio's released design (design-v1.0.1, finance accent), pinned unchanged;
+     `node design/check-design.mjs` proves the copy is unedited. -->
+<link rel="stylesheet" href="design/tokens.css">
+<link rel="stylesheet" href="design/base.css">
+<link rel="stylesheet" href="design/chrome.css">
+<link rel="stylesheet" href="design/sectors/finance.css">
+<style>
+  .hero { padding-top: 56px; padding-bottom: 40px; }
+  .hero .h1 { font-size: clamp(40px, 6vw, 72px); margin: 10px 0 18px; max-width: 18ch; }
+  .hero .lede { max-width: 60ch; margin: 0; }
+  .sim-note { border-left: 3px solid var(--accent); padding: 10px 14px; background: var(--card); margin-top: 26px; max-width: 70ch; }
+  section.block { padding-top: 32px; padding-bottom: 32px; }
+  .cards { gap: 24px; margin-top: 20px; }
+  .card { background: var(--card); border: 1px solid var(--rule); padding: 20px; }
+  .card h3 { font-family: var(--serif); font-weight: 500; font-size: 24px; margin: 6px 0 8px; }
+  .card p { margin: 0 0 8px; color: var(--ink-2); }
+  .figure { font-family: var(--serif); font-size: 34px; line-height: 1.1; font-variant-numeric: tabular-nums lining-nums; }
+  .map-cta { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 32px; align-items: center; }
+  .map-cta .btn { margin-top: 12px; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  th, td { text-align: left; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { font-weight: 600; color: var(--ink-3); font-size: 13px; letter-spacing: .04em; text-transform: uppercase; }
+  td.num { white-space: nowrap; }
+  @media (max-width: 760px) { .map-cta { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap header-row">
+    <a class="brand" href="https://martinsogiekpolor.com/">
+      <span class="brand-name">Martins Ogiekpolor</span>
+      <span class="brand-tag">Finance</span>
+    </a>
+    <nav aria-label="Main" class="nav">
+      <a href="./" aria-current="page">Scam &amp; Mule Lab</a>
+      <a href="map/">A day in the bank</a>
+      <a href="https://github.com/martinogie/scam-mule-defense-lab">Code</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="wrap hero">
+    <span class="eyebrow accent">Scam &amp; Mule Defense Lab</span>
+    <h1 class="h1">Stopping scam payments before the money leaves.</h1>
+    <p class="lede">A simulated mid-sized US bank, built from small computer "people" who behave like real
+      customers, scammers and money mules. Each outgoing payment is scored in milliseconds and given the
+      cheapest sensible action; the accounts that receive scam money are found on the payment network.</p>
+    <p class="sim-note small"><strong>Calibrated simulation.</strong> Every customer, account and payment here is
+      synthetic. The simulator is tuned to real public figures (FTC, FBI IC3, Federal Reserve, US Census), and
+      every result below comes from it, not from a real bank. Ranges are across random seeds.</p>
+  </section>
+
+  <section class="wrap block">
+    <div class="map-cta rule-top">
+      <div>
+        <span class="eyebrow">Animation</span>
+        <h2 class="h2">A day in the bank</h2>
+        <p class="lede">Every account as a point of light in its home city, every payment as a spark across the
+          map. Scam payments glow red; the mule that receives one forwards it on in pink.</p>
+        <a class="btn solid big" href="map/">Watch a simulated day</a>
+      </div>
+      <p class="muted">10,000 simulated customers (the development size) on a US map, one simulated day of
+        payments on every rail: card, ACH, wire, P2P, RTP, FedNow and check.</p>
+    </div>
+  </section>
+
+  <section class="wrap block">
+    <div class="rule-top">
+      <span class="eyebrow">Results</span>
+      <h2 class="h2">What the defences achieve (in the simulation)</h2>
+    </div>
+    <div class="grid-auto cards">
+      <article class="card">
+        <span class="eyebrow">Sending side · scam model</span>
+        <h3>89% of scam dollars caught</h3>
+        <p>Alerting on just 0.1% of payments, the LightGBM model caught 89% of scam dollars on six
+          months it had never seen (one-time test, months 19-24).</p>
+      </article>
+      <article class="card">
+        <span class="eyebrow">Policy</span>
+        <h3>Cheapest sensible action</h3>
+        <p>A cost-based policy (allow, warn, confirm payee, hold and call, block) costs 3.4% less than the best
+          single threshold, and stays cheaper across all 20 assumption ranges.</p>
+      </article>
+      <article class="card">
+        <span class="eyebrow">Warning experiment</span>
+        <h3>A fair A/B test of warnings</h3>
+        <p>The randomised test recovered the hidden true warning effects (8 of 9 intervals); the naive
+          "warned vs not warned" comparison got even the sign wrong.</p>
+      </article>
+      <article class="card">
+        <span class="eyebrow">Receiving side · mules</span>
+        <h3>About $1M forwarded, not $3M</h3>
+        <p>Over six test months, mules forwarded $0.94-1.13M before being frozen, against $2.53-2.73M with
+          rules and $2.97-3.25M with today's process. Cost: 28-37 honest accounts wrongly frozen.</p>
+      </article>
+      <article class="card">
+        <span class="eyebrow">Real-time path</span>
+        <h3>41 ms at the 99th percentile</h3>
+        <p>At 50 payments a second for 10 minutes, 99 in 100 answers came back within 41 ms (target: 100 ms),
+          each with score, action, reasons and model version, from live features in Redis fed by a Kafka
+          event stream.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="wrap block">
+    <div class="rule-top">
+      <span class="eyebrow">How it is built</span>
+      <h2 class="h2">The parts</h2>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Part</th><th>What it does</th><th>Data</th></tr></thead>
+        <tbody>
+          <tr><td>scamsim</td><td>The simulated bank: 210,000 customers and small businesses, scammers who groom and adapt, mules who forward money fast</td><td>Simulated, calibrated to public totals</td></tr>
+          <tr><td>Threat intelligence</td><td>Scam types and trends from CFPB complaints, FTC, FBI IC3 and FinCEN figures</td><td>Real public data</td></tr>
+          <tr><td>Scam model and policy</td><td>LightGBM score, calibrated probabilities, expected-cost action per payment</td><td>Simulated</td></tr>
+          <tr><td>Mule detection</td><td>Daily risk for receiving accounts from the payment network, within a review budget</td><td>Simulated</td></tr>
+          <tr><td>Real-time path</td><td>Kafka → Redis live features → FastAPI scoring, with a live-vs-offline match check and a load test</td><td>Simulated</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small muted" style="margin-top:16px">Nothing here describes how to get around fraud or anti-money-laundering
+      controls. Rules summaries are dated and are not legal advice.</p>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap footer-grid">
+    <div class="stack" style="gap:10px">
+      <span class="serif" style="font-size:24px;color:var(--bg)">Martins Ogiekpolor</span>
+      <p style="color:var(--footer-text-2)">Portfolio projects, organised by sector.</p>
+    </div>
+    <div class="stack" style="gap:8px">
+      <span class="foot-label">More</span>
+      <a href="https://martinsogiekpolor.com/">martinsogiekpolor.com</a>
+      <a href="https://github.com/martinogie">GitHub</a>
+    </div>
+  </div>
+  <div class="wrap small" style="padding-bottom:28px;color:var(--muted-dark)">Built with AI-assisted coding; the design, analysis and review are my own.</div>
+</footer>
+</body>
+</html>
