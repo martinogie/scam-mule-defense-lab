@@ -1,0 +1,161 @@
+{
+  "tag": "full-m01-03",
+  "run": "full-seed20261129-24m",
+  "months": [
+    1,
+    2,
+    3
+  ],
+  "note": "All figures come from the calibrated simulation (synthetic data).",
+  "payments": {
+    "payments_offline": 4846731,
+    "payments_live": 4846731,
+    "only_offline": 0,
+    "only_live": 0,
+    "duplicates_live": 0
+  },
+  "features_vs_training_code": {
+    "tolerance": 0.0,
+    "rows_compared": 4846731,
+    "per_feature": {
+      "log_amount": {
+        "mismatches": 0,
+        "max_abs_diff": 0.0
+      },
+      "rail": {
+        "mismatches": 0,
+        "max_abs_diff": 0.0
+      },
+      "hour": {
+        "mismatches": 0,
+        "max_abs_diff": 0.0
+      },
+      "weekend": {
+        "mismatches": 0,
+        "max_abs_diff": 0.0
+      },
+      "payee_new_24h": {
+        "mismatches": 0,
+        "max_abs_diff": 0.0
+      },
+      "secs_since_payee_added": {
+        "mismatches": 0,
+        "max_abs_diff": 0.0
+      },
+      "first_payment_to_payee": {
+        "mismatches": 0,
+        "max_abs_diff": 0.0
+      },
+      "prior_payments_to_payee": {
+        "mismatches": 0,
+        "max_abs_diff": 0.0
+      },
+      "escalation": {
+        "mismatches": 0,
+        "max_abs_diff": 0.0
+      },
+      "amount_vs_usual": {
+        "mismatches": 0,
+        "max_abs_diff": 0.0
+      },
+      "payer_prior_payments": {
+        "mismatches": 0,
+        "max_abs_diff": 0.0
+      },
+      "payer_count_1h": {
+        "mismatches": 0,
+        "max_abs_diff": 0.0
+      },
+      "payer_count_24h": {
+        "mismatches": 0,
+        "max_abs_diff": 0.0
+      },
+      "payer_amount_24h": {
+        "mismatches": 0,
+        "max_abs_diff": 0.0
+      },
+      "payer_account_age_days": {
+        "mismatches": 0,
+        "max_abs_diff": 0.0
+      },
+      "payee_at_bank": {
+        "mismatches": 0,
+        "max_abs_diff": 0.0
+      },
+      "payee_account_age_days": {
+        "mismatches": 0,
+        "max_abs_diff": 0.0
+      },
+      "payee_distinct_payers": {
+        "mismatches": 0,
+        "max_abs_diff": 0.0
+      },
+      "payee_payments_7d": {
+        "mismatches": 0,
+        "max_abs_diff": 0.0
+      },
+      "payee_reported_before": {
+        "mismatches": 0,
+        "max_abs_diff": 0.0
+      },
+      "new_device_login_24h": {
+        "mismatches": 0,
+        "max_abs_diff": 0.0
+      },
+      "on_call": {
+        "mismatches": 0,
+        "max_abs_diff": 0.0
+      },
+      "remote_access": {
+        "mismatches": 0,
+        "max_abs_diff": 0.0
+      },
+      "confirm_s": {
+        "mismatches": 0,
+        "max_abs_diff": 0.0
+      },
+      "pasted": {
+        "mismatches": 0,
+        "max_abs_diff": 0.0
+      }
+    },
+    "rows_with_any_mismatch": 0,
+    "max_abs_diff": 0.0,
+    "first_mismatched_payments": []
+  },
+  "scores": {
+    "tolerance": 1e-09,
+    "max_abs_diff": 0.0,
+    "mismatches": 0
+  },
+  "actions": {
+    "mismatches": 0,
+    "counts_live": {
+      "allow": 1530547,
+      "hold and call": 2914,
+      "warn B": 11982,
+      "allow (rail not acted on)": 3301288
+    }
+  },
+  "http_sample": {
+    "checked": 9820,
+    "matched": 9820,
+    "mismatches": 0
+  },
+  "model_version": "scam-lgbm-226c76c8b8cd+cal-3f2af06e981a+policy-0f84281f6f9d",
+  "platform": "Linux x86_64 python 3.12.16",
+  "stream": {
+    "events": 30844421,
+    "scored": 4846731,
+    "events_per_second": 9541,
+    "wall_seconds": 3847.0,
+    "memory": {
+      "peak_used_mb": 358.1179656982422,
+      "max_mb": 1280.0,
+      "warned": false
+    },
+    "redis_db": 2
+  },
+  "passed": true,
+  "seconds": 518.9
+}
