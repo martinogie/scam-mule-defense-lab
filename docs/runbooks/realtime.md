@@ -90,23 +90,37 @@ months 1-3, leave out `--whole-table` (it holds every event in memory) and stop 
 ## 6. The load test (Martins runs the official one)
 
 The service must answer **50 scored payments a second for 10 minutes with p99 under 100 ms**, measured
-by the caller. Only the scoring service and Redis need to run; stop the processor and Kafka.
+by the caller. Only the scoring service, Redis and the load generator run; stop the processor and Kafka,
+and close other programs (VS Code, browsers).
+
+Redis keeps nothing on disk, so after a restart of Redis (or the PC) the full-size live features
+must be rebuilt first: steps 2-4 above with `--tag full-m01-03 --db 2` (replay months 1-3 about 12
+minutes if the topic is gone, setup, then the processor about 65 minutes).
 
 ```bash
-$DC stop kafka
-REDIS_DB=2 $DC up -d --wait --no-deps scoring      # the database holding the full-size months 1-3
-uv run python -m serving.load.summary --decisions data/stream/full-m01-03/decisions   # 5,000 payments
+DC="docker compose -f docker-compose.yaml -f docker-compose.dev.yaml --profile realtime --profile load"
+$DC stop kafka stream
+REDIS_DB=2 $DC up -d --wait --no-deps scoring        # the database holding the full-size months 1-3
+$DC build loadtest                                   # once: Locust in its own image
+$DC run --rm --no-deps stream python -m serving.load.summary \
+    --decisions data/stream/full-m01-03/decisions    # picks 5,000 real payments
 for shape in target stepup burst; do
-  LOAD_SHAPE=$shape uv run locust -f serving/load/locustfile.py --headless \
-    --host http://127.0.0.1:18000 --only-summary
+  $DC run --rm --no-deps -e LOAD_SHAPE=$shape loadtest
 done
 ```
 
+- Locust runs in its own Linux container and calls the service over the project's network
+  (`http://scoring:8000`), like a payment system inside the bank. Running it from Windows measured
+  Windows' networking and Locust's scheduling there, not the service.
 - `target`: 30 s warm-up, then 10 minutes at 50 a second. **Pass/fail is in `data/stream/load/target.json`
   (`"passed"`).**
 - `stepup`: 25 -> 400 a second, 90 s each; `highest_rate_with_p99_under_limit` shows the ceiling.
-- `burst`: 50 a second, 30 s at 200 a second, 50 again.
-- Locust runs on the same PC as the service, so both share 2 cores: the result is a conservative figure.
+- `burst`: 50 a second, 30 s at 200 a second, 50 again (no warm-up: its first second is the
+  start-up of all callers).
+- Each caller has its own random slot in the second, so payments arrive spread out, as real ones
+  do. (Locust's own `constant_throughput` kept all callers in step: 50 payments at once, every
+  second.) `-e LOAD_RAW=data/stream/load/raw.json` also keeps every request's time.
+- Locust and the service share the PC's 2 cores, so the result is a conservative figure.
 - Copy the summaries to `docs/experiments/phase6_load_<shape>.json` if they replace the recorded ones.
 
 ## 7. Health and alerts

@@ -125,7 +125,11 @@ def create_app(make: Any = None) -> FastAPI:
     app = FastAPI(title="Scam & Mule Defense Lab: payment scoring", lifespan=lifespan)
 
     @app.post("/score", response_model=ScoreResponse, response_model_exclude_none=True)
-    def score(payment: Payment, features: bool = Query(default=False)) -> ScoreResponse:
+    async def score(payment: Payment, features: bool = Query(default=False)) -> ScoreResponse:
+        # Deliberately `async` with blocking calls inside: one request takes ~10 ms of CPU (a
+        # local Redis round trip and the model), so each worker answers them one after another.
+        # A plain `def` would run them on a pool of threads that fight over Python's lock and
+        # stretch an 8 ms answer to hundreds of ms under load (Phase 6 load test, 23 Dec 2026).
         started = time.perf_counter()
         live = state["live"]
         if payment.rail not in SCORED_RAILS:

@@ -179,6 +179,10 @@ services:
       KAFKA_BOOTSTRAP: kafka:9092
       SCAM_ENV: ${SCAM_ENV:-prod}
       SCORING_URL: http://scoring:8000
+      # One thread per prediction. LightGBM otherwise starts a thread per CPU for every call; with
+      # many requests at once those threads fight over 2 cores and a 8 ms answer takes 300 ms
+      # (measured in the first Phase 6 load test, 23 Dec 2026). Requests run side by side instead.
+      OMP_NUM_THREADS: "1"
     volumes:
       - ./data/models:/app/data/models:ro
       - ./data/features:/app/data/features:ro
@@ -224,6 +228,35 @@ services:
       timeout: 5s
       retries: 3
       start_period: 60s
+
+  loadtest:
+    # Locust, the load test (docs/runbooks/realtime.md). Calls the service over the project's
+    # own network, like a payment system inside the bank. Its own image and profile: never part
+    # of the service. LOAD_SHAPE is target, stepup or burst.
+    image: scam-mule-load:0.6.0
+    build: { context: ., dockerfile: serving/load/Dockerfile }
+    profiles: [load]
+    <<: *shared
+    restart: "no"
+    environment:
+      LOAD_SHAPE: ${LOAD_SHAPE:-target}
+    volumes:
+      - ./data/stream/load:/app/data/stream/load
+    depends_on:
+      scoring: { condition: service_healthy }
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 2.0
+    healthcheck:
+      # A one-off job: healthy while Locust is running.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os,sys; sys.exit(0 if any(b'locust' in open(f'/proc/{p}/cmdline','rb').read() for p in os.listdir('/proc') if p.isdigit()) else 1)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
 
 volumes:
   kafka-data:
