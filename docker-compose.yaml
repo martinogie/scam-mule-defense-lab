@@ -95,16 +95,20 @@ services:
     # The live feature store ("first payment to this payee?", "third transfer in 10 minutes?").
     image: redis:8.8.4-alpine
     <<: *shared
-    # Memory-only cache: live features are rebuilt from the event stream, so nothing is saved to
-    # disk. When full, Redis drops the least recently used keys instead of failing.
+    # Memory only: live features are rebuilt from the event stream, so nothing is saved to disk.
+    # When full, Redis REFUSES new writes (noeviction) and the stream processor stops loudly.
+    # Never "drop the least recently used keys": that would silently forget a customer's history
+    # and give wrong scores with no error (Martins, 23 Dec 2026; ADR 0008). The processor and
+    # /health warn at 80% of maxmemory. maxmemory leaves 128 MB of the container cap for Redis's
+    # own overhead.
     command:
       - sh
       - -c
       - >-
         exec redis-server
         --requirepass "$$REDIS_PASSWORD"
-        --maxmemory 256mb
-        --maxmemory-policy allkeys-lru
+        --maxmemory 384mb
+        --maxmemory-policy noeviction
         --save ""
         --appendonly no
     environment:
@@ -152,6 +156,107 @@ services:
       timeout: 5s
       retries: 10
       start_period: 20s
+
+  # --- The real-time path (Phase 6, ADR 0008) --------------------------------------------------
+  # Not started by a plain `docker compose up`: they belong to the "realtime" profile, so the
+  # data services (and CI's stack check) stay as they were. Start them with
+  #   docker compose --profile realtime up -d --wait scoring
+  # Both run from one image (serving/Dockerfile). Model files are mounted read-only and checked
+  # against their frozen SHA-256 before anything is scored. Memory caps: ADR 0004's slices.
+  stream:
+    # Follows the event topic, keeps the live features in Redis, scores each payment and
+    # publishes the decision. One-off jobs use it too: `docker compose run --rm stream python -m
+    # streaming.processor setup|run ...` (see docs/runbooks/realtime.md).
+    image: scam-mule-realtime:0.6.0
+    build: { context: ., dockerfile: serving/Dockerfile }
+    profiles: [realtime]
+    <<: *shared
+    command: ["python", "-m", "streaming.processor", "run", "--tag", "${STREAM_TAG:-demo}", "--db", "${REDIS_DB:-0}"]
+    environment: &realtime-env
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+      REDIS_DB: ${REDIS_DB:-0}
+      KAFKA_BOOTSTRAP: kafka:9092
+      SCAM_ENV: ${SCAM_ENV:-prod}
+      SCORING_URL: http://scoring:8000
+      # One thread per prediction. LightGBM otherwise starts a thread per CPU for every call; with
+      # many requests at once those threads fight over 2 cores and a 8 ms answer takes 300 ms
+      # (measured in the first Phase 6 load test, 23 Dec 2026). Requests run side by side instead.
+      OMP_NUM_THREADS: "1"
+    volumes:
+      - ./data/models:/app/data/models:ro
+      - ./data/features:/app/data/features:ro
+      - ./data/stream:/app/data/stream
+    depends_on:
+      kafka: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 1.0
+    healthcheck:
+      # Healthy while it keeps finishing batches (it touches this file after each one).
+      test: ["CMD-SHELL", "find /tmp/stream-heartbeat -mmin -5 | grep -q ."]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+
+  scoring:
+    # POST /score and GET /health (serving/app.py). Two worker processes, one per core.
+    image: scam-mule-realtime:0.6.0
+    build: { context: ., dockerfile: serving/Dockerfile }
+    profiles: [realtime]
+    <<: *shared
+    command: ["uvicorn", "serving.app:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2", "--no-access-log"]
+    environment: *realtime-env
+    ports:
+      - "127.0.0.1:18000:8000"   # this machine only; the public demo endpoint is Phase 10
+    volumes:
+      - ./data/models:/app/data/models:ro
+    depends_on:
+      redis: { condition: service_healthy }
+    mem_limit: 1g
+    memswap_limit: 1g
+    cpus: 2.0
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+  loadtest:
+    # Locust, the load test (docs/runbooks/realtime.md). Calls the service over the project's
+    # own network, like a payment system inside the bank. Its own image and profile: never part
+    # of the service. LOAD_SHAPE is target, stepup or burst.
+    image: scam-mule-load:0.6.0
+    build: { context: ., dockerfile: serving/load/Dockerfile }
+    profiles: [load]
+    <<: *shared
+    restart: "no"
+    environment:
+      LOAD_SHAPE: ${LOAD_SHAPE:-target}
+    volumes:
+      - ./data/stream/load:/app/data/stream/load
+    depends_on:
+      scoring: { condition: service_healthy }
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 2.0
+    healthcheck:
+      # A one-off job: healthy while Locust is running.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os,sys; sys.exit(0 if any(b'locust' in open(f'/proc/{p}/cmdline','rb').read() for p in os.listdir('/proc') if p.isdigit()) else 1)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
 
 volumes:
   kafka-data:

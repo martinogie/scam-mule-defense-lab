@@ -18,8 +18,12 @@ ROOT = Path(__file__).resolve().parents[2]
 PROD_FILE = ROOT / "docker-compose.yaml"
 DEV_FILE = ROOT / "docker-compose.dev.yaml"
 
-# ADR 0004: the Phase 0 data services together may use at most 3 GB of RAM on the shared VM.
+# ADR 0004: the Phase 0 data services together may use at most 3 GB of RAM on the shared VM, and
+# the whole project at most 6 GB; the Phase 6 services have their own slices.
 STACK_MEMORY_BUDGET_MB = 3 * 1024
+PROJECT_MEMORY_CEILING_MB = 6 * 1024
+DATA_SERVICES = ("kafka", "redis", "postgres")
+REALTIME_SLICES_MB = {"scoring": 1024, "stream": 512}
 
 
 def _load(path: Path) -> dict[str, Any]:
@@ -70,10 +74,24 @@ def test_every_service_has_a_memory_cap_and_no_swap(name: str) -> None:
 
 
 def test_whole_stack_fits_the_memory_budget() -> None:
-    total = sum(_megabytes(s["mem_limit"]) for s in SERVICES.values())
-    assert total <= STACK_MEMORY_BUDGET_MB, (
-        f"{total} MB is over the {STACK_MEMORY_BUDGET_MB} MB budget"
+    data = sum(_megabytes(SERVICES[n]["mem_limit"]) for n in DATA_SERVICES)
+    assert data <= STACK_MEMORY_BUDGET_MB, (
+        f"{data} MB is over the {STACK_MEMORY_BUDGET_MB} MB budget"
     )
+    total = sum(_megabytes(s["mem_limit"]) for s in SERVICES.values())
+    assert total <= PROJECT_MEMORY_CEILING_MB, f"{total} MB is over the project's 6 GB ceiling"
+
+
+@pytest.mark.parametrize(("name", "slice_mb"), sorted(REALTIME_SLICES_MB.items()))
+def test_realtime_services_fit_their_slices(name: str, slice_mb: int) -> None:
+    """ADR 0004: scoring service 1 GB, stream processor 0.5 GB."""
+    assert _megabytes(SERVICES[name]["mem_limit"]) <= slice_mb
+
+
+@pytest.mark.parametrize("name", sorted(REALTIME_SLICES_MB))
+def test_realtime_services_start_only_on_purpose(name: str) -> None:
+    """Not part of a plain `docker compose up` (or CI's stack check): the realtime profile."""
+    assert SERVICES[name]["profiles"] == ["realtime"]
 
 
 @pytest.mark.parametrize("name", sorted(SERVICES))
@@ -123,3 +141,12 @@ def test_secrets_are_required_not_defaulted() -> None:
     text = PROD_FILE.read_text(encoding="utf-8")
     assert "${POSTGRES_PASSWORD:?" in text
     assert "${REDIS_PASSWORD:?" in text
+
+
+def test_redis_refuses_writes_instead_of_forgetting() -> None:
+    """Redis holds the live features. If it silently dropped keys when full, customers' history
+    would vanish and scores would be wrong with no error (ADR 0008), so it must refuse instead."""
+    command = " ".join(SERVICES["redis"]["command"])
+    assert "--maxmemory-policy noeviction" in command
+    assert "lru" not in command
+    assert "lfu" not in command

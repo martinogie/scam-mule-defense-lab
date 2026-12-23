@@ -1,0 +1,42 @@
+{
+  "shape": "target",
+  "p99_limit_ms": 100.0,
+  "note": "All figures come from the calibrated simulation (synthetic data).",
+  "stages": [
+    {
+      "stage": "warm-up",
+      "target_rate": 50,
+      "seconds": 30,
+      "requests": 1532,
+      "achieved_rate": 51.1,
+      "failures": 0,
+      "caller_ms": {
+        "p50": 11.81,
+        "p95": 54.84,
+        "p99": 439.68,
+        "max": 572.04
+      },
+      "service_ms_p99": 28.34,
+      "p99_under_limit": false,
+      "warm_up": true
+    },
+    {
+      "stage": "target 50/s",
+      "target_rate": 50,
+      "seconds": 600,
+      "requests": 30000,
+      "achieved_rate": 50.0,
+      "failures": 0,
+      "caller_ms": {
+        "p50": 11.15,
+        "p95": 26.51,
+        "p99": 40.84,
+        "max": 213.05
+      },
+      "service_ms_p99": 21.1,
+      "p99_under_limit": true,
+      "warm_up": false
+    }
+  ],
+  "passed": true
+}

@@ -1,0 +1,15 @@
+# Keep data, secrets and local tools out of every image build.
+.env
+.env.*
+keys/
+*.p8
+*.pem
+data/
+.venv/
+.git/
+**/__pycache__/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+airflow/logs/
+CLAUDE.md

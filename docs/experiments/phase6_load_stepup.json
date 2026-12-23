@@ -1,0 +1,127 @@
+{
+  "shape": "stepup",
+  "p99_limit_ms": 100.0,
+  "note": "All figures come from the calibrated simulation (synthetic data).",
+  "stages": [
+    {
+      "stage": "25/s",
+      "target_rate": 25,
+      "seconds": 90,
+      "requests": 2272,
+      "achieved_rate": 25.2,
+      "failures": 0,
+      "caller_ms": {
+        "p50": 9.52,
+        "p95": 23.2,
+        "p99": 54.91,
+        "max": 181.51
+      },
+      "service_ms_p99": 21.36,
+      "p99_under_limit": true,
+      "warm_up": false
+    },
+    {
+      "stage": "50/s",
+      "target_rate": 50,
+      "seconds": 90,
+      "requests": 4520,
+      "achieved_rate": 50.2,
+      "failures": 0,
+      "caller_ms": {
+        "p50": 10.5,
+        "p95": 31.32,
+        "p99": 59.3,
+        "max": 343.19
+      },
+      "service_ms_p99": 22.78,
+      "p99_under_limit": true,
+      "warm_up": false
+    },
+    {
+      "stage": "100/s",
+      "target_rate": 100,
+      "seconds": 90,
+      "requests": 8608,
+      "achieved_rate": 95.6,
+      "failures": 0,
+      "caller_ms": {
+        "p50": 225.68,
+        "p95": 992.75,
+        "p99": 1155.92,
+        "max": 1608.21
+      },
+      "service_ms_p99": 67.95,
+      "p99_under_limit": false,
+      "warm_up": false
+    },
+    {
+      "stage": "150/s",
+      "target_rate": 150,
+      "seconds": 90,
+      "requests": 8684,
+      "achieved_rate": 96.5,
+      "failures": 0,
+      "caller_ms": {
+        "p50": 1047.78,
+        "p95": 1880.08,
+        "p99": 2183.88,
+        "max": 2873.18
+      },
+      "service_ms_p99": 69.22,
+      "p99_under_limit": false,
+      "warm_up": false
+    },
+    {
+      "stage": "200/s",
+      "target_rate": 200,
+      "seconds": 90,
+      "requests": 8586,
+      "achieved_rate": 95.4,
+      "failures": 0,
+      "caller_ms": {
+        "p50": 1607.25,
+        "p95": 2127.82,
+        "p99": 2330.2,
+        "max": 3170.25
+      },
+      "service_ms_p99": 69.04,
+      "p99_under_limit": false,
+      "warm_up": false
+    },
+    {
+      "stage": "300/s",
+      "target_rate": 300,
+      "seconds": 90,
+      "requests": 8527,
+      "achieved_rate": 94.7,
+      "failures": 0,
+      "caller_ms": {
+        "p50": 2336.68,
+        "p95": 4313.56,
+        "p99": 6290.44,
+        "max": 8064.64
+      },
+      "service_ms_p99": 69.83,
+      "p99_under_limit": false,
+      "warm_up": false
+    },
+    {
+      "stage": "400/s",
+      "target_rate": 400,
+      "seconds": 90,
+      "requests": 8440,
+      "achieved_rate": 93.8,
+      "failures": 0,
+      "caller_ms": {
+        "p50": 3660.52,
+        "p95": 4453.69,
+        "p99": 5148.35,
+        "max": 5342.25
+      },
+      "service_ms_p99": 69.87,
+      "p99_under_limit": false,
+      "warm_up": false
+    }
+  ],
+  "highest_rate_with_p99_under_limit": 50
+}
