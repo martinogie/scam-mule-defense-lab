@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from models.mule import final_test
+from models.mule import final as final_test
 
 
 def tune_file(tmp_path: Path, lgbm_dollars: int) -> Path:
@@ -74,12 +74,12 @@ def test_each_run_is_tested_once(
 
     monkeypatch.setattr(final_test, "evaluate", lambda run, f, period, scores: [Fake()])
     out = tmp_path / "test.json"
-    s = final_test.test(small_run, tmp_path, tmp_path, models, out)
+    s = final_test.run_test(small_run, tmp_path, tmp_path, models, out)
     assert s["chosen"] == "rules"
     assert s["results"] == [{"name": "rules"}]
     with pytest.raises(FileExistsError, match="already been run"):
-        final_test.test(small_run, tmp_path, tmp_path, models, out)
+        final_test.run_test(small_run, tmp_path, tmp_path, models, out)
     (models / f"test-done-{small_run.name}.json").unlink()
     final_test.RULE.write_text("a different rule", encoding="utf-8")
     with pytest.raises(ValueError, match="rule changed"):
-        final_test.test(small_run, tmp_path, tmp_path, models, out)
+        final_test.run_test(small_run, tmp_path, tmp_path, models, out)

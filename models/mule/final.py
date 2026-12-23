@@ -1,8 +1,8 @@
 """Phase 5 step 6: freeze the chosen mule model, then the one-time test on months 19-24.
 
-    uv run python -m models.mule.final_test freeze
-    uv run python -m models.mule.final_test test --run data/sim/full-seed20261129-24m
-    uv run python -m models.mule.final_test test --run data/sim/full-seed20261130-24m
+    uv run python -m models.mule.final freeze
+    uv run python -m models.mule.final test --run data/sim/full-seed20261129-24m
+    uv run python -m models.mule.final test --run data/sim/full-seed20261130-24m
 
 `freeze` applies the committed rule (docs/model_cards/mule_selection_rule.md) to the tune results
 (docs/experiments/phase5_tune.json) and records the choice with the SHA-256 of the chosen model's
@@ -90,7 +90,7 @@ def score_test(
     return out
 
 
-def test(run: Path, features: Path, snapshots: Path, models: Path, out: Path) -> dict[str, Any]:
+def run_test(run: Path, features: Path, snapshots: Path, models: Path, out: Path) -> dict[str, Any]:
     record = json.loads((models / "frozen.json").read_text(encoding="utf-8"))
     done = models / f"test-done-{run.name}.json"
     if done.exists():
@@ -134,7 +134,7 @@ def main(argv: list[str] | None = None) -> int:
     features = args.features or Path("data/features") / f"mule-{args.run.name}"
     snapshots = features.parent / f"{features.name}-snapshots"
     seed = RunInfo.load(args.run).seed
-    s = test(
+    s = run_test(
         args.run, features, snapshots, args.models, args.experiments / f"phase5_test_{seed}.json"
     )
     for r in s["results"]:
