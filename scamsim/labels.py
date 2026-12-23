@@ -66,6 +66,7 @@ BANK_DECISION_COLUMNS = (
     "band",  # the live policy's risk band (scamsim.live_bank.RiskBand); -1 under the stand-in
     "score",  # the live policy's probability of a report within 60 days; -1 under the stand-in
 )
+ACCOUNT_COLUMNS = ("account", "kind", "opened_day", "closed_day", "phone")
 KNOWN_MULE_COLUMNS = ("account", "known_ts", "how")
 TRUTH_EVENT_COLUMNS = ("event_id", "source")
 HOW = {1: "a customer's report, traced", 2: "another bank's notice"}
@@ -119,6 +120,29 @@ def bank_decisions(d: Decisions, ids: Pseudonyms) -> dict[str, np.ndarray]:
         "went_ahead": np.array(d.went_ahead, dtype=bool),
         "band": np.array(d.band, dtype=np.int8),
         "score": np.array(d.score, dtype=np.float64),
+    }
+
+
+def bank_accounts_table(world: World, ids: Pseudonyms) -> dict[str, np.ndarray]:
+    """The bank's own accounts as its records show them (Phase 5): customer or business, the day
+    opened, the day closed and the registered phone (neutral numbers).
+
+    - **No age band.** Accounts that mules open themselves have no record in the customers'
+      table, so an age band would be missing for exactly those accounts: a giveaway a real bank
+      (which checks every customer's ID) never has. Phase 5 leaves it out (see
+      docs/reviews/phase5_step1_data.md).
+    - **The closing day is known only from that day on.** Features must not use it before
+      (models/mule checks).
+    """
+    kinds = (AccountKind.CUSTOMER, AccountKind.BUSINESS)
+    ours = np.concatenate([world.accounts.ids(kind=k) for k in kinds])
+    names = np.array(["customer", "business"], dtype=object)
+    return {
+        "account": ids(ours),
+        "kind": names[world.accounts.kind(ours).astype(np.int64)],
+        "opened_day": world.accounts.opened_day(ours).astype(np.int64),
+        "closed_day": world.accounts.closed_day(ours).astype(np.int64),
+        "phone": ids(world.accounts.phone(ours)),
     }
 
 

@@ -5,10 +5,13 @@
         events/month=01/2025-01-01.parquet   every payment, login, new payee, report, notice
         decisions/month=01.parquet           the bank's warnings, holds and blocks
         known_mules.parquet                  accounts the bank learned are mules: when and how
+        accounts.parquet                     its own accounts: kind, opened, closed, phone (Phase 5)
       truth/                      only for building and checking the simulation, never for models
         events/month=01/2025-01-01.parquet   which plug-in made each event (joins on event_id)
         scam_cases.parquet, scam_outcomes.parquet, scam_adaptations.parquet,
         mules.parquet, fraud_cases.parquet
+        roles.parquet                        honest lookalikes: landlords, sellers, organisers,
+                                             partners (Phase 5: false alarms by type)
         decision_sources.parquet             which plug-in made each payment the bank decided on
       manifest.json               settings, row counts, size on disk and the run's fingerprint
 
@@ -36,6 +39,7 @@ from scamsim.engine import DayResult, Simulation
 from scamsim.labels import (
     KnownMules,
     Pseudonyms,
+    bank_accounts_table,
     bank_decisions,
     bank_events,
     truth_events,
@@ -144,6 +148,8 @@ class ParquetSink:
         if self.sim.bank is not None and len(self.sim.bank.decisions) > self._decisions_done:
             self.end_month(self._month)  # a run that stops part-way through a month
         self._write("bank/known_mules", "bank/known_mules.parquet", self.known.table(self.ids))
+        accounts = bank_accounts_table(self.sim.world, self.ids)
+        self._write("bank/accounts", "bank/accounts.parquet", accounts)
         for name, table in truth_tables(self.sim, self.ids).items():
             self._write(f"truth/{name}", f"truth/{name}.parquet", table)
         self.manifest = {
@@ -233,12 +239,58 @@ def truth_tables(sim: Simulation, ids: Pseudonyms) -> dict[str, Table]:
             "start_day": np.asarray(fr.start_day, dtype=np.int64),  # type: ignore[attr-defined]
             "will_report": np.asarray(fr.will_report, dtype=bool),  # type: ignore[attr-defined]
         }
+    roles = lookalike_roles(sim, ids)
+    if roles is not None:
+        out["roles"] = roles
     if sim.decision_source:  # row k = the bank's decision k (bank/decisions, in file order)
         out["decision_sources"] = {
             "decision": np.arange(len(sim.decision_source), dtype=np.int64),
             "source": np.array([sim.plugin_names[i] for i in sim.decision_source], dtype=object),
         }
     return out
+
+
+ROLES = (
+    "landlord",
+    "online seller",
+    "event organiser",
+    "partner banking here",
+    "partner sharing a device",
+    "partner sharing a phone",
+)
+
+
+def lookalike_roles(sim: Simulation, ids: Pseudonyms) -> Table | None:
+    """Honest customers whose payments can look like a mule's (Phase 5 false alarms by type).
+    One row per (account, role); an account can have several roles."""
+    plugin = next((p for p in sim.plugins if p.name == "customers"), None)
+    t: Any = sim.world.table("customers")
+    behaviour: Any = getattr(plugin, "behaviour", None)
+    if t is None or behaviour is None:
+        return None
+    rows: dict[str, np.ndarray] = {
+        "landlord": np.unique(behaviour.rent_payee),
+        "online seller": np.flatnonzero(behaviour.seller),
+    }
+    accounts = [t.account[rows["landlord"]], t.account[rows["online seller"]]]
+    roles = [np.full(len(a), ROLES[i]) for i, a in enumerate(accounts)]
+    organisers = np.array(sorted(behaviour.organisers), dtype=np.int64)
+    accounts.append(organisers)
+    roles.append(np.full(len(organisers), ROLES[2]))
+    identity = getattr(t, "identity", None)
+    if identity is not None:
+        r = np.flatnonzero(identity.partner >= 0)
+        p = identity.partner[r]
+        device = (identity.device_b[r] >= 0) & (identity.device_b[r] == identity.device_a[p])
+        device |= (identity.device_b[p] >= 0) & (identity.device_b[p] == identity.device_a[r])
+        phone = identity.phone[r] == identity.phone[p]
+        for role, keep in zip(ROLES[3:], (np.ones(len(r), bool), device, phone), strict=True):
+            accounts.append(t.account[r[keep]])
+            roles.append(np.full(int(keep.sum()), role))
+    return {
+        "account": ids(np.concatenate(accounts)),
+        "role": np.concatenate(roles).astype(object),
+    }
 
 
 def read_events(folder: Path, tree: str = "bank") -> pa.Table:

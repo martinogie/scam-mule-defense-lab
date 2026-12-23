@@ -1,0 +1,121 @@
+{
+  "run": "data/sim/full-seed20261129-24m",
+  "seed": 20261129,
+  "months": 24,
+  "fingerprint": "976d295d0826fcb4188b085e52db18fe4703ccc2b2aa518db0b9e81543304ef4",
+  "bytes": 5715724641,
+  "accounts": {
+    "total": 250434,
+    "by_kind": {
+      "customer": 240434,
+      "business": 10000
+    },
+    "phone_missing_share": 0.0,
+    "opened_during_run": 40343
+  },
+  "mules": {
+    "total": 954,
+    "with_scam_money": 952,
+    "by_kind": {
+      "new account": 461,
+      "recruited customer": 267,
+      "former job-scam victim": 226
+    },
+    "dollars_forwarded": 18419239.09
+  },
+  "known_list": {
+    "total": 1006,
+    "how": {
+      "a customer's report, traced": 203,
+      "another bank's notice": 803
+    },
+    "true_mules_learned_in_run": 904,
+    "true_mules_not_learned_in_run": 48,
+    "honest_accounts_named": 102,
+    "honest_named_roles": {
+      "no lookalike role": 102
+    },
+    "how_true_mules_learned": {
+      "a customer's report, traced": 101,
+      "another bank's notice": 803
+    }
+  },
+  "delay_days": {
+    "median": 16.68763888888889,
+    "p75": 23.982317708333333,
+    "p90": 33.611478009259265,
+    "learned_before_first_scam_money": 0
+  },
+  "dollars": {
+    "forwarded_by_mules": 18419239.09,
+    "forwarded_before_the_bank_learned": 12364309.77
+  },
+  "by_month": {
+    "first_scam_money": [
+      21,
+      30,
+      36,
+      41,
+      30,
+      47,
+      35,
+      36,
+      38,
+      49,
+      41,
+      50,
+      54,
+      30,
+      47,
+      44,
+      34,
+      31,
+      41,
+      39,
+      46,
+      52,
+      24,
+      56
+    ],
+    "learned": [
+      7,
+      24,
+      35,
+      29,
+      38,
+      39,
+      37,
+      36,
+      42,
+      39,
+      37,
+      45,
+      59,
+      44,
+      27,
+      47,
+      43,
+      29,
+      31,
+      51,
+      38,
+      50,
+      32,
+      45
+    ]
+  },
+  "roles": {
+    "landlord": 2446,
+    "online seller": 4895,
+    "event organiser": 7930,
+    "partner banking here": 59250,
+    "partner sharing a device": 15194,
+    "partner sharing a phone": 2946
+  },
+  "mules_with_a_lookalike_role": 149,
+  "age_band_giveaway": {
+    "new_mule_accounts": 1.0,
+    "other_accounts": 0.04271854563144123,
+    "new_mule_count": 519
+  }
+}

@@ -55,7 +55,14 @@ TAIL_DRIVEN: tuple[str, ...] = (
     "frps_average_check",
 )
 SEEDS_FOR_TAIL, SEEDS_FOR_REST = 20, 5
-NOT_SIMULATED = {"median_reporting_delay_days_other_scam"}  # "other scam" is not a simulated type
+# Not figures of the simulation: "other scam" is not a simulated type; the review targets describe
+# the fraud team (Phase 5), used by the mule-detection scoring.
+NOT_SIMULATED = {
+    "median_reporting_delay_days_other_scam",
+    "review_accounts_per_day",
+    "review_confirms_true_mule_rate",
+    "review_wrong_freeze_rate",
+}
 
 # Where CI checks each target's settings (fixed large sample) or structure (small dev run).
 CI_CHECKS: dict[str, str] = {
@@ -80,6 +87,7 @@ CI_CHECKS: dict[str, str] = {
     "genuine_first_payee_added": "scamsim/tests/test_payee_setup.py (settings and a dev run, structure only)",
     "genuine_first_": "scamsim/tests/test_new_payees.py (settings and a dev run, structure only)",
     "scam_first_payee": "scamsim/tests/test_payee_setup.py (settings and a dev run, structure only)",
+    "review_": "models/mule/tests (the review queue uses these values; not simulated)",
 }
 
 
