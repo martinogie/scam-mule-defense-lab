@@ -25,11 +25,13 @@ import argparse
 import json
 import platform
 import time
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pyarrow as pa
+import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
 from features.definitions import NAMES
@@ -59,14 +61,14 @@ def _table(t: pa.Table) -> dict[str, np.ndarray]:
 
 def online_reference(
     run: Path, months: range, accounts: Accounts, start: Any
-) -> dict[str, np.ndarray]:
-    """Day by day through the run's bank-visible events, with the training-data code."""
+) -> Iterator[dict[str, np.ndarray]]:
+    """Day by day through the run's bank-visible events, with the training-data code (one state
+    carried across days). A day at a time keeps a full-size check within memory."""
     online = OnlineFeatures(accounts, start)
-    parts = [
-        online.day(_table(pq.read_table(f, columns=list(BANK_EVENT_COLUMNS))))
-        for f in day_files(run, months)
-    ]
-    return {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}
+    for f in day_files(run, months):
+        day = online.day(_table(pq.read_table(f, columns=list(BANK_EVENT_COLUMNS))))
+        if len(day["event_id"]):
+            yield day
 
 
 def whole_table_reference(
@@ -79,10 +81,44 @@ def whole_table_reference(
 
 
 def live_decisions(folder: Path) -> dict[str, np.ndarray]:
-    t = pa.concat_tables([pq.read_table(f) for f in sorted(folder.glob("*.parquet"))])
-    d = _table(t)
+    """Every recorded decision, sorted by payment id (small runs only)."""
+    d = _table(pa.concat_tables([pq.read_table(f) for f in sorted(folder.glob("*.parquet"))]))
     order = np.argsort(d["event_id"], kind="stable")
     return {k: v[order] for k, v in d.items()}
+
+
+class LiveRows:
+    """The recorded decisions in the order they were written (part files in turn), handed out
+    in id ranges: `upto(high)` gives every not-yet-given row with a payment id below `high`.
+
+    The processor writes in time order and payment ids rise with time, so a range needs only the
+    next few files. A row that turned up later than its range would show as "only offline" in its
+    day and "only live" in a later one: the check fails loudly rather than missing it."""
+
+    def __init__(self, folder: Path) -> None:
+        self.files = sorted(folder.glob("*.parquet"))
+        self.buffer: pa.Table | None = None
+
+    def upto(self, high: int | None) -> dict[str, np.ndarray]:
+        while self.files and (
+            self.buffer is None
+            or high is None
+            or len(self.buffer) == 0
+            or pc.max(self.buffer["event_id"]).as_py() < high
+        ):
+            t = pq.read_table(self.files.pop(0))
+            self.buffer = t if self.buffer is None else pa.concat_tables([self.buffer, t])
+        if self.buffer is None:
+            raise ValueError("no recorded decisions")
+        if high is None:
+            take, self.buffer = self.buffer, self.buffer.slice(0, 0)
+        else:
+            below = pc.less(self.buffer["event_id"], high)
+            take = self.buffer.filter(below)
+            self.buffer = self.buffer.filter(pc.invert(below))
+        d = _table(take)
+        order = np.argsort(d["event_id"], kind="stable")
+        return {k: v[order] for k, v in d.items()}
 
 
 def align(
@@ -130,6 +166,55 @@ def compare_features(
     return out
 
 
+def merge(total: dict[str, Any] | None, part: dict[str, Any]) -> dict[str, Any]:
+    """Add one day's comparison to the running total: counts add up, worst differences take
+    the maximum, lists keep their first 10, the rest (tolerances) stay as they are."""
+    if total is None:
+        copy: dict[str, Any] = json.loads(json.dumps(part))
+        return copy
+    for key, value in part.items():
+        if isinstance(value, dict):
+            total[key] = merge(total.get(key), value)
+        elif key.startswith("max"):
+            total[key] = max(total[key], value)
+        elif isinstance(value, list):
+            total[key] = (total[key] + value)[:10]
+        elif isinstance(value, int) and not isinstance(value, bool) and key != "tolerance":
+            total[key] = total.get(key, 0) + value
+    return total
+
+
+def compare_chunk(
+    ref: dict[str, np.ndarray], live: dict[str, np.ndarray], scorer: Scorer
+) -> dict[str, Any]:
+    """Features, scores and actions for one day's payments."""
+    rows, counts = align(ref, live)
+    keep = np.isin(live["event_id"], ref["event_id"][rows])
+    x = np.column_stack([ref[n][rows] for n in NAMES]).astype(np.float64)
+    p_off = scorer.probability(x)
+    p_live = np.asarray(live["p"][keep], np.float64)
+    gap = np.abs(p_off - p_live)
+    acts_off = scorer.actions(
+        p_off, ref["amount_cents"][rows], x[:, NAMES.index("rail")].astype(np.int64)
+    )
+    acts_live = [str(a) for a in live["action"][keep].tolist()]
+    return {
+        "payments": counts,
+        "features_vs_training_code": compare_features(ref, live, rows, 0.0),
+        "scores": {
+            "tolerance": SCORE_TOLERANCE,
+            "max_abs_diff": float(gap.max()) if len(gap) else 0.0,
+            "mismatches": int((gap > SCORE_TOLERANCE).sum()),
+        },
+        "actions": {
+            "mismatches": int(sum(a != b for a, b in zip(acts_off, acts_live, strict=True))),
+            "counts_live": {
+                a: int(n) for a, n in zip(*np.unique(acts_live, return_counts=True), strict=True)
+            },
+        },
+    }
+
+
 def check(
     tag: str,
     run: Path,
@@ -143,45 +228,38 @@ def check(
     config = json.loads((run / "manifest.json").read_text(encoding="utf-8"))["config"]
     start = load_config(config["name"]).start_date
     accounts = bank_reference(features)
-    live = live_decisions(stream_dir / tag / "decisions")
-    ref = online_reference(run, months, accounts, start)
-    rows, counts = align(ref, live)
-    keep = np.isin(live["event_id"], ref["event_id"][rows])
+    scorer = scorer or Scorer()
+    folder = stream_dir / tag / "decisions"
+    # Day by day: each day's live rows are the ids below the next day's first payment id (ids
+    # rise with time); the last day takes everything left, so no live row goes uncounted.
+    live_rows = LiveRows(folder)
+    total: dict[str, Any] | None = None
+    pending: dict[str, np.ndarray] | None = None
+    for ref in online_reference(run, months, accounts, start):
+        if pending is not None:
+            high = int(ref["event_id"].min())
+            total = merge(total, compare_chunk(pending, live_rows.upto(high), scorer))
+        pending = ref
+    if pending is not None:
+        total = merge(total, compare_chunk(pending, live_rows.upto(None), scorer))
+    if total is None:
+        raise ValueError("no scored payments in these months")
     result: dict[str, Any] = {
         "tag": tag,
         "run": run.name,
         "months": list(months),
         "note": "All figures come from the calibrated simulation (synthetic data).",
-        "payments": counts,
-        "features_vs_training_code": compare_features(ref, live, rows, 0.0),
+        **total,
     }
-    if whole_table:
+    if whole_table:  # small runs only: holds every event and every decision in memory
+        live = live_decisions(folder)
         whole = whole_table_reference(run, months, accounts, start)
         wrows, wcounts = align(whole, live)
         result["features_vs_whole_table_code"] = {
             **compare_features(whole, live, wrows, WHOLE_TABLE_TOLERANCE),
             "payments": wcounts,
         }
-    scorer = scorer or Scorer()
-    x = np.column_stack([ref[n][rows] for n in NAMES]).astype(np.float64)
-    p_off = scorer.probability(x)
-    p_live = np.asarray(live["p"][keep], np.float64)
-    gap = np.abs(p_off - p_live)
-    result["scores"] = {
-        "tolerance": SCORE_TOLERANCE,
-        "max_abs_diff": float(gap.max()) if len(gap) else 0.0,
-        "mismatches": int((gap > SCORE_TOLERANCE).sum()),
-    }
-    acts_off = scorer.actions(
-        p_off, ref["amount_cents"][rows], x[:, NAMES.index("rail")].astype(np.int64)
-    )
-    acts_live = [str(a) for a in live["action"][keep].tolist()]
-    result["actions"] = {
-        "mismatches": int(sum(a != b for a, b in zip(acts_off, acts_live, strict=True))),
-        "counts_live": {
-            a: int(n) for a, n in zip(*np.unique(acts_live, return_counts=True), strict=True)
-        },
-    }
+    counts = result["payments"]
     summary = json.loads((stream_dir / tag / "processor.json").read_text(encoding="utf-8"))
     sample = summary["http_sample"]
     result["http_sample"] = {
