@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>A day in the bank · Scam &amp; Mule Defense Lab</title>
+<!-- LOCAL DRAFT (Phase 10 decides how it is served). Before publishing: serve d3, topojson-client
+     and the fonts from this site instead of outside CDNs (new libraries need Martins' approval),
+     and regenerate the data files (site/README.md). -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<style>
+/* An operations view of a simulated bank, in the house style of martinsogiekpolor.com:
+   paper #F6F1E6, card #FBF8F1, ink #1A1612/#3D352C/#5B5246, rules #D9CFBD; deep hues per rail;
+   vermilion for scams, magenta for mules. Newsreader for headings and figures, Inter for text. */
+:root{color-scheme:light;--bg:#F6F1E6;--panel:#FBF8F1;--line:#D9CFBD;--ink:#1A1612;--ink2:#3D352C;--soft:#5B5246;--scam:#C8361A;--mule:#B0307E}
+*{box-sizing:border-box;min-width:0}
+html,body{background:var(--bg);color:var(--ink)}
+body{margin:0;font:15px/1.55 "Inter",system-ui,sans-serif;overflow-x:clip}
+.band{padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.banner{background:var(--scam);color:#FBF8F1;padding-block:9px;font-weight:500;display:flex;gap:14px;flex-wrap:wrap;align-items:baseline}
+.banner b{font:600 17px/1 "Newsreader",Georgia,serif}
+.banner.sim{background:var(--ink);color:#E9E1D2}
+.back{display:inline-block;padding-block:14px 0;color:var(--ink2)}
+header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px 28px;align-items:end;padding-block:26px 14px}
+h1{font:500 clamp(34px,5vw,52px)/1.04 "Newsreader",Georgia,serif;letter-spacing:-.02em;margin:0}
+.sub{color:var(--soft);margin:8px 0 0;max-width:66ch}
+.clock{font:500 clamp(44px,7vw,68px)/1 "Newsreader",Georgia,serif;font-variant-numeric:tabular-nums lining-nums;text-align:right;white-space:nowrap}
+.clock small{display:block;font:500 13px/1.4 "Inter",sans-serif;color:var(--soft)}
+.totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:10px;padding-block:0 14px}
+.tot{border-top:1px solid var(--line);padding-top:8px}
+.tot span{display:block;color:var(--soft);font-size:13px}
+.tot strong{font:500 26px/1.15 "Newsreader",Georgia,serif;font-variant-numeric:tabular-nums lining-nums;white-space:nowrap}
+.tot.scam strong{color:var(--scam)}.tot.mule strong{color:var(--mule)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;padding-block:0 18px}
+.fig{position:relative;height:min(70vh,700px);min-height:420px;background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:6px 9px;font-size:13px;white-space:nowrap;display:none;z-index:2}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px 16px;align-self:start;max-height:min(70vh,700px);overflow:auto}
+aside h2{font:500 22px/1.15 "Newsreader",Georgia,serif;margin:0 0 4px}
+aside dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 12px;margin:10px 0;font-size:14px}
+aside dt{color:var(--soft)}aside dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+aside ol{list-style:none;padding:0;margin:8px 0 0;font-size:13px}
+aside li{display:grid;grid-template-columns:3.4em minmax(0,1fr) auto;gap:8px;padding:4px 0;border-top:1px solid var(--line)}
+aside li .amt{font-variant-numeric:tabular-nums;white-space:nowrap}
+.hint{color:var(--soft);font-size:14px}
+.controls{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding-block:0 12px}
+button,select{font:500 15px "Inter",sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:4px;min-height:44px;padding:0 14px;cursor:pointer}
+button:hover,select:hover{border-color:var(--ink2)}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
+.scrub{flex:1 1 260px;display:flex;align-items:center;gap:10px}
+input[type=range]{flex:1;accent-color:var(--ink);height:44px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 8px;padding-block:0 26px}
+.chip{display:inline-flex;align-items:center;gap:7px;font:500 14px "Inter",sans-serif;padding:0 11px}
+.chip i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.chip[aria-pressed=false]{opacity:.42}
+.chip[aria-pressed=true]{background:var(--panel);color:var(--ink);border-color:var(--soft)}
+.note{color:var(--soft);font-size:13px;padding-block:0 28px;max-width:92ch}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}aside{max-height:none}.fig{height:60vh}}
+@media(max-width:600px){header{grid-template-columns:minmax(0,1fr)}.clock{text-align:left}.fig{height:52vh;min-height:320px}}
+</style>
+</head>
+<body>
+<div class="banner band" id="banner"><b id="bannerHead">Loading</b><span id="bannerText">Loading the bank…</span></div>
+<a class="back band" href="../">← Scam &amp; Mule Defense Lab</a>
+
+<header class="band">
+  <div>
+    <h1>A day in the bank</h1>
+    <p class="sub">Every point of light is an account in its home city: customers, small businesses, and the shops, billers, employers and people at other banks they pay. Every spark is a payment. Scam payments glow red, and the mule that receives one forwards it on in pink.</p>
+  </div>
+  <div class="clock"><span id="clock">06:00</span><small id="dayLabel">one day</small></div>
+</header>
+
+<section class="totals band" aria-label="Running totals">
+  <div class="tot"><span>Payments so far</span><strong id="tCount">0</strong></div>
+  <div class="tot"><span>Dollars moved</span><strong id="tCents">$0</strong></div>
+  <div class="tot scam"><span>Scam money sent today</span><strong id="tScam">$0</strong></div>
+  <div class="tot mule"><span>Forwarded by mules today</span><strong id="tMule">$0</strong></div>
+</section>
+<p class="note band" style="padding-block:0 12px;margin:0">Mules hold scam money for hours, often overnight, before passing it on (keeping a 3-10% cut), so a day's forwards can include money that arrived the day before, and money that arrives late in the day is often forwarded tomorrow. Money passed along a chain of mules is counted once per hop.</p>
+
+<main class="band">
+  <div class="fig" id="fig"><canvas id="base"></canvas><canvas id="live"></canvas><div class="tip" id="tip"></div></div>
+  <aside id="panel" aria-live="polite"><h2>Pick an account</h2><p class="hint">Loading the bank…</p></aside>
+</main>
+
+<section class="controls band" aria-label="Playback">
+  <button id="play" aria-pressed="false">Pause</button>
+  <div class="scrub"><label for="time" class="hint">Time</label><input id="time" type="range" min="0" max="86399" step="60" value="21600"></div>
+  <label class="hint" for="speed">Speed</label>
+  <select id="speed"><option value="2880">a day in 30 s</option><option value="1440" selected>a day in 60 s</option><option value="720">a day in 2 min</option><option value="240">a day in 6 min</option></select>
+  <button id="scamsOnly" aria-pressed="false">Scams only</button>
+</section>
+
+<section class="legend band" id="legend" aria-label="Payment rails (click to hide or show)"></section>
+
+<p class="note band" id="note">All accounts and payments come from scamsim, a calibrated simulation: no real bank, customer or payment. Names are random pairings from Faker's lists of common US names, describing nobody. Home cities follow where Americans live (US Census Bureau, 2025 metro area populations). Map: US states from us-atlas (Census boundaries). Source: scamsim, seed <span id="seed">-</span>, dev size (10,000 customers).</p>
+
+<script>
+{
+const RAIL_COL=["#3E6C96","#9A6A1C","#7A4FA3","#2B7A62","#1A1612","#5C8A28","#7A6E60","#2F5FB8"];
+const SCAM="#C8361A",MULE="#B0307E",INK="#1A1612",PAPER="#FBF8F1";
+const RAIL_NAME=["Debit card","ACH","Wire","P2P","RTP","FedNow","Check","Credit card"];
+const GROUP_COL={customer:"#3D352C",business:"#9A6A1C",biller:"#5B5246",merchant:"#3E6C96",employer:"#5C8A28",supplier:"#7A4FA3",person_elsewhere:"#A99E8A",government:"#1A1612",scam_account:"#C8361A",mule:"#B0307E"};
+const GROUP_NAME={customer:"Retail customer",business:"Small business",biller:"Biller",merchant:"Shop (card)",employer:"Employer",supplier:"Business elsewhere",person_elsewhere:"Person at another bank",government:"Public payer",scam_account:"Scammer's account (another bank)",mule:"Mule account (opened to receive scam money)"};
+const BAND=["18-29","30-39","40-49","50-59","60-69","70-79","80+"];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money=c=>{const d=c/100;return d>=1e6?"$"+(d/1e6).toFixed(2)+"m":d>=1e4?"$"+Math.round(d/1e3).toLocaleString()+"k":"$"+Math.round(d).toLocaleString()};
+const hhmm=t=>{t=Math.max(0,Math.min(86399,Math.floor(t)));return String(Math.floor(t/3600)).padStart(2,"0")+":"+String(Math.floor(t%3600/60)).padStart(2,"0")};
+const shortCity=n=>String(n).split(/[-,]/)[0];
+let nodes=[],ev=[],metros=[],us=null,X,Y,meta={},W=0,H=0,dpr=1,MX=null,MY=null,nation=null,stateMesh=null,proj=null;
+let t=21600,speed=1440,playing=!matchMedia("(prefers-reduced-motion: reduce)").matches,scamsOnly=false,pinned=-1,hover=-1,last=null;
+const railOn=RAIL_NAME.map(()=>true);
+let cum=null,grid=null,byNode=null,holds=[];
+const base=$("base"),live=$("live"),fig=$("fig"),bctx=base.getContext("2d"),ctx=live.getContext("2d");
+function rnd(seed){let s=seed%2147483647;if(s<=0)s+=2147483646;return()=>(s=s*16807%2147483647)/2147483647}
+function layout(){
+  const r=fig.getBoundingClientRect();W=r.width;H=r.height;dpr=Math.min(2,devicePixelRatio||1);
+  for(const c of [base,live]){c.width=W*dpr;c.height=H*dpr}
+  proj=d3.geoAlbersUsa().fitExtent([[10,10],[W-10,H-10]],nation);
+  MX=new Float32Array(metros.length);MY=new Float32Array(metros.length);
+  const maxPop=Math.max(...metros.map(m=>m[3])),scale=Math.min(W,H*1.6)/1000;
+  const spread=metros.map(m=>Math.max(1.5,30*scale*Math.sqrt(m[3]/maxPop)));
+  metros.forEach((m,i)=>{const p=proj([m[2],m[1]]);MX[i]=p?p[0]:NaN;MY[i]=p?p[1]:NaN});
+  X=new Float32Array(nodes.length);Y=new Float32Array(nodes.length);
+  const rand=rnd(20261129);
+  nodes.forEach((n,i)=>{const m=n.m??0,a=2*Math.PI*rand(),k=n.g==="customer"||n.g==="business"?1:1.35,rr=spread[m]*k*Math.sqrt(rand());
+    X[i]=MX[m]+Math.cos(a)*rr;Y[i]=MY[m]+Math.sin(a)*rr});
+  grid=new Map();nodes.forEach((n,i)=>{if(isNaN(X[i]))return;const key=(X[i]>>3)+","+(Y[i]>>3);if(!grid.has(key))grid.set(key,[]);grid.get(key).push(i)});
+  drawBase(spread);
+}
+function drawBase(spread){
+  bctx.setTransform(dpr,0,0,dpr,0,0);bctx.clearRect(0,0,W,H);
+  const path=d3.geoPath(proj,bctx);
+  bctx.beginPath();path(nation);bctx.fillStyle="#E8E0D0";bctx.fill();
+  bctx.beginPath();path(stateMesh);bctx.strokeStyle="#FBF8F1";bctx.lineWidth=1.1;bctx.stroke();
+  bctx.beginPath();path(nation);bctx.strokeStyle="#CFC5B3";bctx.lineWidth=0.8;bctx.stroke();
+  nodes.forEach((n,i)=>{if(isNaN(X[i]))return;bctx.fillStyle=GROUP_COL[n.g];bctx.globalAlpha=n.g==="customer"?0.45:n.g==="scam_account"||n.g==="mule"?0.9:0.55;const s=n.g==="business"||n.g==="scam_account"||n.g==="mule"?2:1.1;bctx.fillRect(X[i]-s/2,Y[i]-s/2,s,s)});
+  bctx.globalAlpha=1;bctx.font="500 12px 'Inter',sans-serif";bctx.textBaseline="middle";bctx.textAlign="left";
+  const top=metros.map((m,i)=>[m[3],i]).sort((a,b)=>b[0]-a[0]).slice(0,W<520?5:10);
+  for(const [,i] of top){if(isNaN(MX[i]))continue;const x=MX[i]+spread[i]+4,y=MY[i],txt=shortCity(metros[i][0]);
+    bctx.lineWidth=4;bctx.strokeStyle=PAPER;bctx.strokeText(txt,x,y);bctx.fillStyle=INK;bctx.fillText(txt,x,y)}
+  bctx.font="600 13px 'Newsreader',Georgia,serif";bctx.fillStyle=meta.events_source==="simulated"?INK:SCAM;
+  bctx.fillText(meta.events_source==="simulated"?"SIMULATED PAYMENTS":"DEMO PAYMENTS",12,H-14);
+}
+function lower(v){let lo=0,hi=ev.length;while(lo<hi){const m=(lo+hi)>>1;if(ev[m][0]<v)lo=m+1;else hi=m}return lo}
+function prepare(){
+  cum={n:new Float64Array(ev.length+1),c:new Float64Array(ev.length+1),s:new Float64Array(ev.length+1),m:new Float64Array(ev.length+1)};
+  ev.forEach((e,i)=>{cum.n[i+1]=cum.n[i]+1;cum.c[i+1]=cum.c[i]+e[3];cum.s[i+1]=cum.s[i]+(e[5]===1?e[3]:0);cum.m[i+1]=cum.m[i]+(e[5]===2?e[3]:0)});
+  byNode=new Map();ev.forEach((e,i)=>{for(const k of [e[1],e[2]]){if(!byNode.has(k))byNode.set(k,[]);byNode.get(k).push(i)}});
+  ev.forEach(e=>{if(e[5]===1){const out=(byNode.get(e[2])||[]).map(i=>ev[i]).find(f=>f[5]===2&&f[1]===e[2]&&f[0]>=e[0]);if(out)holds.push([e[2],e[0],out[0]])}});
+}
+function curve(i,j,p){const x0=X[i],y0=Y[i],x1=X[j],y1=Y[j],dx=x1-x0,dy=y1-y0,d=Math.hypot(dx,dy);
+  const lift=Math.min(120,d*0.28)+6,qx=(x0+x1)/2-dy/(d||1)*lift*0.3,qy=(y0+y1)/2-lift,u=1-p;
+  return[u*u*x0+2*u*p*qx+p*p*x1,u*u*y0+2*u*p*qy+p*p*y1]}
+function draw(){
+  if(!X)return;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+  const travel=1.6*speed,scamTravel=3*speed,lo=lower(t-scamTravel),hi=lower(t+1);
+  for(const [m,a,b] of holds){if(t>=a&&t<b){const pulse=4+3*Math.sin(t/speed*6);ctx.strokeStyle=MULE;ctx.lineWidth=2;ctx.beginPath();ctx.arc(X[m],Y[m],pulse+4,0,7);ctx.stroke()}}
+  for(let k=lo;k<hi;k++){const e=ev[k],flag=e[5];
+    if(scamsOnly&&flag===0)continue;if(flag===0&&!railOn[e[4]])continue;if(isNaN(X[e[1]])||isNaN(X[e[2]]))continue;
+    const dur=flag?scamTravel:travel,p=(t-e[0])/dur;if(p<0||p>1)continue;
+    const hl=pinned>=0&&(e[1]===pinned||e[2]===pinned),col=flag===1?SCAM:flag===2?MULE:RAIL_COL[e[4]];
+    const big=e[3]>=1e6;
+    if(flag||hl||big){ctx.strokeStyle=col;ctx.globalAlpha=flag||hl?0.55:0.3;ctx.lineWidth=1.2;ctx.beginPath();const q0=Math.max(0,p-0.4);let first=true;for(let q=q0;q<=p+1e-9;q+=0.025){const[x,y]=curve(e[1],e[2],q);first?ctx.moveTo(x,y):ctx.lineTo(x,y);first=false}ctx.stroke();ctx.globalAlpha=1}
+    const[x,y]=curve(e[1],e[2],p),s=flag?3.6:hl?3:1.4+Math.min(2.4,Math.log10(e[3]/100+1)*0.55);
+    ctx.fillStyle=col;ctx.globalAlpha=flag||hl?1:0.85;ctx.beginPath();ctx.arc(x,y,s,0,7);ctx.fill()}
+  ctx.globalAlpha=1;
+  for(const i of [hover,pinned]){if(i>=0){ctx.strokeStyle=INK;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(X[i],Y[i],7,0,7);ctx.stroke()}}
+  $("clock").textContent=hhmm(t);$("time").value=Math.floor(t);
+  $("tCount").textContent=Math.round(cum.n[hi]).toLocaleString();$("tCents").textContent=money(cum.c[hi]);
+  $("tScam").textContent=money(cum.s[hi]);$("tMule").textContent=money(cum.m[hi]);
+}
+function frame(now){if(playing&&last!==null){t+=(now-last)/1000*speed;if(t>=86399){t=86399;setPlaying(false)}}last=now;draw();requestAnimationFrame(frame)}
+function nearest(mx,my){let best=-1,bd=64;const gx=mx>>3,gy=my>>3;
+  for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){for(const i of grid.get((gx+dx)+","+(gy+dy))||[]){const d=(X[i]-mx)**2+(Y[i]-my)**2;if(d<bd){bd=d;best=i}}}return best}
+const city=n=>n.m!==undefined&&metros[n.m]?metros[n.m][0]:"";
+function describe(i){const n=nodes[i];
+  if(n.g==="customer")return`${esc(n.name)} · ${n.age} · ${esc(shortCity(city(n)))}`;
+  if(n.g==="business")return`${esc(n.name)} · ${n.staff} staff · ${esc(shortCity(city(n)))}`;
+  return`${esc(GROUP_NAME[n.g])} · ${esc(shortCity(city(n)))}`}
+function showPanel(i){const p=$("panel");if(i<0){p.innerHTML='<h2>Pick an account</h2><p class="hint">Hover over the map to see whose account a light is; click to follow its day.</p>';return}
+  const n=nodes[i],rows=(byNode.get(i)||[]).map(k=>ev[k]);
+  const yrs=d=>d<365?Math.round(d/30)+" months":(d/365).toFixed(1)+" years";
+  let dl=`<dt>Account</dt><dd>${esc(n.id)}</dd><dt>Home</dt><dd>${esc(city(n))}</dd>`;
+  if(n.g==="customer")dl+=`<dt>Age</dt><dd>${n.age} (${BAND[n.band]})</dd><dt>Banks by</dt><dd>${n.digital?"app or online":"branch or phone"}</dd><dt>Account age</dt><dd>${yrs(n.acct_days)}${n.acct_days<365?" (young)":""}</dd><dt>Usual payment</dt><dd>${money(n.usual)}</dd>`;
+  else if(n.g==="business")dl+=`<dt>Staff</dt><dd>${n.staff}</dd><dt>Account age</dt><dd>${yrs(n.acct_days)}</dd>`;
+  else dl+=`<dt>Where</dt><dd>another bank</dd>`;
+  const list=rows.slice(0,80).map(e=>{const out=e[1]===i,o=nodes[out?e[2]:e[1]],tag=e[5]===1?" · scam":e[5]===2?" · forwarded":"";
+    return`<li><span>${hhmm(e[0])}</span><span>${out?"to":"from"} ${esc(o.name||GROUP_NAME[o.g]||o.id)} <span class="hint">${RAIL_NAME[e[4]]}${tag}</span></span><span class="amt" style="color:${e[5]===1?SCAM:e[5]===2?MULE:"inherit"}">${out?"-":"+"}${money(e[3])}</span></li>`}).join("");
+  p.innerHTML=`<h2>${esc(n.name||GROUP_NAME[n.g])}</h2><span class="hint">${esc(GROUP_NAME[n.g])}</span><dl>${dl}</dl><strong>${rows.length} payment${rows.length===1?"":"s"} today</strong>${rows.length?`<ol>${list}</ol>`:'<p class="hint">No payments today.</p>'}<p><button id="unpin">Clear</button></p>`;
+  $("unpin").onclick=()=>{pinned=-1;showPanel(-1)}}
+function setPlaying(v){playing=v;$("play").textContent=v?"Pause":"Play";$("play").setAttribute("aria-pressed",String(!v))}
+live.addEventListener("pointermove",e=>{if(!grid)return;const r=live.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,i=nearest(mx,my);hover=i;const tip=$("tip");
+  if(i<0){tip.style.display="none";return}tip.innerHTML=describe(i);tip.style.display="block";
+  const tw=tip.offsetWidth;tip.style.left=Math.min(W-tw-6,Math.max(6,mx+12))+"px";tip.style.top=Math.max(6,my-34)+"px"});
+live.addEventListener("pointerleave",()=>{hover=-1;$("tip").style.display="none"});
+live.addEventListener("click",e=>{if(!grid)return;const r=live.getBoundingClientRect(),i=nearest(e.clientX-r.left,e.clientY-r.top);if(i>=0){pinned=i;hover=i;showPanel(i)}});
+$("play").onclick=()=>{if(t>=86399)t=0;setPlaying(!playing)};
+$("time").oninput=e=>{t=+e.target.value};
+$("speed").onchange=e=>{speed=+e.target.value};
+$("scamsOnly").onclick=e=>{scamsOnly=!scamsOnly;e.currentTarget.setAttribute("aria-pressed",String(scamsOnly))};
+function legend(){const counts=RAIL_NAME.map((_,r)=>ev.filter(e=>e[4]===r).length),scams=ev.some(e=>e[5]===1);
+  $("legend").innerHTML=RAIL_NAME.map((n,r)=>counts[r]?`<button class="chip" data-r="${r}" aria-pressed="true"><i style="background:${RAIL_COL[r]}"></i>${n} <span class="hint">${counts[r].toLocaleString()}</span></button>`:"").join("")+
+  `<span class="chip"><i style="background:${SCAM}"></i>Scam payment${scams?` <span class=hint>${ev.filter(e=>e[5]===1).length} today</span>`:" <span class=hint>(none today)</span>"}</span><span class="chip"><i style="background:${MULE}"></i>Mule forwards it <span class=hint>${ev.filter(e=>e[5]===2).length} today</span></span>`;
+  $("legend").querySelectorAll("button").forEach(b=>b.onclick=()=>{const r=+b.dataset.r;railOn[r]=!railOn[r];b.setAttribute("aria-pressed",String(railOn[r]))})}
+async function load(){
+  try{
+    const files=["data/meta.json","data/nodes.json","data/events.json","data/metros.json","data/states-10m.json"];
+    const [m,n,e,mt,map]=await Promise.all(files.map(f=>fetch(f).then(r=>{if(!r.ok)throw new Error(f);return r.json()})));
+    meta=m;nodes=n;ev=e;metros=mt;us=map;$("seed").textContent=String(m.seed);
+    nation=topojson.feature(us,us.objects.nation);stateMesh=topojson.mesh(us,us.objects.states,(a,b)=>a!==b);
+    const sim=m.events_source==="simulated";$("banner").classList.toggle("sim",sim);
+    $("bannerHead").textContent=sim?"SIMULATED DAY":"DEMO, NOT SIMULATED";
+    $("bannerText").textContent=sim?`Accounts and payments both come from the simulator: ${m.note}.`:"The accounts are the real simulated population; the payments are made up so you can see the look.";
+    $("dayLabel").textContent=m.day||"one day";
+    prepare();layout();legend();showPanel(-1);setPlaying(playing);if(!playing)t=14*3600;
+    new ResizeObserver(()=>layout()).observe(fig);requestAnimationFrame(frame);
+  }catch(err){$("panel").innerHTML='<h2>Couldn\'t load the bank</h2><p class="hint">Missing: '+esc(err.message)+'. See site/README.md to build the data files.</p>'}
+}
+load();
+}
+</script>
+</body>
+</html>
