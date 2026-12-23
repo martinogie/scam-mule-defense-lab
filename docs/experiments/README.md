@@ -96,3 +96,20 @@ are unchanged.
 
 - `docs/experiments/phase4_warning_experiment_plan.md`: the FINAL analysis plan and power
   calculation, approved at review stop 1 (17 Dec 2026) and committed before any experiment run.
+
+## Phase 5: mule detection (22 Dec 2026)
+
+Plans committed before fitting: `docs/model_cards/mule_selection_rule.md` (the candidates, their fixed
+settings and the rule) and `phase5_payee_risk_plan.md` (step 7). Results, all from the calibrated
+simulation:
+
+| File | What it holds |
+|---|---|
+| `phase5_step1.json` | the run, the mules and when the bank learns about them |
+| `phase5_features.json` | the daily feature build (rows, time, size) |
+| `phase5_lightgbm.json`, `phase5_graphsage.json` | how each model was trained |
+| `phase5_tune.json` | the review queue on the tune months (15-18) for every candidate |
+| `phase5_frozen.json` | the choice, with the SHA-256 of the model and of the rule |
+| `phase5_test_<seed>.json` | the one-time test (months 19-24), one file per seed |
+| `phase5_payee_risk.json` | step 7: payee mule risk in the scam model, tune months and fresh seed |
+| `phase5_payee_banks.json` | step 7 decision: share of victims' scam dollars paid to accounts at this bank (seed 20261129) |
