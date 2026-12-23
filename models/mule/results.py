@@ -1,9 +1,11 @@
 """Phase 5 step 8: the results report (STOP 3), in plain words, from the saved figures only.
 
     uv run python -m models.mule.results
+    uv run python -m models.mule.results --measure-payee-banks data/sim/full-seed20261129-24m
 
 Reads docs/experiments/phase5_*.json and writes docs/reviews/phase5_results.md. Every number is
-computed from those files; none typed in.
+computed from those files; none typed in. `--measure-payee-banks` first writes
+phase5_payee_banks.json from a full run (needs its truth events, so only the main seed).
 """
 
 from __future__ import annotations
@@ -12,6 +14,10 @@ import argparse
 import json
 from pathlib import Path
 from typing import Any
+
+import pyarrow.compute as pc
+import pyarrow.dataset as ds
+import pyarrow.parquet as pq
 
 from models.mule.review import LOOKALIKES, OTHER
 from models.scam.evaluate import BUDGETS
@@ -203,8 +209,40 @@ def _one(x: float | None) -> str:
     return "?" if x is None else f"{x:.1f}"
 
 
-def recommendation(p: dict[str, Any] | None) -> list[str]:
-    """Plain advice from the primary measure (bank-visible value detection at 0.5%)."""
+def measure_payee_banks(run: Path) -> dict[str, Any]:
+    """Where victims' scam dollars go: to accounts at this bank (which have a mule score) or to
+    accounts elsewhere (which never can). Uses the run's truth to find the scam payments."""
+    scam_ids = (
+        ds.dataset(run / "truth" / "events", format="parquet", partitioning="hive")
+        .to_table(columns=["event_id"], filter=ds.field("source") == "scammers")
+        .column("event_id")
+    )
+    pay = ds.dataset(run / "bank" / "events", format="parquet", partitioning="hive").to_table(
+        columns=["event_type", "counterparty", "amount_cents", "month"],
+        filter=(ds.field("event_id").isin(scam_ids)) & (ds.field("event_type") == 0),
+    )
+    ours = pq.read_table(run / "bank" / "accounts.parquet", columns=["account"])["account"]
+    own = pc.is_in(pay["counterparty"], value_set=ours).to_numpy(zero_copy_only=False)
+    usd = pay["amount_cents"].to_numpy() / 100
+    month = pay["month"].to_numpy()
+    out: dict[str, Any] = {"run": run.name}
+    for name, sel in (
+        ("all_months", month > 0),
+        ("tune_15_18", (month >= 15) & (month <= 18)),
+        ("test_19_24", month >= 19),
+    ):
+        total = float(usd[sel].sum())
+        out[name] = {
+            "scam_payments": int(sel.sum()),
+            "scam_dollars": round(total, 2),
+            "share_dollars_to_this_bank": float(usd[sel & own].sum() / total) if total else 0.0,
+        }
+    return out
+
+
+def recommendation(p: dict[str, Any] | None, banks: dict[str, Any] | None = None) -> list[str]:
+    """The decision on the challenger, with the primary measure (bank-visible value detection at
+    0.5%) behind it."""
     if not p or "tune" not in p:
         return []
 
@@ -219,20 +257,23 @@ def recommendation(p: dict[str, Any] | None) -> list[str]:
         gains.append(gain(p["fresh"]["all_6_months"]))
     pts = ", ".join(f"{100 * g:+.1f}" for g in gains)
     share = p["train"]["rows_with_payee_risk"] / max(p["train"]["rows"], 1)
-    if all(g > 0 for g in gains):
-        advice = "the challenger is ahead on the primary measure everywhere; worth considering."
-    else:
-        advice = (
-            "keep the frozen Phase 3 model. The challenger does not beat it on the primary measure"
-            " (Phase 3's 0.5% budget) on the tune months and on the fresh seed. The Phase 3 model"
-            " already finds almost every reported scam dollar there, and few training rows"
-            f" ({share:.0%}) have a payee mule score at all."
+    elsewhere = ""
+    if banks:
+        a = banks["all_months"]["share_dollars_to_this_bank"]
+        t = banks["test_19_24"]["share_dollars_to_this_bank"]
+        elsewhere = (
+            f" On seed 20261129 only {a:.1%} of victims' scam dollars went to accounts at this bank"
+            f" ({t:.1%} in months 19-24)."
         )
     return [
         f"Change in bank-visible value detection at the 0.5% budget (percentage points; tune"
         f" months, then fresh seed): {pts}.",
         "",
-        f"**Recommendation:** {advice} Going live is Martins' decision.",
+        "**Decision (Martins, 22 December 2026): tested and rejected.** The payee's mule score is"
+        " not added to the scam model; the frozen Phase 3 model stays. Why: it did worse on the"
+        f" fresh seed 20261220 ({100 * gains[-1]:+.1f} points at the 0.5% budget), and most scam"
+        " money goes to accounts at other banks, where the score does not exist."
+        f"{elsewhere} Only {share:.0%} of the training rows had a payee mule score at all.",
     ]
 
 
@@ -244,6 +285,7 @@ def write(folder: Path, out: Path) -> None:
     frozen = load("phase5_frozen.json") or {}
     chosen = frozen.get("chosen", "rules")
     tests = [t for t in (load(f"phase5_test_{s}.json") for s in SEEDS) if t is not None]
+    banks = load("phase5_payee_banks.json")
     step1 = load("phase5_step1.json") or {}
     lines = [
         "# Phase 5 results: finding money mules (STOP 3)",
@@ -272,6 +314,9 @@ def write(folder: Path, out: Path) -> None:
             f" {_span([x[TODAY]['dollars_forwarded_before_freeze'] for x in b], money=True)}"
             " with today's process alone (freeze only when a report or another bank's notice"
             " arrives)."
+            f" The cost: {NAMES.get(chosen, chosen)} wrongly froze"
+            f" {_span([x[chosen]['wrongly_frozen'] for x in b])} honest accounts over the six"
+            f" months (the rules: {_span([x['rules']['wrongly_frozen'] for x in b])})."
         )
     else:
         lines.append("The one-time test has not been run yet.")
@@ -323,13 +368,12 @@ def write(folder: Path, out: Path) -> None:
         "## Step 7: the payee's mule risk as an input to the scam model",
         "",
         *payee_lines(load("phase5_payee_risk.json")),
-        *recommendation(load("phase5_payee_risk.json")),
+        *recommendation(load("phase5_payee_risk.json"), banks),
         "",
         "## What Martins needs to decide",
         "",
-        "1. Sign off Phase 5 (or ask for changes).",
-        "2. Whether the payee-mule-risk challenger goes live in the scam model (step 7 results"
-        " above).",
+        "1. Sign off Phase 5 (or ask for changes). The step 7 challenger is already decided:"
+        " tested and rejected (above).",
     ]
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -338,7 +382,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--experiments", type=Path, default=Path("docs/experiments"))
     parser.add_argument("--out", type=Path, default=Path("docs/reviews/phase5_results.md"))
+    parser.add_argument("--measure-payee-banks", type=Path, metavar="RUN")
     args = parser.parse_args(argv)
+    if args.measure_payee_banks:
+        found = measure_payee_banks(args.measure_payee_banks)
+        target = args.experiments / "phase5_payee_banks.json"
+        target.write_text(json.dumps(found, indent=2) + "\n", encoding="utf-8")
+        print(f"wrote {target}")
     write(args.experiments, args.out)
     print(f"wrote {args.out}")
     return 0

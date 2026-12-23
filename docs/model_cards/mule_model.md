@@ -56,20 +56,26 @@ The choice and the model file's SHA-256 were frozen before the test (`docs/exper
 ## Results
 
 See `docs/reviews/phase5_results.md` (one-time test, months 19-24, three seeds, as ranges; false alarms by
-lookalike type; time to detect). Headline ranges across the three seeds, 10 reviews a day:
+lookalike type; time to detect).
+
+**Headline:** over the six test months, mules got $0.94M to $1.13M out before LightGBM froze them, against
+$2.53M to $2.73M with the rules, **while LightGBM wrongly froze 28 to 37 honest accounts** (the rules: 28 to 30).
+Ranges across the three seeds, 10 reviews a day:
 
 | | Today's process | Rules | LightGBM |
 |---|---|---|---|
 | Dollars forwarded before freeze | $2.97M to $3.25M | $2.53M to $2.73M | $0.94M to $1.13M |
+| Honest accounts wrongly frozen (6 months) | - | 28 to 30 | 28 to 37 |
 | Mules found per review day | - | 0.30 to 0.42 | 1.21 to 1.22 |
 | Median days to detect | 15.9 to 16.3 | 13.5 to 14.3 | 1.0 to 1.1 |
-| Honest accounts wrongly frozen | - | 28 to 30 | 28 to 37 |
 
 ## Feeding the sending side (step 7)
 
 The payee's mule score (from the day before, from monthly refits) was tried as an extra input to the Phase 3
 scam model. It did not beat the frozen model at the 0.5% alert budget (-0.1 points on the tune months, -9.1 on
-the fresh seed), so the recommendation is to keep the frozen model. Details and Martins' go-live decision:
+the fresh seed). **Decision (Martins, 22 December 2026): tested and rejected;** the frozen Phase 3 model stays.
+Why: it did worse on fresh seed 20261220, and most scam money goes to accounts at other banks, where no mule
+score exists (on seed 20261129 only 5.8% of victims' scam dollars went to accounts at this bank). Details:
 `docs/reviews/phase5_results.md`.
 
 ## Monitoring (Phase 8-9)

@@ -112,3 +112,4 @@ simulation:
 | `phase5_frozen.json` | the choice, with the SHA-256 of the model and of the rule |
 | `phase5_test_<seed>.json` | the one-time test (months 19-24), one file per seed |
 | `phase5_payee_risk.json` | step 7: payee mule risk in the scam model, tune months and fresh seed |
+| `phase5_payee_banks.json` | step 7 decision: share of victims' scam dollars paid to accounts at this bank (seed 20261129) |

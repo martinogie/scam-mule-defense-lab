@@ -6,6 +6,9 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pyarrow as pa
+import pyarrow.parquet as pq
+
 from models.mule import results
 from models.mule.review import LOOKALIKES, OTHER
 from models.scam.evaluate import BUDGETS
@@ -63,3 +66,58 @@ def test_results_report(tmp_path: Path) -> None:
     assert "$290,000 to $310,000" in text
     assert "Fresh seed 20261220" in text
     assert "| landlord | 3 | 3 |" in text
+    assert "wrongly froze 2 honest accounts" in text
+    assert "tested and rejected" in text
+    assert "Going live" not in text
+
+
+def test_decision_cites_where_scam_money_goes() -> None:
+    p: dict[str, Any] = {
+        "train": {"rows": 10, "rows_with_payee_risk": 3},
+        "tune": window(),
+        "fresh": {"all_6_months": window()},
+    }
+    share = {"share_dollars_to_this_bank": 0.05}
+    text = "\n".join(results.recommendation(p, {"all_months": share, "test_19_24": share}))
+    assert "only 5.0% of victims' scam dollars" in text
+    assert results.recommendation(None) == []
+
+
+def test_measure_payee_banks(tmp_path: Path) -> None:
+    """Two scam payments, one to an account here ($30) and one elsewhere ($70): 30% here.
+    Genuine payments and non-payment scam events are ignored."""
+    for tree, table in (
+        (
+            "truth",
+            pa.table({"event_id": [1, 2, 3, 4], "source": ["scammers"] * 3 + ["customers"]}),
+        ),
+        (
+            "bank",
+            pa.table(
+                {
+                    "event_id": [1, 2, 3, 4],
+                    "event_type": [0, 0, 1, 0],
+                    "counterparty": [10, 99, 10, 10],
+                    "amount_cents": [3_000, 7_000, 50_000, 90_000],
+                }
+            ),
+        ),
+    ):
+        folder = tmp_path / tree / "events" / "month=19"
+        folder.mkdir(parents=True)
+        pq.write_table(table, folder / "part.parquet")
+    pq.write_table(pa.table({"account": [10, 11]}), tmp_path / "bank" / "accounts.parquet")
+    found = results.measure_payee_banks(tmp_path)
+    assert found["test_19_24"]["scam_payments"] == 2
+    assert found["test_19_24"]["share_dollars_to_this_bank"] == 0.3
+    assert found["tune_15_18"]["share_dollars_to_this_bank"] == 0.0
+    exp = tmp_path / "exp"
+    exp.mkdir()
+    out = tmp_path / "r.md"
+    assert (
+        results.main(
+            ["--experiments", str(exp), "--out", str(out), "--measure-payee-banks", str(tmp_path)]
+        )
+        == 0
+    )
+    assert (exp / "phase5_payee_banks.json").exists()

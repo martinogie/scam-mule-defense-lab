@@ -4,7 +4,7 @@
 
 ## In one paragraph
 
-The committed rule chose **LightGBM** on the tune months (fewest dollars forwarded before the freeze among those finding at least as many mules per review day as the rules). On the one-time test (months 19-24, three seeds), mules forwarded $939,359 to $1,125,474 before their accounts were frozen, against $2,525,237 to $2,730,123 with the rules and $2,965,076 to $3,250,393 with today's process alone (freeze only when a report or another bank's notice arrives).
+The committed rule chose **LightGBM** on the tune months (fewest dollars forwarded before the freeze among those finding at least as many mules per review day as the rules). On the one-time test (months 19-24, three seeds), mules forwarded $939,359 to $1,125,474 before their accounts were frozen, against $2,525,237 to $2,730,123 with the rules and $2,965,076 to $3,250,393 with today's process alone (freeze only when a report or another bank's notice arrives). The cost: LightGBM wrongly froze 28 to 37 honest accounts over the six months (the rules: 28 to 30).
 
 ## Limits (read these first)
 
@@ -99,9 +99,8 @@ Rule SHA-256 at the freeze: `847d34e7a61a4b7155f558d8bf3b4c6514e06122c8e92cc62a6
 
 Change in bank-visible value detection at the 0.5% budget (percentage points; tune months, then fresh seed): -0.1, -9.1.
 
-**Recommendation:** keep the frozen Phase 3 model. The challenger does not beat it on the primary measure (Phase 3's 0.5% budget) on the tune months and on the fresh seed. The Phase 3 model already finds almost every reported scam dollar there, and few training rows (3%) have a payee mule score at all. Going live is Martins' decision.
+**Decision (Martins, 22 December 2026): tested and rejected.** The payee's mule score is not added to the scam model; the frozen Phase 3 model stays. Why: it did worse on the fresh seed 20261220 (-9.1 points at the 0.5% budget), and most scam money goes to accounts at other banks, where the score does not exist. On seed 20261129 only 5.8% of victims' scam dollars went to accounts at this bank (4.9% in months 19-24). Only 3% of the training rows had a payee mule score at all.
 
 ## What Martins needs to decide
 
-1. Sign off Phase 5 (or ask for changes).
-2. Whether the payee-mule-risk challenger goes live in the scam model (step 7 results above).
+1. Sign off Phase 5 (or ask for changes). The step 7 challenger is already decided: tested and rejected (above).
