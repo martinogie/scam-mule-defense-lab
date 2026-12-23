@@ -1,0 +1,81 @@
+{
+  "run": "full-seed20261129-24m",
+  "seed": 20261129,
+  "period": "test",
+  "chosen": "lightgbm",
+  "note": "All figures come from the calibrated simulation (synthetic data).",
+  "results": [
+    {
+      "name": "today's process",
+      "days": [
+        546,
+        730
+      ],
+      "reviewed": 0,
+      "mules_found": 0,
+      "mules_found_per_review_day": 0.0,
+      "wrongly_frozen": 0,
+      "false_alarms": {
+        "landlord": 0,
+        "online seller": 0,
+        "event organiser": 0,
+        "partner sharing a device or phone": 0,
+        "other": 0
+      },
+      "dollars_forwarded_no_freeze": 4724449,
+      "dollars_forwarded_before_freeze": 3215978,
+      "mules_started": 258,
+      "detected_in_period": 225,
+      "detect_days_median": 15.924560185185186,
+      "detect_days_p90": 31.614180555555553
+    },
+    {
+      "name": "rules",
+      "days": [
+        546,
+        730
+      ],
+      "reviewed": 1840,
+      "mules_found": 69,
+      "mules_found_per_review_day": 0.375,
+      "wrongly_frozen": 28,
+      "false_alarms": {
+        "landlord": 3,
+        "online seller": 16,
+        "event organiser": 198,
+        "partner sharing a device or phone": 0,
+        "other": 1519
+      },
+      "dollars_forwarded_no_freeze": 4724449,
+      "dollars_forwarded_before_freeze": 2730123,
+      "mules_started": 258,
+      "detected_in_period": 232,
+      "detect_days_median": 13.758564814814815,
+      "detect_days_p90": 29.30274189814815
+    },
+    {
+      "name": "lightgbm",
+      "days": [
+        546,
+        730
+      ],
+      "reviewed": 1840,
+      "mules_found": 222,
+      "mules_found_per_review_day": 1.207,
+      "wrongly_frozen": 37,
+      "false_alarms": {
+        "landlord": 6,
+        "online seller": 196,
+        "event organiser": 20,
+        "partner sharing a device or phone": 14,
+        "other": 1313
+      },
+      "dollars_forwarded_no_freeze": 4724449,
+      "dollars_forwarded_before_freeze": 1125474,
+      "mules_started": 258,
+      "detected_in_period": 251,
+      "detect_days_median": 1.0734143518518517,
+      "detect_days_p90": 15.924560185185186
+    }
+  ]
+}

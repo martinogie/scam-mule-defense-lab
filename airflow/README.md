@@ -17,7 +17,7 @@ Every task is safe to re-run. Same pattern as Bank Health and CECL (dev stack on
 **Image:** `apache/airflow:3.3.2-python3.12` with the project's libraries in their own virtualenv
 (`PROJECT_PYTHON`), pinned by `uv.lock`. Refresh the list after changing dependencies:
 
-    uv export --no-dev --no-emit-project --no-hashes -o airflow/requirements-project.txt
+    uv export --no-default-groups --no-emit-project --no-hashes -o airflow/requirements-project.txt
 
 **DAGs** (paused when first loaded):
 - `scam_mule_dev_weekly`: Sunday 05:00 Chicago. Calibration targets, a one-month dev simulation

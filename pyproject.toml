@@ -39,6 +39,9 @@ dependencies = [
     # Causal forest for the warning uplift model (Phase 4 step 7, approved 19 Dec 2026). Pinned:
     # uplift estimates must not shift with a library update.
     "econml==0.17.1",
+    # Payment-network communities for mule detection (Phase 5, approved 22 Dec 2026): fast
+    # community finding on graphs of hundreds of thousands of accounts.
+    "python-igraph>=0.11",
 ]
 
 [dependency-groups]
@@ -52,6 +55,20 @@ dev = [
     "types-openpyxl>=3.1.5.20261122",
     "types-pyyaml>=6.0.12.20261113",
 ]
+# GraphSAGE, the mule model's graph challenger (Phase 5, approved 22 Dec 2026). CPU-only wheels:
+# the PC has no graphics card. A separate group so the Airflow image doesn't carry it.
+graph = ["torch>=2.5"]
+
+[tool.uv]
+default-groups = ["dev", "graph"]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
 
 [build-system]
 requires = ["hatchling"]
@@ -115,7 +132,7 @@ packages = ["common", "scamsim", "intel", "features", "models", "serving", "stre
 
 [[tool.mypy.overrides]]
 # scikit-learn ships without type information; check our code, not its internals.
-module = ["sklearn", "sklearn.*", "joblib", "pyarrow", "pyarrow.*", "lightgbm", "lightgbm.*", "shap", "shap.*", "econml", "econml.*", "airflow", "airflow.*"]
+module = ["sklearn", "sklearn.*", "joblib", "pyarrow", "pyarrow.*", "lightgbm", "lightgbm.*", "shap", "shap.*", "econml", "econml.*", "igraph", "igraph.*", "scipy", "scipy.*", "airflow", "airflow.*"]
 ignore_missing_imports = true
 
 # --- pytest and coverage ----------------------------------------------------------------------

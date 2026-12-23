@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -10,21 +9,13 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-import scamsim.agents  # noqa: F401 - registers the built-in plug-ins
+from models.mule.tests.small import SMALL
 from models.mule.timeline import RunInfo, age_band_giveaway, analyse, main, mule_forwards
-from scamsim.config import load_config
-from scamsim.engine import Simulation
-from scamsim.output import ParquetSink
-
-SMALL = replace(load_config("dev"), customers=3_000, businesses=150, months=2)
 
 
 @pytest.fixture(scope="module")
-def run(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    folder = tmp_path_factory.mktemp("run") / "small"
-    sim = Simulation(SMALL)
-    sim.run(ParquetSink(sim, folder))
-    return folder
+def run(small_run: Path) -> Path:
+    return small_run
 
 
 def test_run_info_reads_the_manifest(run: Path) -> None:

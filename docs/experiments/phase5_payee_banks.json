@@ -1,0 +1,18 @@
+{
+  "run": "full-seed20261129-24m",
+  "all_months": {
+    "scam_payments": 15484,
+    "scam_dollars": 130531032.8,
+    "share_dollars_to_this_bank": 0.058213120872510245
+  },
+  "tune_15_18": {
+    "scam_payments": 2810,
+    "scam_dollars": 24502264.88,
+    "share_dollars_to_this_bank": 0.07663297859181416
+  },
+  "test_19_24": {
+    "scam_payments": 3749,
+    "scam_dollars": 32974824.06,
+    "share_dollars_to_this_bank": 0.048518684651323044
+  }
+}
