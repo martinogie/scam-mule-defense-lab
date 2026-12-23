@@ -3,10 +3,11 @@
 Stopping scam payments before the money leaves, finding the accounts that receive it, and
 screening names against sanctions lists, on instant payments.
 
-> **Status: Phase 1 signed off; Phase 2 (scamsim, the simulated bank) in progress.**
-> Built so far: the day-by-day engine with plug-in agents, a population of 210,000 customers and
-> small businesses (Census ages and home cities), and their everyday payments on every rail, tuned
-> to the Federal Reserve's payment figures. Scams and mules come next.
+> **Status: Phases 1-5 signed off; Phase 6 (real-time path) built and awaiting review.**
+> Built so far: real public data and calibration targets (Phase 1), the simulated bank `scamsim`
+> (Phase 2), the scam model (Phase 3), the warning experiment, uplift and cost policy (Phase 4), mule
+> detection (Phase 5), and the live path: Kafka event stream, Redis live features and a FastAPI
+> scoring service (Phase 6). All model results come from the calibrated simulation.
 
 ## What it is
 
@@ -84,6 +85,9 @@ docker compose -f docker-compose.yaml -f docker-compose.dev.yaml up -d --wait
 docker compose -f docker-compose.yaml -f docker-compose.dev.yaml ps   # all three "(healthy)"
 ```
 
+The real-time path (stream processor and scoring service) starts only on purpose, with
+`--profile realtime`; see [docs/runbooks/realtime.md](docs/runbooks/realtime.md).
+
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the dev / prod set-up and how changes get merged.
 
 ## Design decisions
@@ -95,6 +99,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the dev / prod set-up and how changes
 - [ADR 0005: CFPB stories come from the frozen Narratives Archive](docs/adr/0005-cfpb-stories-from-the-narratives-archive.md)
 - [ADR 0006: Scope boundary with the AML Transaction Monitoring Lab](docs/adr/0006-scope-boundary-with-the-aml-lab.md)
 - [ADR 0007: scamsim engine: bulk customers, individual rare agents, plug-ins](docs/adr/0007-scamsim-engine-bulk-customers-and-plug-in-agents.md)
+- [ADR 0008: Real-time path: one Kafka partition, Redis live features, one scoring code](docs/adr/0008-real-time-path.md)
 
 ## Licence and credits
 
