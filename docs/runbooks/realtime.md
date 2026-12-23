@@ -123,7 +123,60 @@ done
 - Locust and the service share the PC's 2 cores, so the result is a conservative figure.
 - Copy the summaries to `docs/experiments/phase6_load_<shape>.json` if they replace the recorded ones.
 
-## 7. Health and alerts
+## 7. The live map (local draft; publishing is Phase 10 and Martins' decision)
+
+The map page (`site/map/`) can follow the stream live: every payment the replay sends, with the
+live model's decision, a few seconds after it happens. The page never talks to Kafka or Redis.
+They have no idea of a visitor, so a page that could read them would carry their password and anyone
+could copy it. Instead a small **feed** service (`mapfeed`, `streaming/mapfeed.py`) reads the two
+topics inside the project's network and sends the page only what it draws: time, payer and payee
+(as positions on the map, never account numbers), amount, rail, scam or mule flag, and the
+action. It is read-only, has no Redis password, and is published on 127.0.0.1 only.
+
+"Live" means the replay sends the run's later months at a chosen speed (60 = one simulated hour
+per real minute; a day takes 24 minutes) and the processor scores each payment as it arrives. The
+payments were made by the simulator earlier; the scoring is live.
+
+**Once per run** (about 2 minutes; the simulator's setup only, on the PC):
+
+```bash
+uv run python -m streaming.mapfeed nodes data/sim/full-seed20261129-24m --on-pc
+uv run python -m streaming.mapfeed day data/sim/full-seed20261129-24m \
+  --decisions data/stream/full-m01-03/decisions   # the recorded day shown when the feed is off
+```
+
+`nodes` writes the map's points to `site/map/data/` (865,278 at full size) and two private lookups
+to `data/stream/map/` (account number -> map point; which payments were scams or mule forwards,
+from the run's truth tree, which the map has always shown and no model reads). Both folders are
+git-ignored. `site/map/data/states-10m.json` is the public us-atlas outline, downloaded once.
+
+**Start** (Redis db 2 must hold the months 1-3 features: section 4; run the load test first, because
+this carries db 2 on past month 3):
+
+```bash
+uv run python -m streaming.kafka replay data/sim/full-seed20261129-24m --tag full-live \
+  --months 4-24 --speed 60 > data/stream/live-replay.log 2>&1 &
+# the first time only: --new-topic carries the features on onto the new topic, from its start
+$DC run -d --name scam-mule-dev-live --no-deps stream \
+  python -m streaming.processor run --tag full-live --db 2 --new-topic
+STREAM_TAG=full-live $DC --profile live up -d --wait --no-deps mapfeed
+uv run python -m http.server 8765 --bind 127.0.0.1 --directory site
+```
+
+Open http://127.0.0.1:8765/map/. The banner says LIVE; `?day` shows the recorded day instead,
+and if the feed is not running the page falls back to the recorded day by itself and says so.
+`curl -s http://127.0.0.1:18100/health` shows the feed's newest simulated second, payments seen,
+decisions joined and viewers. After a restart, run the processor without `--new-topic`; it refuses
+to switch topics without it, so the features are never carried on by accident.
+
+**Limits:** Redis grows with the customer-payee pairs it remembers (358 MB after months 1-3): the
+80% alert (section 8) fires after several more simulated months on the PC's 1,280 MB cap. Then
+stop and rebuild from month 1. The events topic keeps at most 3 GB (about two real days at speed 60).
+
+**Stop:** `$DC stop mapfeed`, `docker stop scam-mule-dev-live`, then stop the replay (`kill %1` in
+the same shell, or close it).
+
+## 8. Health and alerts
 
 `GET /health` returns `ok` or `degraded` with: the run, events applied, the stream position, Redis
 memory used and its cap, the model version and any alert. It returns HTTP 503 if Redis is down.
@@ -136,7 +189,7 @@ memory used and its cap, the model version and any alert. It returns HTTP 503 if
 | `422` from `/score` | The payment is on a rail the bank does not act on, or the payer is not a customer | Expected for those payments. |
 | Stream container "unhealthy" | No heartbeat for 5 minutes | Look at `$DC logs stream`. |
 
-## 8. Stop
+## 9. Stop
 
 ```bash
 $DC stop stream scoring

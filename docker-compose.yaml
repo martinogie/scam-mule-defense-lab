@@ -229,6 +229,42 @@ services:
       retries: 3
       start_period: 60s
 
+  mapfeed:
+    # The live map's feed (streaming/mapfeed.py): reads the event and decision topics and pushes
+    # what the map draws to the page, one way (Server-Sent Events). No Redis password, nothing it
+    # can write; the page never talks to Kafka or Redis. Its own profile, started on purpose:
+    #   STREAM_TAG=full-live docker compose --profile live up -d mapfeed
+    # Published on this machine only. Facing the internet is Phase 10's decision (Martins').
+    image: scam-mule-realtime:0.6.0
+    build: { context: ., dockerfile: serving/Dockerfile }
+    profiles: [live]
+    <<: *shared
+    command: ["uvicorn", "--factory", "streaming.mapfeed:make_app", "--host", "0.0.0.0", "--port", "8100", "--no-access-log"]
+    environment:
+      KAFKA_BOOTSTRAP: kafka:9092
+      SCAM_ENV: ${SCAM_ENV:-prod}
+      MAP_TAG: ${STREAM_TAG:-demo}
+      MAP_ORIGINS: ${MAP_ORIGINS:-http://127.0.0.1:8765,http://localhost:8765}
+    ports:
+      - "127.0.0.1:18100:8100"
+    volumes:
+      - ./data/stream/map:/app/data/stream/map:ro
+    depends_on:
+      kafka: { condition: service_healthy }
+    mem_limit: 256m
+    memswap_limit: 256m
+    cpus: 0.5
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8100/health', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
   loadtest:
     # Locust, the load test (docs/runbooks/realtime.md). Calls the service over the project's
     # own network, like a payment system inside the bank. Its own image and profile: never part

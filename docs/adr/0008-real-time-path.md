@@ -124,6 +124,13 @@ work in parallel and each customer's events stay in order inside their partition
 - Locust (the load test tool) is its own dependency group and its own container
   (`scam-mule-load`), never in the service image. It calls the service over the project network,
   and each simulated caller keeps its own slot in the second, so payments arrive spread out.
+- **The live map reads a feed, never the stores** (added 23 Dec 2026). The map page can follow
+  the stream live, but browsers never connect to Kafka or Redis: those have no idea of a visitor,
+  so a page that could read them would have to carry their password. A small read-only service
+  (`streaming/mapfeed.py`) joins each payment with its decision inside the project network and
+  pushes only map positions, amount, rail, flag and action to the page (Server-Sent Events, one
+  way). It holds no Redis password and is published on 127.0.0.1 only; whether it ever faces the
+  internet is a Phase 10 decision.
 
 ## Conclusion
 
