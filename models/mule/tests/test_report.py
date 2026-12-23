@@ -1,4 +1,4 @@
-"""Phase 5 Stop 2 report and the committed selection rule."""
+"""Phase 5 tune report and the committed selection rule."""
 
 from __future__ import annotations
 
@@ -73,3 +73,20 @@ def test_report_is_written(tmp_path: Path) -> None:
     assert "calibrated simulation" in text
     assert "**lightgbm**" in text
     assert "$300,000" in text
+    assert "GraphSAGE has not been trained" in text
+    sage = {
+        "settings": {"layers": 2, "hidden": 32, "epochs": 8},
+        "snapshots_trained_on": 40,
+        "rows_trained_on": 800_000,
+        "positive_rows": 900,
+        "train_seconds": 1200,
+        "loss_by_epoch": [0.05, 0.04],
+        "edge_inputs": ["log_payments", "money_in"],
+    }
+    tune["results"].append(result("graphsage", 290_000, 3))
+    (tmp_path / "phase5_tune.json").write_text(json.dumps(tune), encoding="utf-8")
+    (tmp_path / "phase5_graphsage.json").write_text(json.dumps(sage), encoding="utf-8")
+    assert main(["--experiments", str(tmp_path), "--out", str(out)]) == 0
+    text = out.read_text(encoding="utf-8")
+    assert "40 weekly snapshots" in text
+    assert "graphsage was lowest, but lightgbm is within 5%" in text

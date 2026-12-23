@@ -199,6 +199,7 @@ class FeatureBuilder:
     community: dict[int, int] = field(default_factory=dict)  # account row -> community id
     community_day: int = -1
     next_day: int = 0
+    last: dict[str, Any] = field(default_factory=dict)  # day d's full working, for `snapshot`
 
     # ---- reading one day ------------------------------------------------------------------
     def add_day(self, day: int, events: pa.Table) -> None:
@@ -294,6 +295,7 @@ class FeatureBuilder:
         )
         self._identity_features(f, cat30, known, d, n)
         self._network_features(f, cat30, known, d, n)
+        self.last.update(day=d, f=f, cat=cat30, cand=cand)
         out: dict[str, np.ndarray] = {
             "day": np.full(len(rows), d, dtype=np.int64),
             "account": self.accounts.account[rows],
@@ -349,6 +351,7 @@ class FeatureBuilder:
         g.eliminate_zeros()
         degree = np.asarray(g.sum(axis=1)).ravel()
         hub = degree > HUB_DEGREE
+        self.last.update(b=b, hub=hub, outsiders=outsiders)
         k = np.zeros(size)
         k[:n] = known
         f["km_1hop_30"] = np.asarray(g @ k).ravel()[:n]
@@ -377,6 +380,70 @@ class FeatureBuilder:
         f["comm_size"] = np.where(has, members[np.maximum(comm, 0)], 0.0)
         f["comm_known_share"] = np.where(has, _share(km, members)[np.maximum(comm, 0)], 0.0)
         f["comm_young_share"] = np.where(has, _share(yg, members)[np.maximum(comm, 0)], 0.0)
+
+    # ---- the weekly graph snapshot for GraphSAGE ----------------------------------------------
+    def snapshot(self) -> dict[str, np.ndarray]:
+        """The 30-day payment network as it stood at the start of the last `features` day:
+        every link between nodes that are not busy hubs, with how many payments, how many
+        dollars, the link's age in days (since its first payment in the 30 days, so at most 30),
+        whether it was a brand-new link (first payment ever, money in), and which way money went.
+        Nodes are the bank's own accounts (with all their features that day) and outsiders (no
+        features, only a flag). Only what `features(d)` already used: nothing from day d on."""
+        w = self.last
+        d, f, cat, cand = w["day"], w["f"], w["cat"], w["cand"]
+        b, hub, outsiders = w["b"], w["hub"], w["outsiders"]
+        n = len(self.accounts)
+        a = np.concatenate([cat.in_to, cat.out_from])
+        inbound = np.concatenate([np.ones(len(cat.in_to), bool), np.zeros(len(cat.out_from), bool)])
+        ts = np.concatenate([cat.in_ts, cat.out_ts])
+        cents = np.concatenate([cat.in_cents, cat.out_cents]).astype(np.float64)
+        new = np.concatenate([cat.in_new, np.zeros(len(cat.out_from), bool)])
+        keep = ~hub[a] & ~hub[b] & (a != b)
+        a, b, inbound, ts, cents, new = (
+            a[keep],
+            b[keep],
+            inbound[keep],
+            ts[keep],
+            cents[keep],
+            new[keep],
+        )
+        _, first, inv = np.unique(
+            _pair_keys(a, b * 2 + inbound), return_index=True, return_inverse=True
+        )
+        count = np.bincount(inv).astype(np.float64)
+        usd = np.bincount(inv, weights=cents) / 100
+        first_ts = np.full(len(first), np.iinfo(np.int64).max, dtype=np.int64)
+        np.minimum.at(first_ts, inv, ts)
+        new_any = np.bincount(inv, weights=new.astype(np.float64)) > 0
+        ea, eb, ein = a[first], b[first], inbound[first]
+        nodes = np.unique(np.concatenate([ea, eb, np.flatnonzero(cand)]))
+        ours = nodes < n
+        x = np.zeros((len(nodes), len(FEATURES)), dtype=np.float32)
+        for j, name in enumerate(FEATURES):
+            x[ours, j] = f[name][nodes[ours]]
+        raw = np.concatenate([self.accounts.account, outsiders])[nodes]
+        age = np.minimum(d - first_ts // DAY, LONG).astype(np.float32)
+        edge = np.column_stack([np.log1p(count), np.log1p(usd), age / LONG, new_any, ein])
+        return {
+            "day": np.array([d], dtype=np.int64),
+            "node_account": raw.astype(np.int64),
+            "node_ours": ours,
+            "x": x,
+            "src": np.searchsorted(nodes, ea).astype(np.int32),
+            "dst": np.searchsorted(nodes, eb).astype(np.int32),
+            "edge": edge.astype(np.float32),
+        }
+
+
+def is_snapshot_day(d: int, first_day: int) -> bool:
+    """Snapshots are taken once a week, on the days communities are refreshed."""
+    return d >= first_day and (d - first_day) % COMMUNITY_EVERY == 0
+
+
+def write_snapshot(builder: FeatureBuilder, folder: Path) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    snap = builder.snapshot()
+    np.savez_compressed(folder / f"day={int(snap['day'][0]):04d}.npz", **snap)  # type: ignore[arg-type]
 
 
 class _Concat:
@@ -516,8 +583,10 @@ def build(
     first_day: int = WARM_UP_DAYS,
     last_day: int | None = None,
     log: bool = True,
+    snapshots: Path | None = None,
 ) -> dict[str, Any]:
-    """Write one Parquet file per simulated month of candidate rows into `out`."""
+    """Write one Parquet file per simulated month of candidate rows into `out` (and the weekly
+    graph snapshots into `snapshots`, if given)."""
     accounts = Accounts.load(run / "bank" / "accounts.parquet")
     known = KnownMules.load(run / "bank" / "known_mules.parquet", accounts)
     builder = FeatureBuilder(accounts, known)
@@ -544,6 +613,8 @@ def build(
             table = pa.table(builder.features(d))
             rows_total += table.num_rows
             pending.append(table)
+            if snapshots is not None and is_snapshot_day(d, first_day):
+                write_snapshot(builder, snapshots)
         builder.add_day(d, pq.read_table(path, columns=EVENT_COLUMNS))
         if log and d % 30 == 0:
             print(f"day {d}: {rows_total:,} rows, {time.time() - start:.0f} s", flush=True)
@@ -561,14 +632,50 @@ def build(
     return summary
 
 
+def build_snapshots(
+    run: Path, out: Path, *, first_day: int = WARM_UP_DAYS, last_day: int | None = None
+) -> int:
+    """Only the weekly snapshots (for a run whose features were built before snapshots existed).
+    Features are worked out on snapshot days only; they match the full build's, because the
+    communities are refreshed on the same days."""
+    accounts = Accounts.load(run / "bank" / "accounts.parquet")
+    builder = FeatureBuilder(
+        accounts, KnownMules.load(run / "bank" / "known_mules.parquet", accounts)
+    )
+    files = day_files(run)
+    last = len(files) if last_day is None else min(last_day, len(files))
+    written = 0
+    for d, path in enumerate(files[:last]):
+        if is_snapshot_day(d, first_day):
+            builder.features(d)
+            write_snapshot(builder, out)
+            written += 1
+        builder.add_day(d, pq.read_table(path, columns=EVENT_COLUMNS))
+    return written
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--run", type=Path, default=Path("data/sim/full-seed20261129-24m"))
     parser.add_argument("--out", type=Path, default=None)
     parser.add_argument("--days", type=int, default=None, help="stop early (timing runs)")
+    parser.add_argument("--first-day", type=int, default=WARM_UP_DAYS, help="first row day")
+    parser.add_argument("--snapshots", action="store_true", help="also write graph snapshots")
+    parser.add_argument("--snapshots-only", action="store_true", help="only graph snapshots")
     args = parser.parse_args(argv)
     out = args.out or Path("data/features") / f"mule-{args.run.name}"
-    s = build(args.run, out, last_day=args.days)
+    snaps = out.parent / f"{out.name}-snapshots"
+    if args.snapshots_only:
+        k = build_snapshots(args.run, snaps, first_day=args.first_day, last_day=args.days)
+        print(f"{k} snapshots -> {snaps}")
+        return 0
+    s = build(
+        args.run,
+        out,
+        first_day=args.first_day,
+        last_day=args.days,
+        snapshots=snaps if args.snapshots else None,
+    )
     print(f"{s['rows']:,} rows in {s['seconds']} s, {s['bytes'] / 1e6:.0f} MB -> {out}")
     return 0
 
