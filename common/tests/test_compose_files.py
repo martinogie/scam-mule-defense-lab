@@ -123,3 +123,12 @@ def test_secrets_are_required_not_defaulted() -> None:
     text = PROD_FILE.read_text(encoding="utf-8")
     assert "${POSTGRES_PASSWORD:?" in text
     assert "${REDIS_PASSWORD:?" in text
+
+
+def test_redis_refuses_writes_instead_of_forgetting() -> None:
+    """Redis holds the live features. If it silently dropped keys when full, customers' history
+    would vanish and scores would be wrong with no error (ADR 0008), so it must refuse instead."""
+    command = " ".join(SERVICES["redis"]["command"])
+    assert "--maxmemory-policy noeviction" in command
+    assert "lru" not in command
+    assert "lfu" not in command
