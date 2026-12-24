@@ -14,7 +14,10 @@ policy. **Every one of those payments got exactly the features, score and action
 training code gives** (25 features identical to the last digit, inside the Linux service image). The scoring service (FastAPI) then answered **50 payments a second for 10
 minutes with a caller-side p99 of 40.8 ms** (target: under 100 ms; 30,000 requests, no failures),
 returning score, action, top-3 reasons and model version every time. Its ceiling on this PC is about
-95 payments a second; beyond that, requests queue.
+95 payments a second; beyond that, requests queue. **The official load test on the PC did not pass
+in three attempts** (target p99 311, 529 and 660 ms): each time the service's own p99 stayed under
+50 ms, but the 2-core PC kept freezing briefly for Windows' own work. The official pass/fail test
+moves to the Oracle VM in Phase 10 (Martins, 24 Dec 2026).
 
 ## Limits (read these first)
 
@@ -22,9 +25,9 @@ returning score, action, top-3 reasons and model version every time. Its ceiling
   events a day at full size), not a real bank's peaks.
 - **One PC.** Locust (the load generator) and the service shared 2 cores; the VM and a real server
   would differ. The figures are a conservative single-machine measurement, not a capacity plan.
-- **Not the official run.** Martins planned to run the official load test himself from the
-  runbook; this report records my run, labelled as such. The pass/fail rule was fixed before it
-  (Martins, 23 Dec 2026).
+- **The 40.8 ms pass is not the official run.** It was my run, overnight on an idle PC. The
+  official run from the runbook failed three times on the PC (see "The official load test on the
+  PC"), so the official pass/fail test moves to the VM in Phase 10. The pass rule is unchanged.
 - **The first load test failed**, for reasons found and fixed below. The passing run is the
   third 10-minute target run (with shorter diagnostic runs in between); the fixes changed how requests are handled and how the
   test sends them, not the model, the features or the pass rule.
@@ -40,7 +43,7 @@ returning score, action, top-3 reasons and model version every time. Its ceiling
 
 | Test (roadmap) | Result |
 |---|---|
-| p99 under 100 ms at the target rate | **Yes.** 50 a second for 10 minutes: caller-side p50 11.2 ms, p95 26.5 ms, **p99 40.8 ms**, max 213 ms; 30,000 requests, 0 failures. |
+| p99 under 100 ms at the target rate | **Shown, not yet officially.** My overnight run on an idle PC: 50 a second for 10 minutes, caller-side p50 11.2 ms, p95 26.5 ms, **p99 40.8 ms**, max 213 ms; 30,000 requests, 0 failures. The three official attempts on the PC failed (p99 311 / 529 / 660 ms) because of Windows' background work on 2 cores; the service's own p99 stayed at 44-47 ms. **The official test moves to the Oracle VM in Phase 10** (Martins, 24 Dec 2026). |
 | Model version and reasons in every response | **Yes.** Every response carries `model_version` and the top three reasons; the service tests check both, and every one of 9,820 payments the processor also sent to the service got the same features, score, action and version. |
 | Live features equal the offline ones (Phase 6 plan) | **Yes, exactly.** Full size, months 1-3: 4,846,731 payments, 0 differences in features, scores or actions. Dev run: the same, plus the whole-table training code within its 1e-6 tolerance. |
 
@@ -183,12 +186,50 @@ spread over the second) from the same container at the same rate measured 8-10 m
 Locust's original set-up still measured about 200 ms against the same service: that is how causes 3
 and 4 were told apart from the service.
 
+## The official load test on the PC (three attempts, none passed)
+
+Martins' official run used the same commands, files and pass rule as above (runbook section 6), with
+the full-size live features rebuilt in Redis db 2 first (30,844,421 events, 61 minutes). It was tried
+three times on 23-24 December 2026. No request failed in any attempt. All files:
+[`docs/experiments/phase6_load_official_attempts.json`](../experiments/phase6_load_official_attempts.json).
+
+| | Attempt 1 | Attempt 2 | Attempt 3 |
+|---|---|---|---|
+| When (Chicago) | 23 Dec 09:21 | 23 Dec 14:18 | 23 Dec 23:37 |
+| What else was running | Windows File History backup (about a third of the CPU), VS Code | VS Code drawing its window (about half of one core) | Nothing of ours: VS Code closed, run from Git Bash. Windows installed a Defender update during the target run |
+| **Target 50/s, 10 min: caller p99** | **310.7 ms (fail)** | **529.4 ms (fail)** | **659.6 ms (fail)** |
+| Target: p50 / p95 | 21.0 / 177.5 ms | 14.5 / 100.5 ms | 9.7 / 38.3 ms |
+| Target: service's own p99 | 46.5 ms | 44.2 ms | 47.0 ms |
+| Step-up: 50/s stage p99 | 1,011 ms | 99.3 ms | **38.5 ms** |
+| Step-up: highest rate reached | 61/s | 87/s | 100/s |
+| Burst: rate reached when asked for 200/s | 59/s | 89/s | 95/s |
+
+**What this shows.**
+
+- **The service was never the slow part.** Its own p99 was 44-47 ms in every attempt. The rest of
+  each slow request was spent waiting for a free CPU core, before the service saw it.
+- **Background work on 2 cores is enough to fail the test.** Taking work off the PC helped step by
+  step: by attempt 3 the step-up's 50-a-second stage passed easily (38.5 ms) and the ceiling was
+  back to about 100 a second, as in the overnight run.
+- **Attempt 3 failed on a few short freezes, not on speed.** 95% of requests took under 38 ms, but a
+  handful of pauses of about a second each (max 1.7 s) held up everything sent during them. At 50
+  a second, a few such pauses put more than 1% of requests over 100 ms. Windows logged a Defender
+  definition update (23:45) and Windows Update and licensing service events (23:36-23:45) during the
+  run. The run did not record each request's time, so the freezes cannot be matched to those events
+  one by one.
+- **So a pass on this PC depends on Windows doing nothing for 10 minutes**, as it happened to
+  overnight. That is luck, not evidence.
+
+**Decision (Martins, 24 Dec 2026):** record all three attempts here and **run the official pass/fail
+test on the Oracle VM (4 cores) in Phase 10**, when the demo service goes there. That run must keep
+to the VM's memory budget and quiet windows (ADR 0004; Bank Health comes first).
+
 ## What Martins needs to do
 
 - Review and merge the Phase 6 PRs in order (after PR #63, which brings Phase 5 steps 2-8 into
   `main`).
-- Run the official load test from the runbook (section 6), ideally with other programs closed;
-  rebuild the full-size Redis database first if Redis has restarted (runbook).
+- ~~Run the official load test on the PC~~: done 23-24 Dec 2026, three attempts, none passed (see
+  above); the official test moves to the Oracle VM in Phase 10.
 - Write the conclusion of ADR 0008.
 - Decide later (not needed for sign-off): whether the VM demo stays at dev size (Redis 384 MB),
   and whether the service should be made cheaper per request before Phase 10's public demo.
