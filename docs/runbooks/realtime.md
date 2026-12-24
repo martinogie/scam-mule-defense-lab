@@ -87,11 +87,19 @@ the HTTP sample all matched. Result: `docs/experiments/phase6_parity_<tag>.json`
 months 1-3, leave out `--whole-table` (it holds every event in memory) and stop Kafka first
 (`$DC stop kafka`) to free memory.
 
-## 6. The load test (Martins runs the official one)
+## 6. The load test (official run: on the VM in Phase 10)
 
 The service must answer **50 scored payments a second for 10 minutes with p99 under 100 ms**, measured
 by the caller. Only the scoring service, Redis and the load generator run; stop the processor and Kafka,
 and close other programs (VS Code, browsers).
+
+**On the PC this is a development check, not the official test.** Three official attempts on the PC
+(23-24 Dec 2026) failed because the 2-core PC freezes briefly for Windows' own work (backups, Defender
+updates, Windows Update), even with VS Code closed; the service's own p99 stayed under 50 ms
+([results](../reviews/phase6_results.md#the-official-load-test-on-the-pc-three-attempts-none-passed)).
+Martins decided (24 Dec 2026) that the official pass/fail test runs on the Oracle VM in Phase 10,
+inside the VM's memory budget and outside the quiet windows (ADR 0004). On the PC, check first that
+File History is off and the CPU is idle (Task Manager), and run it from Git Bash with VS Code closed.
 
 Redis keeps nothing on disk, so after a restart of Redis (or the PC) the full-size live features
 must be rebuilt first: steps 2-4 above with `--tag full-m01-03 --db 2` (replay months 1-3 about 12
