@@ -121,6 +121,10 @@ work in parallel and each customer's events stay in order inside their partition
   requests one after another instead of a pool of threads fighting over Python's lock. At 50
   payments a second for 10 minutes the caller-side p99 was 40.8 ms; the PC's ceiling is about 95
   a second (about 20 ms of CPU per request, a quarter of it the reasons).
+- **The official load test runs on the VM** (added 24 Dec 2026). Three official attempts on the
+  2-core PC failed (caller p99 311-660 ms) while the service's own p99 stayed at 44-47 ms: brief
+  freezes for Windows' own work were enough. Martins decided the official pass/fail test runs on the
+  Oracle VM in Phase 10; the PC runs stay development checks.
 - Locust (the load test tool) is its own dependency group and its own container
   (`scam-mule-load`), never in the service image. It calls the service over the project network,
   and each simulated caller keeps its own slot in the second, so payments arrive spread out.
