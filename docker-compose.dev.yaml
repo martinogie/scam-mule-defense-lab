@@ -49,6 +49,11 @@ services:
     environment:
       SCAM_ENV: dev
     volumes: *code
+  mapfeed:
+    restart: "no"
+    environment:
+      SCAM_ENV: dev
+    volumes: *code
   loadtest:
     volumes:
       - ./data/stream/load:/app/data/stream/load

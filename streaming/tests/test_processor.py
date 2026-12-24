@@ -172,3 +172,18 @@ def test_heartbeat_is_touched(
     chunks = iter([list(enumerate(stream_of(20)))])
     follow(Processor(r, ref, scorer), lambda: next(chunks, []), lambda: True)
     assert beat.exists()
+
+
+def test_carrying_on_onto_another_topic_happens_only_on_purpose() -> None:
+    r = FakeRedis()
+    r.hset(META, mapping={"offset": 41})
+    assert proc_mod.start_offset_for(r, "dev.bank-events.a") == 42  # old state: adopts the topic
+    assert proc_mod.start_offset_for(r, "dev.bank-events.a") == 42
+    with pytest.raises(SystemExit, match="--new-topic"):
+        proc_mod.start_offset_for(r, "dev.bank-events.live")
+    assert proc_mod.start_offset_for(r, "dev.bank-events.live", new_topic=True) == 0
+    assert r.hget(META, "offset") == b"-1"
+    with pytest.raises(SystemExit, match="drop --new-topic"):
+        proc_mod.start_offset_for(r, "dev.bank-events.live", new_topic=True)
+    r.hset(META, "offset", 9)
+    assert proc_mod.start_offset_for(r, "dev.bank-events.live") == 10
