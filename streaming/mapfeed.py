@@ -42,6 +42,7 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
+from features.definitions import SCORED_RAILS
 from models.policy.costs import ACTIONS
 from scamsim.events import SECONDS_PER_DAY, EventType, Rail
 from scamsim.labels import Pseudonyms
@@ -53,6 +54,9 @@ SITE_DATA = Path("site/map/data")
 GROUP_CODE = {g: i for i, g in enumerate(GROUPS)}
 # Accounts at this bank: their payments out are scored, so the feed waits for the decision.
 BANK_GROUPS = frozenset(GROUP_CODE[g] for g in ("customer", "business", "mule"))
+# the rails the model scores (as streaming.state.is_scored): card payments never get a decision,
+# so waiting for one would only hold up every payment behind them
+_SCORED_RAILS = frozenset(SCORED_RAILS)
 NOT_SCORED = -1  # action code for payments the bank doesn't score (money arriving from elsewhere)
 WAIT_FOR_DECISION_S = 15.0
 KEEP_ROWS = 6_000  # what a page that just opened gets first: a few simulated minutes
@@ -274,8 +278,9 @@ class Feed:
     """Joins each payment on the event topic with its decision from the decision topic, in the
     stream's order, and keeps the latest rows for the pages that are watching.
 
-    A payment by an account at this bank is held back until its decision arrives (at most
-    WAIT_FOR_DECISION_S); money arriving from other banks isn't scored and goes straight on."""
+    A payment the model scores (by an account at this bank, on a non-card rail) is held back until
+    its decision arrives (at most WAIT_FOR_DECISION_S); card payments and money arriving from other
+    banks aren't scored and go straight on."""
 
     def __init__(self, lookup: Lookup, clock: Callable[[], float] = time.monotonic) -> None:
         self.lookup = lookup
@@ -304,7 +309,7 @@ class Feed:
             flag,
             self.early.pop(e.event_id, NOT_SCORED),
         ]
-        scored_here = int(self.lookup.group[payer]) in BANK_GROUPS
+        scored_here = int(self.lookup.group[payer]) in BANK_GROUPS and e.rail in _SCORED_RAILS
         w = Waiting(e.event_id, row, self.clock(), scored_here and row[6] == NOT_SCORED)
         self.waiting.append(w)
         if w.needs_decision:

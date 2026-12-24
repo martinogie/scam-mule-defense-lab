@@ -13,7 +13,7 @@ import pyarrow.parquet as pq
 import pytest
 from fastapi.testclient import TestClient
 
-from scamsim.events import EventType
+from scamsim.events import EventType, Rail
 from scamsim.labels import Pseudonyms
 from scamsim.viz import MULE_FORWARD, ORDINARY, SCAM, Nodes
 from streaming import mapfeed
@@ -36,8 +36,10 @@ def lookup() -> Lookup:
     )
 
 
-def event(eid: int, payer: int, payee: int, ts: int = 100, kind: int = EventType.PAYMENT) -> Event:
-    return Event(eid, ts, int(kind), payer, payee, 5_000, 3, -1, -1, 0, -1, 0, 0, 0, 0)
+def event(
+    eid: int, payer: int, payee: int, ts: int = 100, kind: int = EventType.PAYMENT, rail: int = 3
+) -> Event:
+    return Event(eid, ts, int(kind), payer, payee, 5_000, rail, -1, -1, 0, -1, 0, 0, 0, 0)
 
 
 class Clock:
@@ -187,6 +189,14 @@ def test_payments_out_wait_for_their_decision_and_keep_the_streams_order() -> No
         [101, 1, 0, 5_000, 3, ORDINARY, NOT_SCORED],
     ]
     assert feed.since(seq) == (2, [])
+
+
+def test_card_payments_are_never_scored_so_they_never_wait() -> None:
+    feed = Feed(lookup(), Clock())
+    feed.event(event(1, payer=10, payee=20, rail=int(Rail.CARD)))  # a customer pays by card
+    feed.event(event(2, payer=10, payee=20, ts=101))  # then by P2P: scored, so it waits
+    assert feed.release() == 1
+    assert feed.since(-1)[1][0][6] == NOT_SCORED
 
 
 def test_a_decision_that_comes_first_is_kept_and_a_missing_one_times_out() -> None:
