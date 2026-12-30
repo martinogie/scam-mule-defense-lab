@@ -1,4 +1,4 @@
-# Real-data sources (Phase 1)
+# Real-data sources (Phases 1 and 7)
 
 Every file is fetched through `intel/download.py`, which writes a receipt (address, time, SHA-256,
 size, licence, and whether it was fetched by script or saved by hand). Raw and clean data live in
@@ -15,6 +15,8 @@ size, licence, and whether it was fetched by script or saved by hand). Raw and c
 | FTC Consumer Sentinel Data Book 2024 (released March 2025; no 2025 edition yet) | **by hand** (PDF) | US government work | Top 10 fraud categories with losses (p. 8); all categories and subcategories 2022-2024 (App. B2 p. 85, B3 pp. 86-89); identity theft types (p. 14) | `uv run python -m intel.by_hand` then `uv run python -m intel.ftc` |
 | FTC press release, 15 June 2026: imposter scams in 2025 | **by hand** (saved web page) | US government work | 2025 imposter, business and government impersonation and total fraud losses, with "nearly" / "about" kept; bank impersonation as a statement (largest share, no bank-only figure) | `uv run python -m intel.ftc` |
 | FinCEN SAR Stats, Filing Trend Data workbook, depository institutions 2014-2024 | **by hand** (Excel, from fincen.gov) | US government work | filings per year (Exhibit 1); by suspicious activity category and type (Exhibit 5); by product type (Exhibit 8) | `uv run python -m intel.fincen` |
+| OFAC Specially Designated Nationals (SDN) list, Sanctions List Service (`SDN.CSV`, `ALT.CSV`), published 18 Dec 2026 (Phase 7) | script | US government work | 17,736 listed people and organisations (ships and aircraft left out) with 37,770 names incl. aliases; matched only against simulated names | `uv run python -m intel.sanctions` |
+| OpenSanctions "sanctions" collection (`targets.simple.csv`), retrieved 30 Dec 2026 (Phase 7) | script | **CC BY-NC 4.0**: non-commercial use, source credited; the data is never committed or republished | 67,106 listed people and organisations from many countries' sanctions lists, 283,716 names incl. aliases (many in their original alphabets); sanctions lists only, no politically exposed persons or crime lists | `uv run python -m intel.sanctions` |
 
 ## Why some sources are by hand
 
