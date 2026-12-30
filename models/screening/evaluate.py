@@ -39,7 +39,7 @@ from pathlib import Path
 import numpy as np
 
 from intel.sanctions import ListedName, read_names
-from models.screening.matcher import ORGANISATION, PERSON, Screener, from_rows
+from models.screening.matcher import BIRTH_YEAR_GAP, ORGANISATION, PERSON, Screener, from_rows
 from scamsim import names as fake
 from scamsim.schedule_guard import run_heavy_job
 
@@ -48,7 +48,8 @@ SEEDS = {TUNE: 20261229, TEST: 20261230}  # different made-up customers for each
 ENTRIES_PER_KIND = 1_500  # listed entries sampled per kind (people, organisations) per half
 FAKE_PEOPLE, FAKE_BUSINESSES = 50_000, 10_000
 THRESHOLDS = tuple(round(0.80 + 0.01 * i, 2) for i in range(21))  # 0.80 ... 1.00
-FALSE_ALARM_BUDGET_PER_1000 = 2.0  # the selection rule (plan, section 3)
+FALSE_ALARM_BUDGET_PER_1000 = 2.0  # the selection rule (plan, sections 3 and 6)
+LIST_YEAR = 2026  # made-up customers' birth years are counted back from this
 
 AS_LISTED, TYPO, DROPPED, REORDERED = "as listed", "typo", "dropped middle name", "reordered"
 RESPELLED, INITIAL, ENDING, ALPHABET = (
@@ -132,6 +133,16 @@ class Case:
     source: str
     alteration: str
     query: str
+    # the planted customer's details: the listed party's own (its first known birth year or
+    # country), so the second check sees the truth, as it would for an honest application
+    birth_year: int | None = None
+    country: str | None = None
+
+
+def _details(r: ListedName) -> tuple[int | None, str | None]:
+    year = next((int(p[:4]) for p in r.birth_date.split(";") if p[:4].isdigit()), None)
+    country = next((c for c in r.countries.split(";") if c), None)
+    return (year, None) if r.kind == PERSON else (None, country)
 
 
 def cases(rows: Sequence[ListedName], half: str, seed: int) -> list[Case]:
@@ -148,7 +159,7 @@ def cases(rows: Sequence[ListedName], half: str, seed: int) -> list[Case]:
         for entry in rng.sample(pool, min(ENTRIES_PER_KIND, len(pool))):
             r = primary[entry]
             for alteration, words in alterations(as_written(r.name), kind, rng).items():
-                out.append(Case(entry, kind, r.source, alteration, " ".join(words)))
+                out.append(Case(entry, kind, r.source, alteration, " ".join(words), *_details(r)))
     return out
 
 
@@ -169,58 +180,87 @@ def alphabet_cases(rows: Sequence[ListedName], half: str, seed: int) -> list[Cas
         pool, min(2 * ENTRIES_PER_KIND, len(pool))
     )
     return [
-        Case(e, latin[e].kind, latin[e].source, ALPHABET, " ".join(as_written(latin[e].name)))
+        Case(
+            e,
+            latin[e].kind,
+            latin[e].source,
+            ALPHABET,
+            " ".join(as_written(latin[e].name)),
+            *_details(latin[e]),
+        )
         for e in picked
     ]
 
 
 def target_score(screener: Screener, case: Case) -> float:
-    """The best score the case's own listed entry gets (0 if it isn't found at all)."""
-    return max(
-        (h.score for h in screener.check(case.query, case.kind) if h.entry_id == case.entry_id),
-        default=0.0,
-    )
+    """The best score the case's own listed entry gets as an alert (0 if not found or cleared)."""
+    alerts, _ = screener.screen(case.query, case.kind, 0.0, case.birth_year, case.country)
+    return max((h.score for h in alerts if h.entry_id == case.entry_id), default=0.0)
 
 
-def fake_population(seed: int) -> list[tuple[str, str]]:
-    """Made-up customers and businesses (name, kind), from the simulator's name generator."""
+@dataclass(frozen=True)
+class Customer:
+    name: str
+    kind: str
+    birth_year: int | None
+    country: str | None
+
+
+def fake_population(seed: int) -> list[Customer]:
+    """Made-up customers (with a birth year, ages 18-89) and US businesses, from the
+    simulator's name generator."""
     rng = np.random.default_rng(seed)
     people = fake.draw_people(FAKE_PEOPLE, rng)
+    born = LIST_YEAR - rng.integers(18, 90, size=FAKE_PEOPLE)
     businesses = fake.draw_businesses(FAKE_BUSINESSES, rng)
-    return [(people.full(i), PERSON) for i in range(FAKE_PEOPLE)] + [
-        (businesses.full(i), ORGANISATION) for i in range(FAKE_BUSINESSES)
+    return [Customer(people.full(i), PERSON, int(born[i]), None) for i in range(FAKE_PEOPLE)] + [
+        Customer(businesses.full(i), ORGANISATION, None, "us") for i in range(FAKE_BUSINESSES)
     ]
 
 
-def top_score(screener: Screener, name: str, kind: str) -> tuple[float, str]:
-    hits = screener.check(name, kind)
-    return (hits[0].score, hits[0].listed_name) if hits else (0.0, "")
+def top_scores(screener: Screener, c: Customer) -> tuple[float, float, str]:
+    """(best name score, best score left after the second check, that listed name)."""
+    alerts, cleared = screener.screen(c.name, c.kind, 0.0, c.birth_year, c.country)
+    name_only = max([h.score for h in alerts] + [h.score for h, _ in cleared], default=0.0)
+    return (
+        name_only,
+        (alerts[0].score if alerts else 0.0),
+        (alerts[0].listed_name if alerts else ""),
+    )
 
 
-def curve(scored: Sequence[tuple[Case, float]], alarms: Sequence[float]) -> list[dict[str, object]]:
-    """Catches (overall and by alteration) and false alarms per 1,000 at each threshold."""
+def curve(
+    scored: Sequence[tuple[Case, float]],
+    alarms: Sequence[float],
+    name_only: Sequence[float] = (),
+) -> list[dict[str, object]]:
+    """Catches (overall and by alteration) and false alarms per 1,000 at each threshold: after
+    the second check, and on names alone."""
     by_type: dict[str, list[float]] = defaultdict(list)
     for case, score in scored:
         by_type[case.alteration].append(score)
     rows = []
     for t in THRESHOLDS:
         caught = {k: round(float(np.mean([s >= t for s in v])), 4) for k, v in by_type.items()}
-        rows.append(
-            {
-                "threshold": t,
-                "caught": round(float(np.mean([s >= t for _, s in scored])), 4),
-                "caught_by_alteration": dict(sorted(caught.items())),
-                "false_alarms_per_1000": round(1000 * float(np.mean([a >= t for a in alarms])), 3),
-            }
-        )
+        row: dict[str, object] = {
+            "threshold": t,
+            "caught": round(float(np.mean([s >= t for _, s in scored])), 4),
+            "caught_by_alteration": dict(sorted(caught.items())),
+            "false_alarms_per_1000": round(1000 * float(np.mean([a >= t for a in alarms])), 3),
+        }
+        if name_only:
+            row["name_hits_per_1000_before_second_check"] = round(
+                1000 * float(np.mean([a >= t for a in name_only])), 3
+            )
+        rows.append(row)
     return rows
 
 
 def choose(
     points: Iterable[dict[str, object]], budget: float = FALSE_ALARM_BUDGET_PER_1000
 ) -> float:
-    """The selection rule: the lowest threshold whose false alarms stay within the budget
-    (lowest = catches the most). If none does, the highest threshold."""
+    """The selection rule: the lowest threshold whose false alarms (after the second check) stay
+    within the budget (lowest = catches the most). If none does, the highest threshold."""
     ok = [p for p in points if float(p["false_alarms_per_1000"]) <= budget]  # type: ignore[arg-type]
     if not ok:
         return THRESHOLDS[-1]
@@ -231,7 +271,7 @@ def evaluate(
     half: str,
     rows: Sequence[ListedName],
     threshold: float | None = None,
-    population: Callable[[int], list[tuple[str, str]]] = fake_population,
+    population: Callable[[int], list[Customer]] = fake_population,
     log: Callable[[str], None] = print,
 ) -> dict[str, object]:
     seed = SEEDS[half]
@@ -243,16 +283,16 @@ def evaluate(
     scored += [(c, target_score(other, c)) for c in alphabet_cases(rows, half, seed)]
     log(f"{len(scored)} altered names screened ({time.time() - start:.0f} s)")
     pop = population(seed)
-    tops = [top_score(screener, n, k) for n, k in pop]
+    tops = [top_scores(screener, c) for c in pop]
     log(f"{len(pop)} made-up customers screened ({time.time() - start:.0f} s)")
-    points = curve(scored, [s for s, _ in tops])
+    points = curve(scored, [a for _, a, _ in tops], [n for n, _, _ in tops])
     chosen = choose(points) if threshold is None else threshold
     at = next(p for p in points if p["threshold"] == chosen)
     by_source: dict[str, list[float]] = defaultdict(list)
     for case, score in scored:
         by_source[f"{case.source}/{case.kind}"].append(score)
     examples = sorted(
-        ((s, n, listed) for (s, listed), (n, _) in zip(tops, pop, strict=True) if s >= chosen),
+        ((a, c.name, listed) for (_, a, listed), c in zip(tops, pop, strict=True) if a >= chosen),
         reverse=True,
     )[:10]
     return {
@@ -264,6 +304,7 @@ def evaluate(
         "threshold": chosen,
         "threshold_was": "chosen by the rule" if threshold is None else "fixed in advance",
         "false_alarm_budget_per_1000": FALSE_ALARM_BUDGET_PER_1000,
+        "birth_year_gap": BIRTH_YEAR_GAP,
         "at_threshold": at,
         "caught_by_list_and_kind": {
             k: round(float(np.mean([s >= chosen for s in v])), 4)
@@ -276,7 +317,7 @@ def evaluate(
         },
         "made_up_customers": len(pop),
         "false_alarm_examples": [
-            {"score": s, "made_up_name": n, "listed_name": listed} for s, n, listed in examples
+            {"score": a, "made_up_name": n, "listed_name": listed} for a, n, listed in examples
         ],
         "curve": points,
         "seconds": round(time.time() - start),
@@ -298,7 +339,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     def work() -> None:
         result = evaluate(args.half, read_names(), args.threshold)
-        out.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        text = json.dumps(result, indent=2, ensure_ascii=False) + "\n"
+        out.write_text(text, encoding="utf-8", newline="\n")
         at = result["at_threshold"]
         print(f"{args.half}: threshold {result['threshold']}: {at}")
 

@@ -66,3 +66,43 @@ and risk appetite; this one is an assumption, written down before the results.
   real case.
 - Birth dates and countries are not used for scoring (ADR 0009); a real screen would use them to
   clear many false alarms.
+
+## 6. Amendment, 30 December 2026: a second check before the alert (after the tune results)
+
+*Added after the tune half was run on names alone, and before the test half was run at all.
+Decided by Martins on 30 December 2026 (option 1 of three; options in the step 3 report).*
+
+**What the tune half showed** (`phase7_screening_tune_names_only.json`): no threshold meets the
+budget on names alone. Even exact matches give 6.2 false alarms per 1,000, because common made-up
+names ("William Wilson", "William Brown", "William Marshall") are spelled exactly like real
+listed people. No name-only screen can tell such namesakes apart, so the rule as written would
+pick 1.00 and catch only exact and reordered names (43%).
+
+**What changes.** Banks don't stop at the name: they compare other identifying details. A name
+hit is now **cleared automatically**, before it reaches an analyst, when:
+
+- a listed person's every known birth year is more than 2 years from the customer's; or
+- a listed organisation's every known country is outside the US and the customer is a US
+  business.
+
+Hits without those details on the list are never cleared. The lists hold them for most entries:
+OpenSanctions birth dates for 76% of listed people and countries for 95% of organisations; OFAC
+birth years are read from its remarks ("DOB 10 Dec 1948") and countries from its address file
+(`ADD.CSV`, now downloaded too).
+
+**In the test:** planted altered names carry the listed party's own first known birth year or
+country, so they are never cleared wrongly. Made-up people get a birth year from ages 18-89 (even
+spread); made-up businesses are US businesses.
+
+**The rule stays the same, applied after the second check:** the lowest threshold whose false
+alarms *left after the second check* stay within 2 per 1,000 on the tune half. The test half is
+then run once at that threshold. Name hits before the second check are reported too.
+
+**Matcher changes made while tuning** (all on the tune half; none seen on the test half):
+sounds-alike codes raise a word's spelling score halfway to 1 instead of counting as a full match
+("Yvonne"/"Fiona" share a code); a lone initial counts 0.9 against a word starting with it; a
+two-letter consonant skeleton counts 0.9 ("Woods" and the Hebrew for "Daesh" both give "DS"); W
+counts as a vowel in skeletons (Arabic writes long u as W).
+
+**Limit added:** the second check is only as good as the customer's details. It assumes they are
+accurate, as a bank checks at account opening.

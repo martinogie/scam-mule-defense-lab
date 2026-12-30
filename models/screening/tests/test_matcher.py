@@ -16,11 +16,13 @@ class Row:
     source: str
     kind: str
     name: str
+    birth_date: str = ""
+    countries: str = ""
 
 
 LISTED = [
-    Row("ofac:1", "ofac", "person", "DOE, Johnathan Michael"),
-    Row("ofac:2", "ofac", "organisation", "EXAMPLE TRADING CO., LTD."),
+    Row("ofac:1", "ofac", "person", "DOE, Johnathan Michael", "1960;1961-05-02"),
+    Row("ofac:2", "ofac", "organisation", "EXAMPLE TRADING CO., LTD.", "", "cuba;ir"),
     Row("os:3", "opensanctions", "person", "Иван Петров"),
     Row("os:4", "opensanctions", "person", "محمد عبد الله"),
     Row("os:5", "opensanctions", "person", "Johnathan"),
@@ -81,7 +83,7 @@ def test_other_alphabets_are_matched(screener: Screener) -> None:
     arabic = screener.check("Mohammed Abd Allah", "person")[0]
     assert arabic.entry_id == "os:4"
     assert arabic.method == ALPHABET
-    assert arabic.score == 1.0
+    assert arabic.score > 0.9  # "ABD" -> "BD": a two-letter skeleton counts 0.9
 
 
 def test_skeletons_only_for_scripts_without_vowels(screener: Screener) -> None:
@@ -104,3 +106,21 @@ def test_only_common_keys_still_find_the_rarest(
 ) -> None:
     monkeypatch.setattr(matcher, "COMMON_KEY", 0)  # every key counts as common
     assert screener.check("Johnathan Michael Doe", "person")[0].entry_id in {"ofac:1", "os:5"}
+
+
+def test_the_second_check_clears_only_what_cannot_be_the_same_party(screener: Screener) -> None:
+    alerts, cleared = screener.screen("Johnathan Michael Doe", "person", 0.9, birth_year=1990)
+    assert [h.entry_id for h, _ in cleared] == ["ofac:1"]
+    assert "listed person born 1960, 1961" in cleared[0][1]
+    assert alerts == []
+    alerts, cleared = screener.screen("Johnathan Michael Doe", "person", 0.9, birth_year=1962)
+    assert [h.entry_id for h in alerts] == ["ofac:1"]  # within 2 years: an analyst looks
+    alerts, _ = screener.screen("Johnathan Michael Doe", "person", 0.9)  # no birth year given
+    assert [h.entry_id for h in alerts] == ["ofac:1"]
+    alerts, cleared = screener.screen("Example Trading", "organisation", 0.9, country="us")
+    assert alerts == []
+    assert "only in cuba, ir" in cleared[0][1]
+    alerts, _ = screener.screen("Example Trading", "organisation", 0.9, country="cuba")
+    assert [h.entry_id for h in alerts] == ["ofac:2"]
+    alerts, _ = screener.screen("Ivan Petrov", "person", 0.9, birth_year=1990)
+    assert [h.entry_id for h in alerts] == ["os:3"]  # no listed birth year: never cleared
