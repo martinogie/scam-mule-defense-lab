@@ -1,0 +1,50 @@
+{
+  "note": "All figures come from the calibrated simulation (synthetic data); sanctions hits are made-up names screened against the real lists, with planted altered listed names.",
+  "audit": {
+    "items": 4783,
+    "events": 12435,
+    "decided": 4753,
+    "ok": true,
+    "problems": [],
+    "last_seq": 12435,
+    "final_fingerprint": "2f1398fb3d50bea647b5ee15837c83f15db4ccc2955e0bf01a1347037da26e35"
+  },
+  "held_payment": {
+    "simulated analyst": {
+      "decided": 2899,
+      "released": 2568,
+      "stopped": 331,
+      "released_share": 0.8858,
+      "stopped_really_bad": 331,
+      "stopped_genuine": 0,
+      "bad_released": 334,
+      "bad_released_by_who": {
+        "scammers": 283,
+        "mules": 51
+      },
+      "bad_released_coached": 283,
+      "dollars_stopped_bad": 1582581,
+      "dollars_released_bad": 2299771
+    }
+  },
+  "mule_freeze": {
+    "simulated analyst": {
+      "decided": 1830,
+      "frozen": 259,
+      "frozen_real_mules": 222,
+      "frozen_honest": 37,
+      "cleared_real_mules": 31,
+      "dollars_forwarded_before_freeze": 648591,
+      "dollars_stopped_by_freezes": 3112225
+    }
+  },
+  "sanctions_hit": {
+    "simulated analyst": {
+      "decided": 24,
+      "planted": 15,
+      "planted_confirmed": 14,
+      "namesakes": 9,
+      "namesakes_confirmed": 5
+    }
+  }
+}
