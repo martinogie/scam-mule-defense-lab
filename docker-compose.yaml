@@ -265,6 +265,55 @@ services:
       retries: 3
       start_period: 60s
 
+  # --- Fraud operations (Phase 7, ADR 0010) ----------------------------------------------------
+  # The local fraud-ops queue page and its jobs. Their own profile, started on purpose:
+  #   docker compose --profile fraudops up -d --wait fraudops       (the page: 127.0.0.1:18200)
+  #   docker compose --profile fraudops run --rm fraudops python -m casemgmt.fill --on-pc
+  #   docker compose --profile fraudops run --rm fraudops python -m casemgmt.metrics
+  # Published on this machine only and never on the internet (only the demo endpoint ever is).
+  # The password reaches PostgreSQL's client through Compose, from .env. Runbook:
+  # docs/runbooks/fraud_ops.md.
+  fraudops:
+    image: scam-mule-fraudops:0.7.0
+    build: { context: ., dockerfile: casemgmt/Dockerfile }
+    profiles: [fraudops]
+    <<: *shared
+    environment:
+      SCAM_MULE_ENV: ${SCAM_MULE_ENV:?Set SCAM_MULE_ENV in .env}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      FRAUD_OPS_REVIEWER: ${FRAUD_OPS_REVIEWER:-martins}
+      OMP_NUM_THREADS: "1"
+    ports:
+      - "127.0.0.1:18200:8200"
+    volumes:
+      # Read-only: the jobs read the simulation and the frozen models; the docs hold the frozen
+      # records the scoring code checks, the screening threshold, and receive the measures file.
+      - ./data/sim:/app/data/sim:ro
+      - ./data/stream:/app/data/stream:ro
+      - ./data/models:/app/data/models:ro
+      - ./data/features:/app/data/features:ro
+      - ./data/clean:/app/data/clean:ro
+      - ./docs:/app/docs
+    depends_on:
+      postgres: { condition: service_healthy }
+    # The page needs little. The fill job (PC only: the full-size simulation output is never on
+    # the VM) gets more in docker-compose.dev.yaml.
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 1.0
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8200/', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
   loadtest:
     # Locust, the load test (docs/runbooks/realtime.md). Calls the service over the project's
     # own network, like a payment system inside the bank. Its own image and profile: never part

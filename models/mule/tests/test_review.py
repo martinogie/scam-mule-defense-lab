@@ -89,6 +89,14 @@ def test_the_queue_reviews_the_top_scores_and_freezes_at_noon() -> None:
     assert s["detect_days_median"] == pytest.approx(0.25)  # 0.5 day, and 0 (before its money)
 
 
+def test_the_queue_can_record_each_review_for_the_fraud_ops_queue() -> None:
+    day = np.array([0, 0, 0, 2], dtype=np.int64)
+    acc = np.array([1, 7, 9, 2], dtype=np.int64)
+    picks: list[tuple[int, int, str]] = []
+    simulate("m", (0, 10), day, acc, np.array([0.9, 0.8, 0.1, 0.5]), E, E, truth(), ALWAYS, picks)
+    assert picks == [(0, 1, "frozen"), (0, 7, "cleared"), (2, 2, "frozen")]
+
+
 def test_frozen_and_recently_cleared_accounts_leave_the_queue() -> None:
     day = np.array([0, 1, RECHECK_DAYS - 1, RECHECK_DAYS], dtype=np.int64)
     acc = np.array([7, 7, 7, 7], dtype=np.int64)

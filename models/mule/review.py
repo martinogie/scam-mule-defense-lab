@@ -197,9 +197,11 @@ def simulate(
     known_ts: Ints,
     truth: Truth,
     settings: ReviewSettings,
+    picks: list[tuple[int, int, str]] | None = None,
 ) -> Result:
     """Run the review queue over `days` = [start, end) and score it. `score` may be empty with
-    `settings.per_day == 0` (today's process)."""
+    `settings.per_day == 0` (today's process). If `picks` is given, each review is appended to it
+    as (day, account, "frozen" or "cleared"): the fraud-ops queue (Phase 7) is filled from it."""
     start, end = days
     is_mule_from = dict(zip(truth.mule_account.tolist(), truth.active_from.tolist(), strict=True))
     freeze: dict[int, int] = {
@@ -240,6 +242,8 @@ def simulate(
                 cleared[a] = d
                 if not mule:
                     alarms[truth.role.get(a, OTHER)] += 1
+            if picks is not None:
+                picks.append((d, a, "cleared" if cleared.get(a) == d else "frozen"))
     # Dollars forwarded in the period, and before each account's freeze.
     t0, t1 = start * DAY, end * DAY
     inside = (truth.forward_ts >= t0) & (truth.forward_ts < t1)
