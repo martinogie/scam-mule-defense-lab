@@ -52,6 +52,19 @@ jobs:
 
   test:
     runs-on: ubuntu-24.04
+    # A throwaway PostgreSQL for the fraud-ops queue tests (casemgmt/tests). It lives only inside
+    # this job, so it needs no password; each test makes and drops its own database.
+    services:
+      postgres:
+        image: postgres:17.12-bookworm
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 15433:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      CASEMGMT_TEST_DSN: host=127.0.0.1 port=15433 user=postgres
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.3.3   # exact version: setup-uv has no short v10 tag
@@ -60,11 +73,11 @@ jobs:
       - run: uv sync --locked
       - name: pytest with coverage
         run: uv run pytest --cov --cov-report=term --cov-report=xml
-      - name: "Coverage gate: each of common, scamsim, intel, features, models/policy, models/uplift, models/mule, models/screening, serving, streaming >= 80%"
+      - name: "Coverage gate: each of common, scamsim, intel, features, models/policy, models/uplift, models/mule, models/screening, serving, streaming, casemgmt >= 80%"
         # One gate per folder, so a well-tested folder can't hide an untested one.
         # A folder with no code yet (Phase 0) is reported and skipped.
         run: |
-          for d in common scamsim intel features models/policy models/uplift models/mule models/screening serving streaming; do
+          for d in common scamsim intel features models/policy models/uplift models/mule models/screening serving streaming casemgmt; do
             if out=$(uv run coverage report --include="$d/*" --fail-under=80 2>&1); then
               echo "$d: $(echo "$out" | tail -1)"
             elif echo "$out" | grep -q "No data to report"; then
