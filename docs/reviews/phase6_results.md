@@ -224,12 +224,17 @@ three times on 23-24 December 2026. No request failed in any attempt. All files:
 test on the Oracle VM (4 cores) in Phase 10**, when the demo service goes there. That run must keep
 to the VM's memory budget and quiet windows (ADR 0004; Bank Health comes first).
 
+## Sign-off
+
+**Phase 6 signed off by Martins on 29 December 2026**, with the official load test moved to the
+Oracle VM in Phase 10. ADR 0008 accepted the same day.
+
 ## What Martins needs to do
 
 - Review and merge the Phase 6 PRs in order (after PR #63, which brings Phase 5 steps 2-8 into
   `main`).
 - ~~Run the official load test on the PC~~: done 23-24 Dec 2026, three attempts, none passed (see
   above); the official test moves to the Oracle VM in Phase 10.
-- Write the conclusion of ADR 0008.
+- ~~Write the conclusion of ADR 0008~~: done 29 Dec 2026.
 - Decide later (not needed for sign-off): whether the VM demo stays at dev size (Redis 384 MB),
   and whether the service should be made cheaper per request before Phase 10's public demo.

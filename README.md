@@ -3,7 +3,7 @@
 Stopping scam payments before the money leaves, finding the accounts that receive it, and
 screening names against sanctions lists, on instant payments.
 
-> **Status: Phases 1-5 signed off; Phase 6 (real-time path) built and awaiting review.**
+> **Status: Phases 1-6 signed off (Phase 6, the real-time path: 29 Dec 2026); Phase 7 (fraud operations and sanctions screening) being planned.**
 > Built so far: real public data and calibration targets (Phase 1), the simulated bank `scamsim`
 > (Phase 2), the scam model (Phase 3), the warning experiment, uplift and cost policy (Phase 4), mule
 > detection (Phase 5), and the live path: Kafka event stream, Redis live features and a FastAPI

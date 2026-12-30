@@ -1,6 +1,6 @@
 # ADR 0008: Real-time path: one Kafka partition, Redis live features, one scoring code
 
-- **Status:** proposed
+- **Status:** accepted (29 Dec 2026). Proposed 23 Dec 2026.
 - **Deciders:** Martins Ogiekpolor
 - **Builds on:** ADR 0002 (Kafka as the event stream), ADR 0004 (VM memory budget), Phase 3 features
   (`features/online.py`), Phase 3 frozen model, Phase 4 calibration and cost policy
@@ -138,4 +138,4 @@ work in parallel and each customer's events stay in order inside their partition
 
 ## Conclusion
 
-_To be written by Martins in his own words._
+I keep the real-time path simple and exact: one Kafka partition gives one order for the whole bank, Redis holds each customer's live features, and the stream processor and the scoring service share one piece of scoring code. It works: across 4.85 million full-size payments, the live features, scores and actions matched the offline ones exactly, and every answer carries the model version and three reasons. Redis is set to refuse rather than forget, because a quietly deleted key would give wrong scores with no error anywhere. The service itself is fast (its own p99 stayed under 50 ms), but on my 2-core PC the caller's p99 passed only when nothing else was running, so the official load test moves to the Oracle VM in Phase 10. The trade-offs are that one partition caps the stream at one CPU core (far above this simulation's needs), that Redis keeps nothing on disk so the features are rebuilt from Kafka after a restart, and that the full-size bank needs more Redis memory than the VM's slice, so the VM demo runs the dev-size bank. I would revisit this if the volume outgrew one core, which means partitioning by customer and the cross-customer feature changes listed above, or if the official load test fails on the VM.
