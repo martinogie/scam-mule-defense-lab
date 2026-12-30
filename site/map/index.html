@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>A day in the bank · Scam &amp; Mule Defense Lab</title>
+<title>The bank, live · Scam &amp; Mule Defense Lab</title>
 <!-- LOCAL DRAFT (Phase 10 decides how it is served). Before publishing: serve d3, topojson-client
      and the fonts from this site instead of outside CDNs (new libraries need Martins' approval),
      and regenerate the data files (site/README.md). -->
@@ -59,6 +59,12 @@ input[type=range]{flex:1;accent-color:var(--ink);height:44px}
 .chip[aria-pressed=false]{opacity:.42}
 .chip[aria-pressed=true]{background:var(--panel);color:var(--ink);border-color:var(--soft)}
 .note{color:var(--soft);font-size:13px;padding-block:0 28px;max-width:92ch}
+.totals.dec{display:none}.totals.dec.on{display:grid}
+.tot.warn strong{color:#8A6500}.tot.hold strong{color:var(--ink)}
+.chip i.sq{border-radius:1px}.chip i.ring{background:transparent!important;border:2px solid}
+.legend .sep{flex-basis:100%;height:0}
+.live-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#E9E1D2;margin-right:6px;animation:blink 1.6s infinite}
+@keyframes blink{50%{opacity:.25}}@media(prefers-reduced-motion:reduce){.live-dot{animation:none}}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}aside{max-height:none}.fig{height:60vh}}
 @media(max-width:600px){header{grid-template-columns:minmax(0,1fr)}.clock{text-align:left}.fig{height:52vh;min-height:320px}}
 </style>
@@ -69,19 +75,25 @@ input[type=range]{flex:1;accent-color:var(--ink);height:44px}
 
 <header class="band">
   <div>
-    <h1>A day in the bank</h1>
-    <p class="sub">Every point of light is an account in its home city: customers, small businesses, and the shops, billers, employers and people at other banks they pay. Every spark is a payment. Scam payments glow red, and the mule that receives one forwards it on in pink.</p>
+    <h1 id="title">The bank, payment by payment</h1>
+    <p class="sub">Every point of light is an account in its home city: customers, small businesses, and the shops, billers, employers and people at other banks they pay. Every spark is a payment. Scam payments glow red, and the mule that receives one forwards it on in pink. Switch on the bank's decisions to see what the live scam model does with each payment.</p>
   </div>
   <div class="clock"><span id="clock">06:00</span><small id="dayLabel">one day</small></div>
 </header>
 
 <section class="totals band" aria-label="Running totals">
-  <div class="tot"><span>Payments so far</span><strong id="tCount">0</strong></div>
+  <div class="tot"><span id="lCount">Payments so far</span><strong id="tCount">0</strong></div>
   <div class="tot"><span>Dollars moved</span><strong id="tCents">$0</strong></div>
-  <div class="tot scam"><span>Scam money sent today</span><strong id="tScam">$0</strong></div>
-  <div class="tot mule"><span>Forwarded by mules today</span><strong id="tMule">$0</strong></div>
+  <div class="tot scam"><span>Scam money sent</span><strong id="tScam">$0</strong></div>
+  <div class="tot mule"><span>Forwarded by mules</span><strong id="tMule">$0</strong></div>
 </section>
-<p class="note band" style="padding-block:0 12px;margin:0">Mules hold scam money for hours, often overnight, before passing it on (keeping a 3-10% cut), so a day's forwards can include money that arrived the day before, and money that arrives late in the day is often forwarded tomorrow. Money passed along a chain of mules is counted once per hop.</p>
+<section class="totals dec band" id="decTotals" aria-label="What the live model decided">
+  <div class="tot hold"><span>Scam dollars it would hold and call about</span><strong id="tHeld">$0</strong></div>
+  <div class="tot warn"><span>Scam dollars it would warn about</span><strong id="tWarned">$0</strong></div>
+  <div class="tot scam"><span>Scam dollars it would let through</span><strong id="tMissed">$0</strong></div>
+  <div class="tot"><span>Genuine payments it would hold</span><strong id="tFriction">0</strong></div>
+</section>
+<p class="note band" style="padding-block:0 12px;margin:0" id="topNote">Mules hold scam money for hours, often overnight, before passing it on (keeping a 3-10% cut), so forwards can include money that arrived the day before. Money passed along a chain of mules is counted once per hop.</p>
 
 <main class="band">
   <div class="fig" id="fig"><canvas id="base"></canvas><canvas id="live"></canvas><div class="tip" id="tip"></div></div>
@@ -90,33 +102,41 @@ input[type=range]{flex:1;accent-color:var(--ink);height:44px}
 
 <section class="controls band" aria-label="Playback">
   <button id="play" aria-pressed="false">Pause</button>
-  <div class="scrub"><label for="time" class="hint">Time</label><input id="time" type="range" min="0" max="86399" step="60" value="21600"></div>
-  <label class="hint" for="speed">Speed</label>
+  <div class="scrub" id="scrubBox"><label for="time" class="hint">Time</label><input id="time" type="range" min="0" max="86399" step="60" value="21600"></div>
+  <label class="hint" for="speed" id="speedLabel">Speed</label>
   <select id="speed"><option value="2880">a day in 30 s</option><option value="1440" selected>a day in 60 s</option><option value="720">a day in 2 min</option><option value="240">a day in 6 min</option></select>
   <button id="scamsOnly" aria-pressed="false">Scams only</button>
+  <button id="decisions" aria-pressed="false">Show the bank's decisions</button>
 </section>
 
-<section class="legend band" id="legend" aria-label="Payment rails (click to hide or show)"></section>
+<section class="legend band" id="legend" aria-label="Payment rails (click to hide or show) and the bank's decisions"></section>
 
-<p class="note band" id="note">All accounts and payments come from scamsim, a calibrated simulation: no real bank, customer or payment. Names are random pairings from Faker's lists of common US names, describing nobody. Home cities follow where Americans live (US Census Bureau, 2025 metro area populations). Map: US states from us-atlas (Census boundaries). Source: scamsim, seed <span id="seed">-</span>, dev size (10,000 customers).</p>
-
+<p class="note band" id="note">All accounts and payments come from scamsim, a calibrated simulation: no real bank, customer or payment. Names are random pairings from Faker's lists of common US names, describing nobody. Home cities follow where Americans live (US Census Bureau, 2025 metro area populations). Map: US states from us-atlas (Census boundaries). <span id="source"></span></p>
+<p class="note band" id="decNote">The bank's decisions are the live scam model's (Phase 6): each payment a customer sends on a final rail is scored as it arrives (allow, warn, or hold the payment and call the customer). In the simulation the customers reacted to the simpler rules the bank had when the run was made, so every payment still travels on the map: the decisions show what the live model would have done. Card payments and money arriving from other banks are not scored here.</p>
 <script>
 {
 const RAIL_COL=["#3E6C96","#9A6A1C","#7A4FA3","#2B7A62","#1A1612","#5C8A28","#7A6E60","#2F5FB8"];
-const SCAM="#C8361A",MULE="#B0307E",INK="#1A1612",PAPER="#FBF8F1";
+const SCAM="#C8361A",MULE="#B0307E",INK="#1A1612",PAPER="#FBF8F1",WARN="#D29B00",HOLD="#1A1612",FADE="#A99E8A";
 const RAIL_NAME=["Debit card","ACH","Wire","P2P","RTP","FedNow","Check","Credit card"];
-const GROUP_COL={customer:"#3D352C",business:"#9A6A1C",biller:"#5B5246",merchant:"#3E6C96",employer:"#5C8A28",supplier:"#7A4FA3",person_elsewhere:"#A99E8A",government:"#1A1612",scam_account:"#C8361A",mule:"#B0307E"};
-const GROUP_NAME={customer:"Retail customer",business:"Small business",biller:"Biller",merchant:"Shop (card)",employer:"Employer",supplier:"Business elsewhere",person_elsewhere:"Person at another bank",government:"Public payer",scam_account:"Scammer's account (another bank)",mule:"Mule account (opened to receive scam money)"};
+const GROUPS=["customer","business","biller","merchant","employer","supplier","person_elsewhere","government","scam_account","mule"];
+const GROUP_COL=["#3D352C","#9A6A1C","#5B5246","#3E6C96","#5C8A28","#7A4FA3","#A99E8A","#1A1612","#C8361A","#B0307E"];
+const GROUP_NAME=["Retail customer","Small business","Biller","Shop (card)","Employer","Business elsewhere","Person at another bank","Public payer","Scammer's account (another bank)","Mule account (opened to receive scam money)"];
+const CUST=0,BUS=1,SCAMACC=8,MULEACC=9;
 const BAND=["18-29","30-39","40-49","50-59","60-69","70-79","80+"];
+// models.policy.costs.ACTIONS: allow, warn A, warn B, warn C, confirm payee, hold and call, block; -1 = not scored
+const kindOf=a=>a<0?"none":a===0?"allow":a<=4?"warn":"hold";
+const ACTION_WORD=a=>a<0?"":a===0?"allowed":a<=3?"warned":a===4?"payee checked":a===5?"held, call":"blocked";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=c=>{const d=c/100;return d>=1e6?"$"+(d/1e6).toFixed(2)+"m":d>=1e4?"$"+Math.round(d/1e3).toLocaleString()+"k":"$"+Math.round(d).toLocaleString()};
-const hhmm=t=>{t=Math.max(0,Math.min(86399,Math.floor(t)));return String(Math.floor(t/3600)).padStart(2,"0")+":"+String(Math.floor(t%3600/60)).padStart(2,"0")};
+const hhmm=t=>{t=((Math.floor(t)%86400)+86400)%86400;return String(Math.floor(t/3600)).padStart(2,"0")+":"+String(Math.floor(t%3600/60)).padStart(2,"0")};
 const shortCity=n=>String(n).split(/[-,]/)[0];
-let nodes=[],ev=[],metros=[],us=null,X,Y,meta={},W=0,H=0,dpr=1,MX=null,MY=null,nation=null,stateMesh=null,proj=null;
-let t=21600,speed=1440,playing=!matchMedia("(prefers-reduced-motion: reduce)").matches,scamsOnly=false,pinned=-1,hover=-1,last=null;
+let G=null,M=null,N=0,details=new Map(),peopleState="none",ev=[],metros=[],X,Y,meta={},W=0,H=0,dpr=1,MX=null,MY=null,nation=null,stateMesh=null,proj=null;
+let mode="day",t=21600,speed=1440,playing=!matchMedia("(prefers-reduced-motion: reduce)").matches,scamsOnly=false,showDec=false,pinned=-1,hover=-1,last=null;
 const railOn=RAIL_NAME.map(()=>true);
-let cum=null,grid=null,byNode=null,holds=[];
+let cum=null,byNode=null,holds=[],gridStart=null,gridItems=null,gcols=0,grows=0;
+// live mode
+let liveSpeed=60,lastRowT=-1,prevLive=null,tot=null,seen=0,openHold=new Map(),es=null,lastTrim=0;
 const base=$("base"),live=$("live"),fig=$("fig"),bctx=base.getContext("2d"),ctx=live.getContext("2d");
 function rnd(seed){let s=seed%2147483647;if(s<=0)s+=2147483646;return()=>(s=s*16807%2147483647)/2147483647}
 function layout(){
@@ -127,11 +147,16 @@ function layout(){
   const maxPop=Math.max(...metros.map(m=>m[3])),scale=Math.min(W,H*1.6)/1000;
   const spread=metros.map(m=>Math.max(1.5,30*scale*Math.sqrt(m[3]/maxPop)));
   metros.forEach((m,i)=>{const p=proj([m[2],m[1]]);MX[i]=p?p[0]:NaN;MY[i]=p?p[1]:NaN});
-  X=new Float32Array(nodes.length);Y=new Float32Array(nodes.length);
+  X=new Float32Array(N);Y=new Float32Array(N);
   const rand=rnd(20261129);
-  nodes.forEach((n,i)=>{const m=n.m??0,a=2*Math.PI*rand(),k=n.g==="customer"||n.g==="business"?1:1.35,rr=spread[m]*k*Math.sqrt(rand());
-    X[i]=MX[m]+Math.cos(a)*rr;Y[i]=MY[m]+Math.sin(a)*rr});
-  grid=new Map();nodes.forEach((n,i)=>{if(isNaN(X[i]))return;const key=(X[i]>>3)+","+(Y[i]>>3);if(!grid.has(key))grid.set(key,[]);grid.get(key).push(i)});
+  for(let i=0;i<N;i++){const m=M[i];if(m<0||m>=metros.length){X[i]=Y[i]=NaN;continue}
+    const a=2*Math.PI*rand(),k=G[i]<=BUS?1:1.35,rr=spread[m]*k*Math.sqrt(rand());X[i]=MX[m]+Math.cos(a)*rr;Y[i]=MY[m]+Math.sin(a)*rr}
+  // A grid of 8-pixel cells (counting sort) to find the account under the pointer quickly.
+  gcols=Math.ceil(W/8)+1;grows=Math.ceil(H/8)+1;const cells=gcols*grows,cell=new Int32Array(N);gridStart=new Int32Array(cells+1);
+  for(let i=0;i<N;i++){const gx=X[i]>>3,gy=Y[i]>>3;cell[i]=isNaN(X[i])||gx<0||gy<0||gx>=gcols||gy>=grows?-1:gy*gcols+gx;if(cell[i]>=0)gridStart[cell[i]+1]++}
+  for(let c=0;c<cells;c++)gridStart[c+1]+=gridStart[c];
+  const fill=gridStart.slice(0,cells);gridItems=new Int32Array(gridStart[cells]);
+  for(let i=0;i<N;i++)if(cell[i]>=0)gridItems[fill[cell[i]]++]=i;
   drawBase(spread);
 }
 function drawBase(spread){
@@ -140,87 +165,149 @@ function drawBase(spread){
   bctx.beginPath();path(nation);bctx.fillStyle="#E8E0D0";bctx.fill();
   bctx.beginPath();path(stateMesh);bctx.strokeStyle="#FBF8F1";bctx.lineWidth=1.1;bctx.stroke();
   bctx.beginPath();path(nation);bctx.strokeStyle="#CFC5B3";bctx.lineWidth=0.8;bctx.stroke();
-  nodes.forEach((n,i)=>{if(isNaN(X[i]))return;bctx.fillStyle=GROUP_COL[n.g];bctx.globalAlpha=n.g==="customer"?0.45:n.g==="scam_account"||n.g==="mule"?0.9:0.55;const s=n.g==="business"||n.g==="scam_account"||n.g==="mule"?2:1.1;bctx.fillRect(X[i]-s/2,Y[i]-s/2,s,s)});
+  // Most points are people at other banks: draw them faintest and first, the bank's own last.
+  for(const pass of [[6,2,3,4,5,7],[CUST,BUS],[SCAMACC,MULEACC]]){for(const g of pass){bctx.fillStyle=GROUP_COL[g];
+    bctx.globalAlpha=g===6?0.05:g===CUST?0.16:g>=SCAMACC?0.9:0.4;const s=g===BUS||g>=SCAMACC?2:1;
+    for(let i=0;i<N;i++)if(G[i]===g&&!isNaN(X[i]))bctx.fillRect(X[i]-s/2,Y[i]-s/2,s,s)}}
   bctx.globalAlpha=1;bctx.font="500 12px 'Inter',sans-serif";bctx.textBaseline="middle";bctx.textAlign="left";
   const top=metros.map((m,i)=>[m[3],i]).sort((a,b)=>b[0]-a[0]).slice(0,W<520?5:10);
   for(const [,i] of top){if(isNaN(MX[i]))continue;const x=MX[i]+spread[i]+4,y=MY[i],txt=shortCity(metros[i][0]);
     bctx.lineWidth=4;bctx.strokeStyle=PAPER;bctx.strokeText(txt,x,y);bctx.fillStyle=INK;bctx.fillText(txt,x,y)}
-  bctx.font="600 13px 'Newsreader',Georgia,serif";bctx.fillStyle=meta.events_source==="simulated"?INK:SCAM;
-  bctx.fillText(meta.events_source==="simulated"?"SIMULATED PAYMENTS":"DEMO PAYMENTS",12,H-14);
+  bctx.font="600 13px 'Newsreader',Georgia,serif";bctx.fillStyle=INK;
+  bctx.fillText(mode==="live"?"SIMULATED PAYMENTS, SCORED LIVE":"SIMULATED PAYMENTS, RECORDED DAY",12,H-14);
 }
 function lower(v){let lo=0,hi=ev.length;while(lo<hi){const m=(lo+hi)>>1;if(ev[m][0]<v)lo=m+1;else hi=m}return lo}
-function prepare(){
-  cum={n:new Float64Array(ev.length+1),c:new Float64Array(ev.length+1),s:new Float64Array(ev.length+1),m:new Float64Array(ev.length+1)};
-  ev.forEach((e,i)=>{cum.n[i+1]=cum.n[i]+1;cum.c[i+1]=cum.c[i]+e[3];cum.s[i+1]=cum.s[i]+(e[5]===1?e[3]:0);cum.m[i+1]=cum.m[i]+(e[5]===2?e[3]:0)});
+function newTotals(){return{n:0,c:0,s:0,m:0,held:0,warned:0,missed:0,friction:0}}
+function addTo(o,e){const k=kindOf(e[6]);o.n++;o.c+=e[3];if(e[5]===1){o.s+=e[3];if(k==="hold")o.held+=e[3];else if(k==="warn")o.warned+=e[3];else if(k==="allow")o.missed+=e[3]}
+  else if(e[5]===2)o.m+=e[3];else if(k==="hold")o.friction++}
+function prepare(){ // the recorded day: running totals for any time on the slider
+  const keys=Object.keys(newTotals());cum={};for(const k of keys)cum[k]=new Float64Array(ev.length+1);
+  const o=newTotals();ev.forEach((e,i)=>{addTo(o,e);for(const k of keys)cum[k][i+1]=o[k]});
   byNode=new Map();ev.forEach((e,i)=>{for(const k of [e[1],e[2]]){if(!byNode.has(k))byNode.set(k,[]);byNode.get(k).push(i)}});
-  ev.forEach(e=>{if(e[5]===1){const out=(byNode.get(e[2])||[]).map(i=>ev[i]).find(f=>f[5]===2&&f[1]===e[2]&&f[0]>=e[0]);if(out)holds.push([e[2],e[0],out[0]])}});
+  holds=[];ev.forEach(e=>{if(e[5]===1&&G[e[2]]===MULEACC){const out=(byNode.get(e[2])||[]).map(i=>ev[i]).find(f=>f[5]===2&&f[1]===e[2]&&f[0]>=e[0]);if(out)holds.push([e[2],e[0],out[0]])}});
 }
 function curve(i,j,p){const x0=X[i],y0=Y[i],x1=X[j],y1=Y[j],dx=x1-x0,dy=y1-y0,d=Math.hypot(dx,dy);
   const lift=Math.min(120,d*0.28)+6,qx=(x0+x1)/2-dy/(d||1)*lift*0.3,qy=(y0+y1)/2-lift,u=1-p;
   return[u*u*x0+2*u*p*qx+p*p*x1,u*u*y0+2*u*p*qy+p*p*y1]}
+function look(e){ // colour, outline ring, size and shape of one payment's spark
+  const flag=e[5],k=kindOf(e[6]),flagCol=flag===1?SCAM:flag===2?MULE:null;
+  if(!showDec)return{col:flagCol||RAIL_COL[e[4]],ring:null,s:flag?3.6:0,sq:false,loud:!!flag,alpha:flag?1:0.85};
+  if(k==="hold")return{col:HOLD,ring:flagCol,s:3.8,sq:true,loud:true,alpha:1};
+  if(k==="warn")return{col:WARN,ring:flagCol,s:3.4,sq:false,loud:true,alpha:1};
+  if(flag)return{col:flagCol,ring:null,s:3.6,sq:false,loud:true,alpha:1};
+  return{col:k==="none"?FADE:RAIL_COL[e[4]],ring:null,s:0,sq:false,loud:false,alpha:0.3};
+}
 function draw(){
   if(!X)return;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
-  const travel=1.6*speed,scamTravel=3*speed,lo=lower(t-scamTravel),hi=lower(t+1);
-  for(const [m,a,b] of holds){if(t>=a&&t<b){const pulse=4+3*Math.sin(t/speed*6);ctx.strokeStyle=MULE;ctx.lineWidth=2;ctx.beginPath();ctx.arc(X[m],Y[m],pulse+4,0,7);ctx.stroke()}}
+  const sp=mode==="live"?liveSpeed:speed,travel=1.6*sp,scamTravel=3*sp,lo=lower(t-scamTravel),hi=lower(t+1);
+  for(const [m,a,b] of holds){if(t>=a&&t<b&&!isNaN(X[m])){const pulse=4+3*Math.sin(t/sp*6);ctx.strokeStyle=MULE;ctx.lineWidth=2;ctx.beginPath();ctx.arc(X[m],Y[m],pulse+4,0,7);ctx.stroke()}}
   for(let k=lo;k<hi;k++){const e=ev[k],flag=e[5];
     if(scamsOnly&&flag===0)continue;if(flag===0&&!railOn[e[4]])continue;if(isNaN(X[e[1]])||isNaN(X[e[2]]))continue;
-    const dur=flag?scamTravel:travel,p=(t-e[0])/dur;if(p<0||p>1)continue;
-    const hl=pinned>=0&&(e[1]===pinned||e[2]===pinned),col=flag===1?SCAM:flag===2?MULE:RAIL_COL[e[4]];
-    const big=e[3]>=1e6;
-    if(flag||hl||big){ctx.strokeStyle=col;ctx.globalAlpha=flag||hl?0.55:0.3;ctx.lineWidth=1.2;ctx.beginPath();const q0=Math.max(0,p-0.4);let first=true;for(let q=q0;q<=p+1e-9;q+=0.025){const[x,y]=curve(e[1],e[2],q);first?ctx.moveTo(x,y):ctx.lineTo(x,y);first=false}ctx.stroke();ctx.globalAlpha=1}
-    const[x,y]=curve(e[1],e[2],p),s=flag?3.6:hl?3:1.4+Math.min(2.4,Math.log10(e[3]/100+1)*0.55);
-    ctx.fillStyle=col;ctx.globalAlpha=flag||hl?1:0.85;ctx.beginPath();ctx.arc(x,y,s,0,7);ctx.fill()}
+    const L=look(e),dur=L.loud?scamTravel:travel,p=(t-e[0])/dur;if(p<0||p>1)continue;
+    const hl=pinned>=0&&(e[1]===pinned||e[2]===pinned),col=hl&&!L.loud?INK:L.col;
+    if(L.loud||hl||(e[3]>=1e6&&!showDec)){ctx.strokeStyle=col;ctx.globalAlpha=L.loud||hl?0.5:0.3;ctx.lineWidth=1.2;ctx.beginPath();const q0=Math.max(0,p-0.4);let first=true;for(let q=q0;q<=p+1e-9;q+=0.025){const[x,y]=curve(e[1],e[2],q);first?ctx.moveTo(x,y):ctx.lineTo(x,y);first=false}ctx.stroke()}
+    const[x,y]=curve(e[1],e[2],p),s=L.s||(hl?3:1.3+Math.min(2.2,Math.log10(e[3]/100+1)*0.5));
+    ctx.globalAlpha=hl?1:L.alpha;ctx.fillStyle=col;
+    if(L.sq)ctx.fillRect(x-s,y-s,2*s,2*s);else if(L.loud||hl){ctx.beginPath();ctx.arc(x,y,s,0,7);ctx.fill()}else ctx.fillRect(x-s/2,y-s/2,s,s);
+    if(L.ring){ctx.globalAlpha=1;ctx.strokeStyle=L.ring;ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,s+3,0,7);ctx.stroke()}}
   ctx.globalAlpha=1;
-  for(const i of [hover,pinned]){if(i>=0){ctx.strokeStyle=INK;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(X[i],Y[i],7,0,7);ctx.stroke()}}
-  $("clock").textContent=hhmm(t);$("time").value=Math.floor(t);
-  $("tCount").textContent=Math.round(cum.n[hi]).toLocaleString();$("tCents").textContent=money(cum.c[hi]);
-  $("tScam").textContent=money(cum.s[hi]);$("tMule").textContent=money(cum.m[hi]);
+  for(const i of [hover,pinned]){if(i>=0&&!isNaN(X[i])){ctx.strokeStyle=INK;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(X[i],Y[i],7,0,7);ctx.stroke()}}
+  $("clock").textContent=hhmm(t);
+  let o;if(mode==="live"){while(seen<ev.length&&ev[seen][0]<=t)addTo(tot,ev[seen++]);o=tot;$("dayLabel").textContent=dateOf(Math.floor(t/86400))+" · live"}
+  else{$("time").value=Math.floor(t);o={};for(const k in cum)o[k]=cum[k][hi]}
+  $("tCount").textContent=Math.round(o.n).toLocaleString();$("tCents").textContent=money(o.c);$("tScam").textContent=money(o.s);$("tMule").textContent=money(o.m);
+  $("tHeld").textContent=money(o.held);$("tWarned").textContent=money(o.warned);$("tMissed").textContent=money(o.missed);$("tFriction").textContent=Math.round(o.friction).toLocaleString();
 }
-function frame(now){if(playing&&last!==null){t+=(now-last)/1000*speed;if(t>=86399){t=86399;setPlaying(false)}}last=now;draw();requestAnimationFrame(frame)}
+function frame(now){
+  const dt=last===null?0:Math.min(0.25,(now-last)/1000);last=now;
+  if(mode==="live"){ // follow the stream a few seconds behind its newest payment, catching up if far behind
+    if(playing&&lastRowT>=0){const behind=lastRowT-t,step=dt*liveSpeed*(behind>20*liveSpeed?4:behind<2*liveSpeed?0.5:1);t=Math.min(lastRowT,t+step)}
+    if(now-lastTrim>2000){lastTrim=now;trim()}}
+  else if(playing){t+=dt*speed;if(t>=86399){t=86399;setPlaying(false)}}
+  draw();requestAnimationFrame(frame)}
+function trim(){ // keep four simulated hours of payments in memory
+  const cut=lower(t-4*3600);if(cut<5000)return;ev.splice(0,cut);seen=Math.max(0,seen-cut);holds=holds.filter(h=>h[2]>t-4*3600);if(pinned>=0)showPanel(pinned)}
 function nearest(mx,my){let best=-1,bd=64;const gx=mx>>3,gy=my>>3;
-  for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){for(const i of grid.get((gx+dx)+","+(gy+dy))||[]){const d=(X[i]-mx)**2+(Y[i]-my)**2;if(d<bd){bd=d;best=i}}}return best}
-const city=n=>n.m!==undefined&&metros[n.m]?metros[n.m][0]:"";
-function describe(i){const n=nodes[i];
-  if(n.g==="customer")return`${esc(n.name)} · ${n.age} · ${esc(shortCity(city(n)))}`;
-  if(n.g==="business")return`${esc(n.name)} · ${n.staff} staff · ${esc(shortCity(city(n)))}`;
-  return`${esc(GROUP_NAME[n.g])} · ${esc(shortCity(city(n)))}`}
-function showPanel(i){const p=$("panel");if(i<0){p.innerHTML='<h2>Pick an account</h2><p class="hint">Hover over the map to see whose account a light is; click to follow its day.</p>';return}
-  const n=nodes[i],rows=(byNode.get(i)||[]).map(k=>ev[k]);
-  const yrs=d=>d<365?Math.round(d/30)+" months":(d/365).toFixed(1)+" years";
-  let dl=`<dt>Account</dt><dd>${esc(n.id)}</dd><dt>Home</dt><dd>${esc(city(n))}</dd>`;
-  if(n.g==="customer")dl+=`<dt>Age</dt><dd>${n.age} (${BAND[n.band]})</dd><dt>Banks by</dt><dd>${n.digital?"app or online":"branch or phone"}</dd><dt>Account age</dt><dd>${yrs(n.acct_days)}${n.acct_days<365?" (young)":""}</dd><dt>Usual payment</dt><dd>${money(n.usual)}</dd>`;
-  else if(n.g==="business")dl+=`<dt>Staff</dt><dd>${n.staff}</dd><dt>Account age</dt><dd>${yrs(n.acct_days)}</dd>`;
-  else dl+=`<dt>Where</dt><dd>another bank</dd>`;
-  const list=rows.slice(0,80).map(e=>{const out=e[1]===i,o=nodes[out?e[2]:e[1]],tag=e[5]===1?" · scam":e[5]===2?" · forwarded":"";
-    return`<li><span>${hhmm(e[0])}</span><span>${out?"to":"from"} ${esc(o.name||GROUP_NAME[o.g]||o.id)} <span class="hint">${RAIL_NAME[e[4]]}${tag}</span></span><span class="amt" style="color:${e[5]===1?SCAM:e[5]===2?MULE:"inherit"}">${out?"-":"+"}${money(e[3])}</span></li>`}).join("");
-  p.innerHTML=`<h2>${esc(n.name||GROUP_NAME[n.g])}</h2><span class="hint">${esc(GROUP_NAME[n.g])}</span><dl>${dl}</dl><strong>${rows.length} payment${rows.length===1?"":"s"} today</strong>${rows.length?`<ol>${list}</ol>`:'<p class="hint">No payments today.</p>'}<p><button id="unpin">Clear</button></p>`;
+  for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const cx=gx+dx,cy=gy+dy;if(cx<0||cy<0||cx>=gcols||cy>=grows)continue;const c=cy*gcols+cx;
+    for(let k=gridStart[c];k<gridStart[c+1];k++){const i=gridItems[k],g=G[i],d=((X[i]-mx)**2+(Y[i]-my)**2)*(g===CUST||g===BUS||g>=SCAMACC?1:4);if(d<bd){bd=d;best=i}}}return best} // the bank's own accounts first
+const city=i=>M[i]>=0&&metros[M[i]]?metros[M[i]][0]:"";
+const dayNow=()=>mode==="live"?Math.floor(t/86400):(meta.day_index||0);
+function dateOf(day){const[y,m,d]=(meta.start_date||"2025-01-01").split("-").map(Number);
+  return new Date(Date.UTC(y,m-1,d)+day*864e5).toLocaleDateString("en-US",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"UTC"})}
+function describe(i){const d=details.get(i);
+  if(d&&G[i]===CUST)return`${esc(d.name)} · ${d.age+Math.floor(dayNow()/365)} · ${esc(shortCity(city(i)))}`;
+  if(d&&G[i]===BUS)return`${esc(d.name)} · ${d.staff} staff · ${esc(shortCity(city(i)))}`;
+  return`${esc(GROUP_NAME[G[i]])} · ${esc(shortCity(city(i)))}`}
+async function loadPeople(){ // names and details: only fetched once someone points at an account
+  if(peopleState!=="none")return;peopleState="loading";
+  try{const p=await fetch("data/people.json").then(r=>{if(!r.ok)throw new Error();return r.json()});
+    for(const[i,id,name,age,band,days,digital,usual]of p.customer)details.set(i,{id,name,age,band,days,digital,usual});
+    for(const[i,id,name,staff,days]of p.business)details.set(i,{id,name,staff,days});peopleState="done";if(pinned>=0)showPanel(pinned)}catch{peopleState="failed"}}
+function rowsOf(i){return mode==="live"?ev.filter(e=>e[1]===i||e[2]===i):(byNode.get(i)||[]).map(k=>ev[k])}
+function showPanel(i){const p=$("panel");if(i<0){p.innerHTML='<h2>Pick an account</h2><p class="hint">Hover over the map to see whose account a light is; click to follow it.</p>';return}
+  const d=details.get(i),g=G[i],rows=rowsOf(i).filter(e=>e[0]<=t+1).reverse(),days=d?d.days+dayNow():0;
+  const yrs=n=>n<365?Math.round(n/30)+" months":(n/365).toFixed(1)+" years";
+  let dl=`<dt>Home</dt><dd>${esc(city(i))}</dd>`;
+  if(d)dl=`<dt>Account</dt><dd>${esc(d.id)}</dd>`+dl;
+  if(d&&g===CUST)dl+=`<dt>Age</dt><dd>${d.age+Math.floor(dayNow()/365)} (${BAND[d.band]} when the run began)</dd><dt>Banks by</dt><dd>${d.digital?"app or online":"branch or phone"}</dd><dt>Account age</dt><dd>${yrs(days)}${days<365?" (young)":""}</dd><dt>Usual payment</dt><dd>${money(d.usual)}</dd>`;
+  else if(d&&g===BUS)dl+=`<dt>Staff</dt><dd>${d.staff}</dd><dt>Account age</dt><dd>${yrs(days)}</dd>`;
+  else if(g!==CUST&&g!==BUS&&g!==MULEACC)dl+=`<dt>Where</dt><dd>another bank</dd>`;
+  const list=rows.slice(0,80).map(e=>{const out=e[1]===i,o=out?e[2]:e[1],od=details.get(o),tag=(e[5]===1?" · scam":e[5]===2?" · forwarded":"")+(e[6]>0?" · "+ACTION_WORD(e[6]):"");
+    return`<li><span>${hhmm(e[0])}</span><span>${out?"to":"from"} ${esc(od?od.name:GROUP_NAME[G[o]])} <span class="hint">${RAIL_NAME[e[4]]}${tag}</span></span><span class="amt" style="color:${e[5]===1?SCAM:e[5]===2?MULE:"inherit"}">${out?"-":"+"}${money(e[3])}</span></li>`}).join("");
+  const when=mode==="live"?"in the last few simulated hours":"so far today";
+  p.innerHTML=`<h2>${esc(d?d.name:GROUP_NAME[g])}</h2><span class="hint">${esc(GROUP_NAME[g])}${peopleState==="loading"?" · loading details…":""}</span><dl>${dl}</dl><strong>${rows.length} payment${rows.length===1?"":"s"} ${when}</strong>${rows.length?`<ol>${list}</ol>`:'<p class="hint">No payments yet.</p>'}<p><button id="unpin">Clear</button></p>`;
   $("unpin").onclick=()=>{pinned=-1;showPanel(-1)}}
 function setPlaying(v){playing=v;$("play").textContent=v?"Pause":"Play";$("play").setAttribute("aria-pressed",String(!v))}
-live.addEventListener("pointermove",e=>{if(!grid)return;const r=live.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,i=nearest(mx,my);hover=i;const tip=$("tip");
+live.addEventListener("pointermove",e=>{if(!gridStart)return;loadPeople();const r=live.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,i=nearest(mx,my);hover=i;const tip=$("tip");
   if(i<0){tip.style.display="none";return}tip.innerHTML=describe(i);tip.style.display="block";
   const tw=tip.offsetWidth;tip.style.left=Math.min(W-tw-6,Math.max(6,mx+12))+"px";tip.style.top=Math.max(6,my-34)+"px"});
 live.addEventListener("pointerleave",()=>{hover=-1;$("tip").style.display="none"});
-live.addEventListener("click",e=>{if(!grid)return;const r=live.getBoundingClientRect(),i=nearest(e.clientX-r.left,e.clientY-r.top);if(i>=0){pinned=i;hover=i;showPanel(i)}});
-$("play").onclick=()=>{if(t>=86399)t=0;setPlaying(!playing)};
+live.addEventListener("click",e=>{if(!gridStart)return;loadPeople();const r=live.getBoundingClientRect(),i=nearest(e.clientX-r.left,e.clientY-r.top);if(i>=0){pinned=i;hover=i;showPanel(i)}});
+$("play").onclick=()=>{if(mode==="day"&&t>=86399)t=0;setPlaying(!playing)};
 $("time").oninput=e=>{t=+e.target.value};
 $("speed").onchange=e=>{speed=+e.target.value};
 $("scamsOnly").onclick=e=>{scamsOnly=!scamsOnly;e.currentTarget.setAttribute("aria-pressed",String(scamsOnly))};
-function legend(){const counts=RAIL_NAME.map((_,r)=>ev.filter(e=>e[4]===r).length),scams=ev.some(e=>e[5]===1);
-  $("legend").innerHTML=RAIL_NAME.map((n,r)=>counts[r]?`<button class="chip" data-r="${r}" aria-pressed="true"><i style="background:${RAIL_COL[r]}"></i>${n} <span class="hint">${counts[r].toLocaleString()}</span></button>`:"").join("")+
-  `<span class="chip"><i style="background:${SCAM}"></i>Scam payment${scams?` <span class=hint>${ev.filter(e=>e[5]===1).length} today</span>`:" <span class=hint>(none today)</span>"}</span><span class="chip"><i style="background:${MULE}"></i>Mule forwards it <span class=hint>${ev.filter(e=>e[5]===2).length} today</span></span>`;
+$("decisions").onclick=e=>{showDec=!showDec;e.currentTarget.setAttribute("aria-pressed",String(showDec));$("decTotals").classList.toggle("on",showDec);legend()};
+function legend(){const counts=mode==="day"?RAIL_NAME.map((_,r)=>ev.filter(e=>e[4]===r).length):RAIL_NAME.map(()=>-1);
+  const nS=mode==="day"?` <span class=hint>${ev.filter(e=>e[5]===1).length} today</span>`:"",nM=mode==="day"?` <span class=hint>${ev.filter(e=>e[5]===2).length} today</span>`:"";
+  let h=RAIL_NAME.map((n,r)=>counts[r]!==0?`<button class="chip" data-r="${r}" aria-pressed="${railOn[r]}"><i style="background:${RAIL_COL[r]}"></i>${n}${counts[r]>0?` <span class="hint">${counts[r].toLocaleString()}</span>`:""}</button>`:"").join("");
+  h+=showDec?`<span class="chip"><i class="ring" style="border-color:${SCAM}"></i>Scam payment${nS}</span><span class="chip"><i class="ring" style="border-color:${MULE}"></i>Mule forwards it${nM}</span>`
+    :`<span class="chip"><i style="background:${SCAM}"></i>Scam payment${nS}</span><span class="chip"><i style="background:${MULE}"></i>Mule forwards it${nM}</span>`;
+  if(showDec)h+=`<span class="sep"></span><span class="chip"><i class="sq" style="background:${HOLD}"></i>Held: the bank calls the customer</span><span class="chip"><i style="background:${WARN}"></i>Warned</span><span class="chip"><i style="background:${RAIL_COL[0]};opacity:.35"></i>Allowed (its rail's colour, faded)</span><span class="chip"><i style="background:${FADE};opacity:.5"></i>Not scored (cards, money arriving)</span>`;
+  $("legend").innerHTML=h;
   $("legend").querySelectorAll("button").forEach(b=>b.onclick=()=>{const r=+b.dataset.r;railOn[r]=!railOn[r];b.setAttribute("aria-pressed",String(railOn[r]))})}
+function banner(kind,text){const b=$("banner");b.classList.toggle("sim",kind!=="off");$("bannerHead").innerHTML=kind==="live"?'<span class="live-dot"></span>LIVE, SIMULATED':kind==="day"?"RECORDED DAY, SIMULATED":"LIVE FEED OFF";$("bannerText").textContent=text}
+function onLive(d){const now=performance.now();
+  for(const e of d.rows){if(ev.length&&e[0]<ev[ev.length-1][0])continue;ev.push(e);
+    if(e[5]===1&&G[e[2]]===MULEACC)openHold.set(e[2],e[0]);
+    else if(e[5]===2&&openHold.has(e[1])){holds.push([e[1],openHold.get(e[1]),e[0]]);openHold.delete(e[1])}}
+  if(d.rows.length){const rt=ev[ev.length-1][0];
+    if(prevLive&&rt>prevLive.rt){const r=(rt-prevLive.rt)/((now-prevLive.now)/1000);if(r>0&&r<1e5)liveSpeed=liveSpeed*0.8+r*0.2}
+    if(lastRowT<0){t=ev[0][0]}lastRowT=rt;prevLive={rt,now}}}
+function connect(url){return new Promise(resolve=>{let ok=false;es=new EventSource(url);
+  const timer=setTimeout(()=>{if(!ok){es.close();resolve(false)}},6000);
+  es.onmessage=m=>{const d=JSON.parse(m.data);if(!ok){ok=true;clearTimeout(timer);resolve(true)}onLive(d)};
+  es.onerror=()=>{if(!ok){clearTimeout(timer);es.close();resolve(false)}else banner("off","The live feed dropped; reconnecting. The payments already received keep playing.")};
+  es.onopen=()=>{if(ok)banner("live",liveText())}})}
+const liveText=()=>`Payments replayed from the simulator, scored by the live model as they arrive (about ${Math.round(liveSpeed)} simulated seconds every real second).`;
 async function load(){
   try{
-    const files=["data/meta.json","data/nodes.json","data/events.json","data/metros.json","data/states-10m.json"];
-    const [m,n,e,mt,map]=await Promise.all(files.map(f=>fetch(f).then(r=>{if(!r.ok)throw new Error(f);return r.json()})));
-    meta=m;nodes=n;ev=e;metros=mt;us=map;$("seed").textContent=String(m.seed);
-    nation=topojson.feature(us,us.objects.nation);stateMesh=topojson.mesh(us,us.objects.states,(a,b)=>a!==b);
-    const sim=m.events_source==="simulated";$("banner").classList.toggle("sim",sim);
-    $("bannerHead").textContent=sim?"SIMULATED DAY":"DEMO, NOT SIMULATED";
-    $("bannerText").textContent=sim?`Accounts and payments both come from the simulator: ${m.note}.`:"The accounts are the real simulated population; the payments are made up so you can see the look.";
-    $("dayLabel").textContent=m.day||"one day";
-    prepare();layout();legend();showPanel(-1);setPlaying(playing);if(!playing)t=14*3600;
-    new ResizeObserver(()=>layout()).observe(fig);requestAnimationFrame(frame);
+    const files=["data/meta.json","data/nodes.json","data/metros.json","data/states-10m.json"];
+    const [m,n,mt,map]=await Promise.all(files.map(f=>fetch(f).then(r=>{if(!r.ok)throw new Error(f);return r.json()})));
+    meta=m;metros=mt;
+    if(Array.isArray(n)){N=n.length;G=new Uint8Array(N);M=new Int32Array(N);n.forEach((r,i)=>{G[i]=GROUPS.indexOf(r.g);M[i]=r.m??-1;if(r.name)details.set(i,{id:r.id,name:r.name,age:r.age,band:r.band,days:r.acct_days,digital:r.digital,usual:r.usual,staff:r.staff})});peopleState="done"}
+    else{N=n.g.length;G=Uint8Array.from(n.g);M=Int32Array.from(n.m)}
+    nation=topojson.feature(map,map.objects.nation);stateMesh=topojson.mesh(map,map.objects.states,(a,b)=>a!==b);
+    $("source").textContent=`Source: scamsim run ${m.run||""}, seed ${m.seed}, ${m.config} size (${(m.customers||0).toLocaleString()} customers, ${N.toLocaleString()} accounts on the map).`;
+    const wantLive=m.live_url&&!new URLSearchParams(location.search).has("day");
+    if(wantLive&&await connect(m.live_url)){mode="live";
+      $("scrubBox").hidden=true;$("speed").hidden=true;$("speedLabel").hidden=true;$("lCount").textContent="Payments since you opened the page";
+      $("title").textContent="The bank, live";tot=newTotals();banner("live",liveText());setInterval(()=>{if(mode==="live"&&es&&es.readyState===1)banner("live",liveText());if(pinned>=0)showPanel(pinned)},4000)}
+    else{ev=await fetch("data/events.json").then(r=>{if(!r.ok)throw new Error("data/events.json");return r.json()});mode="day";prepare();
+      $("title").textContent="A day in the bank";$("dayLabel").textContent=m.day||"one day";
+      banner(wantLive?"off":"day",(wantLive?"The live feed isn't running, so this is a recorded day instead: ":"")+`every payment of ${m.day}, with the live model's decision for each one.`)}
+    layout();legend();showPanel(-1);setPlaying(playing);if(!playing&&mode==="day")t=14*3600;
+    let rt=null;new ResizeObserver(()=>{clearTimeout(rt);rt=setTimeout(layout,150)}).observe(fig);requestAnimationFrame(frame);
   }catch(err){$("panel").innerHTML='<h2>Couldn\'t load the bank</h2><p class="hint">Missing: '+esc(err.message)+'. See site/README.md to build the data files.</p>'}
 }
 load();

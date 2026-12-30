@@ -94,6 +94,16 @@ def test_realtime_services_start_only_on_purpose(name: str) -> None:
     assert SERVICES[name]["profiles"] == ["realtime"]
 
 
+def test_the_live_map_feed_starts_only_on_purpose_and_holds_no_secrets() -> None:
+    """The feed sits between the public page and the private stream: it must not know the Redis
+    password, must not be able to write the stream's data, and starts only with its profile."""
+    feed = SERVICES["mapfeed"]
+    assert feed["profiles"] == ["live"]
+    assert not any("PASSWORD" in k for k in feed["environment"])
+    assert all(str(v).endswith(":ro") for v in feed["volumes"])
+    assert _megabytes(feed["mem_limit"]) <= 256
+
+
 @pytest.mark.parametrize("name", sorted(SERVICES))
 def test_every_service_has_a_health_check(name: str) -> None:
     assert "test" in SERVICES[name]["healthcheck"]

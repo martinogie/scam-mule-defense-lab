@@ -287,6 +287,26 @@ class Processor:
             self.r.hdel(META, "alert")
 
 
+def start_offset_for(r: Any, topic: str, new_topic: bool = False) -> int:
+    """Where in `topic` to carry on. The features in Redis were built from one stream; carrying on
+    onto another topic (the live map replays the later months on their own topic) happens only on
+    purpose, with `new_topic`: that topic is read from its start and every feature is kept."""
+    raw = r.hget(META, "topic")
+    stored = raw.decode() if isinstance(raw, bytes) else raw
+    if new_topic:
+        if stored == topic:
+            raise SystemExit(f"Redis already follows {topic}; drop --new-topic to carry on")
+        r.hset(META, mapping={"topic": topic, "offset": -1})
+        return 0
+    if stored is None:  # state from before topics were recorded: it belongs to this one
+        r.hset(META, "topic", topic)
+    elif stored != topic:
+        raise SystemExit(
+            f"Redis holds the features of {stored}; to carry them on onto {topic} use --new-topic"
+        )
+    return int(r.hget(META, "offset")) + 1
+
+
 def follow(
     proc: Processor,
     poll: Callable[[], list[tuple[int, Event]]],
@@ -343,6 +363,11 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs Kafk
     rn.add_argument("--db", type=int, required=True)
     rn.add_argument("--until-end", action="store_true", help="stop at the end of the topic")
     rn.add_argument("--record", action="store_true", help="write every decision to Parquet")
+    rn.add_argument(
+        "--new-topic",
+        action="store_true",
+        help="carry the features on onto this run's topic from its start (the live map)",
+    )
     rn.add_argument("--http-every", type=int, default=0)
     rn.add_argument("--service", default=os.environ.get("SCORING_URL", "http://scoring:8000"))
     args = parser.parse_args(argv)
@@ -386,7 +411,7 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs Kafk
         http=(lambda e: call_service(args.service, e)) if args.http_every else None,
         http_every=args.http_every,
     )
-    start_offset = int(r.hget(META, "offset")) + 1
+    start_offset = start_offset_for(r, events_topic(args.tag), args.new_topic)
     consumer = Consumer(
         {
             **consumer_config(f"processor-{args.tag}"),

@@ -73,11 +73,16 @@ def build_nodes(
     businesses: Businesses | None,
     outside_metro: dict[AccountKind, np.ndarray] | None = None,
     day: int = 0,
+    everyone: bool = False,
 ) -> Nodes:
-    """One record per drawn account: customers open on `day`, businesses, other banks' accounts."""
+    """One record per drawn account: customers open on `day` (all customers, also those who join
+    or leave later, with `everyone`: the live map runs for months), businesses, other banks'
+    accounts. Account ages are as of `day` (negative = joins later)."""
     records: list[dict[str, Any]] = []
     index: dict[int, int] = {}
-    open0 = np.flatnonzero(customers.open_on(day))
+    open0 = (
+        np.arange(len(customers.account)) if everyone else np.flatnonzero(customers.open_on(day))
+    )
     ages = customers.age_on(day)
     bands = age_band_of(ages)
     for i in open0:
