@@ -1,0 +1,433 @@
+{
+  "note": "Real sanctions lists (OFAC SDN, OpenSanctions); altered names built from them; false alarms counted on made-up (Faker) customers. Not a test of any real system.",
+  "half": "test",
+  "threshold": 0.92,
+  "threshold_was": "fixed in advance",
+  "false_alarm_budget_per_1000": 2.0,
+  "birth_year_gap": 2,
+  "at_threshold": {
+    "threshold": 0.92,
+    "caught": 0.8736,
+    "caught_by_alteration": {
+      "as listed": 0.998,
+      "dropped middle name": 0.9817,
+      "first name as initial": 0.8493,
+      "legal ending changed": 0.9993,
+      "other alphabet": 0.382,
+      "reordered": 0.998,
+      "respelled (sounds alike)": 0.9656,
+      "typo": 0.9471
+    },
+    "false_alarms_per_1000": 2.05,
+    "name_hits_per_1000_before_second_check": 21.767
+  },
+  "caught_by_list_and_kind": {
+    "ofac/organisation": 0.9848,
+    "ofac/person": 0.9908,
+    "opensanctions/organisation": 0.8444,
+    "opensanctions/person": 0.8442
+  },
+  "altered_names": 18714,
+  "cases_by_alteration": {
+    "as listed": 3000,
+    "dropped middle name": 820,
+    "first name as initial": 1500,
+    "legal ending changed": 1500,
+    "other alphabet": 3000,
+    "reordered": 3000,
+    "respelled (sounds alike)": 2908,
+    "typo": 2986
+  },
+  "made_up_customers": 60000,
+  "false_alarm_examples": [
+    {
+      "score": 1.0,
+      "made_up_name": "William Wilson",
+      "listed_name": "WILSON, William"
+    },
+    {
+      "score": 1.0,
+      "made_up_name": "John Ryan",
+      "listed_name": "John Ryan"
+    },
+    {
+      "score": 1.0,
+      "made_up_name": "Cherry Inc",
+      "listed_name": "Cherry"
+    },
+    {
+      "score": 1.0,
+      "made_up_name": "Cherry Inc",
+      "listed_name": "Cherry"
+    },
+    {
+      "score": 1.0,
+      "made_up_name": "Cherry Inc",
+      "listed_name": "Cherry"
+    },
+    {
+      "score": 0.9929,
+      "made_up_name": "Russell & Scott",
+      "listed_name": "SCOTT RUSSEL"
+    },
+    {
+      "score": 0.9917,
+      "made_up_name": "Andrew Johnson",
+      "listed_name": "ANDRE, Johnson"
+    },
+    {
+      "score": 0.9917,
+      "made_up_name": "Andrew Johnson",
+      "listed_name": "ANDRE, Johnson"
+    },
+    {
+      "score": 0.99,
+      "made_up_name": "Andrew Lang",
+      "listed_name": "Andrew Langa"
+    },
+    {
+      "score": 0.9733,
+      "made_up_name": "Michael Chung",
+      "listed_name": "Michael Chong"
+    }
+  ],
+  "curve": [
+    {
+      "threshold": 0.8,
+      "caught": 0.9065,
+      "caught_by_alteration": {
+        "as listed": 0.998,
+        "dropped middle name": 0.9902,
+        "first name as initial": 0.8553,
+        "legal ending changed": 0.9993,
+        "other alphabet": 0.5593,
+        "reordered": 0.998,
+        "respelled (sounds alike)": 0.9763,
+        "typo": 0.9598
+      },
+      "false_alarms_per_1000": 89.133,
+      "name_hits_per_1000_before_second_check": 372.65
+    },
+    {
+      "threshold": 0.81,
+      "caught": 0.905,
+      "caught_by_alteration": {
+        "as listed": 0.998,
+        "dropped middle name": 0.9902,
+        "first name as initial": 0.8553,
+        "legal ending changed": 0.9993,
+        "other alphabet": 0.5507,
+        "reordered": 0.998,
+        "respelled (sounds alike)": 0.9756,
+        "typo": 0.9595
+      },
+      "false_alarms_per_1000": 63.533,
+      "name_hits_per_1000_before_second_check": 297.333
+    },
+    {
+      "threshold": 0.82,
+      "caught": 0.9041,
+      "caught_by_alteration": {
+        "as listed": 0.998,
+        "dropped middle name": 0.9902,
+        "first name as initial": 0.8553,
+        "legal ending changed": 0.9993,
+        "other alphabet": 0.545,
+        "reordered": 0.998,
+        "respelled (sounds alike)": 0.9756,
+        "typo": 0.9595
+      },
+      "false_alarms_per_1000": 47.833,
+      "name_hits_per_1000_before_second_check": 240.1
+    },
+    {
+      "threshold": 0.83,
+      "caught": 0.9031,
+      "caught_by_alteration": {
+        "as listed": 0.998,
+        "dropped middle name": 0.9902,
+        "first name as initial": 0.8553,
+        "legal ending changed": 0.9993,
+        "other alphabet": 0.5387,
+        "reordered": 0.998,
+        "respelled (sounds alike)": 0.9756,
+        "typo": 0.9595
+      },
+      "false_alarms_per_1000": 35.717,
+      "name_hits_per_1000_before_second_check": 192.133
+    },
+    {
+      "threshold": 0.84,
+      "caught": 0.9022,
+      "caught_by_alteration": {
+        "as listed": 0.998,
+        "dropped middle name": 0.989,
+        "first name as initial": 0.8553,
+        "legal ending changed": 0.9993,
+        "other alphabet": 0.5343,
+        "reordered": 0.998,
+        "respelled (sounds alike)": 0.9752,
+        "typo": 0.9591
+      },
+      "false_alarms_per_1000": 23.817,
+      "name_hits_per_1000_before_second_check": 141.733
+    },
+    {
+      "threshold": 0.85,
+      "caught": 0.9003,
+      "caught_by_alteration": {
+        "as listed": 0.998,
+        "dropped middle name": 0.9829,
+        "first name as initial": 0.8553,
+        "legal ending changed": 0.9993,
+        "other alphabet": 0.5267,
+        "reordered": 0.998,
+        "respelled (sounds alike)": 0.9752,
+        "typo": 0.9568
+      },
+      "false_alarms_per_1000": 17.933,
+      "name_hits_per_1000_before_second_check": 114.25
+    },
+    {
+      "threshold": 0.86,
+      "caught": 0.8992,
+      "caught_by_alteration": {
+        "as listed": 0.998,
+        "dropped middle name": 0.9829,
+        "first name as initial": 0.8553,
+        "legal ending changed": 0.9993,
+        "other alphabet": 0.5197,
+        "reordered": 0.998,
+        "respelled (sounds alike)": 0.9752,
+        "typo": 0.9568
+      },
+      "false_alarms_per_1000": 13.583,
+      "name_hits_per_1000_before_second_check": 91.6
+    },
+    {
+      "threshold": 0.87,
+      "caught": 0.8981,
+      "caught_by_alteration": {
+        "as listed": 0.998,
+        "dropped middle name": 0.9829,
+        "first name as initial": 0.8553,
+        "legal ending changed": 0.9993,
+        "other alphabet": 0.5133,
+        "reordered": 0.998,
+        "respelled (sounds alike)": 0.9746,
+        "typo": 0.9568
+      },
+      "false_alarms_per_1000": 11.217,
+      "name_hits_per_1000_before_second_check": 73.367
+    },
+    {
+      "threshold": 0.88,
+      "caught": 0.8954,
+      "caught_by_alteration": {
+        "as listed": 0.998,
+        "dropped middle name": 0.9829,
+        "first name as initial": 0.8493,
+        "legal ending changed": 0.9993,
+        "other alphabet": 0.5023,
+        "reordered": 0.998,
+        "respelled (sounds alike)": 0.9735,
+        "typo": 0.9551
+      },
+      "false_alarms_per_1000": 6.95,
+      "name_hits_per_1000_before_second_check": 55.117
+    },
+    {
+      "threshold": 0.89,
+      "caught": 0.8917,
+      "caught_by_alteration": {
+        "as listed": 0.998,
+        "dropped middle name": 0.9829,
+        "first name as initial": 0.8493,
+        "legal ending changed": 0.9993,
+        "other alphabet": 0.4827,
+        "reordered": 0.998,
+        "respelled (sounds alike)": 0.9728,
+        "typo": 0.9524
+      },
+      "false_alarms_per_1000": 5.117,
+      "name_hits_per_1000_before_second_check": 41.917
+    },
+    {
+      "threshold": 0.9,
+      "caught": 0.8878,
+      "caught_by_alteration": {
+        "as listed": 0.998,
+        "dropped middle name": 0.9829,
+        "first name as initial": 0.8493,
+        "legal ending changed": 0.9993,
+        "other alphabet": 0.4597,
+        "reordered": 0.998,
+        "respelled (sounds alike)": 0.9728,
+        "typo": 0.9508
+      },
+      "false_alarms_per_1000": 3.883,
+      "name_hits_per_1000_before_second_check": 35.017
+    },
+    {
+      "threshold": 0.91,
+      "caught": 0.8767,
+      "caught_by_alteration": {
+        "as listed": 0.998,
+        "dropped middle name": 0.9817,
+        "first name as initial": 0.8493,
+        "legal ending changed": 0.9993,
+        "other alphabet": 0.3947,
+        "reordered": 0.998,
+        "respelled (sounds alike)": 0.9711,
+        "typo": 0.9488
+      },
+      "false_alarms_per_1000": 2.617,
+      "name_hits_per_1000_before_second_check": 27.35
+    },
+    {
+      "threshold": 0.92,
+      "caught": 0.8736,
+      "caught_by_alteration": {
+        "as listed": 0.998,
+        "dropped middle name": 0.9817,
+        "first name as initial": 0.8493,
+        "legal ending changed": 0.9993,
+        "other alphabet": 0.382,
+        "reordered": 0.998,
+        "respelled (sounds alike)": 0.9656,
+        "typo": 0.9471
+      },
+      "false_alarms_per_1000": 2.05,
+      "name_hits_per_1000_before_second_check": 21.767
+    },
+    {
+      "threshold": 0.93,
+      "caught": 0.8016,
+      "caught_by_alteration": {
+        "as listed": 0.998,
+        "dropped middle name": 0.1707,
+        "first name as initial": 0.8473,
+        "legal ending changed": 0.9993,
+        "other alphabet": 0.2727,
+        "reordered": 0.998,
+        "respelled (sounds alike)": 0.9274,
+        "typo": 0.8667
+      },
+      "false_alarms_per_1000": 1.467,
+      "name_hits_per_1000_before_second_check": 15.0
+    },
+    {
+      "threshold": 0.94,
+      "caught": 0.7985,
+      "caught_by_alteration": {
+        "as listed": 0.998,
+        "dropped middle name": 0.1659,
+        "first name as initial": 0.8473,
+        "legal ending changed": 0.9993,
+        "other alphabet": 0.2663,
+        "reordered": 0.998,
+        "respelled (sounds alike)": 0.9188,
+        "typo": 0.8637
+      },
+      "false_alarms_per_1000": 1.033,
+      "name_hits_per_1000_before_second_check": 10.867
+    },
+    {
+      "threshold": 0.95,
+      "caught": 0.793,
+      "caught_by_alteration": {
+        "as listed": 0.998,
+        "dropped middle name": 0.1646,
+        "first name as initial": 0.8473,
+        "legal ending changed": 0.9993,
+        "other alphabet": 0.2543,
+        "reordered": 0.998,
+        "respelled (sounds alike)": 0.9054,
+        "typo": 0.8547
+      },
+      "false_alarms_per_1000": 0.65,
+      "name_hits_per_1000_before_second_check": 9.217
+    },
+    {
+      "threshold": 0.96,
+      "caught": 0.7605,
+      "caught_by_alteration": {
+        "as listed": 0.998,
+        "dropped middle name": 0.1646,
+        "first name as initial": 0.5487,
+        "legal ending changed": 0.9993,
+        "other alphabet": 0.242,
+        "reordered": 0.998,
+        "respelled (sounds alike)": 0.8831,
+        "typo": 0.8349
+      },
+      "false_alarms_per_1000": 0.317,
+      "name_hits_per_1000_before_second_check": 6.917
+    },
+    {
+      "threshold": 0.97,
+      "caught": 0.7165,
+      "caught_by_alteration": {
+        "as listed": 0.998,
+        "dropped middle name": 0.161,
+        "first name as initial": 0.238,
+        "legal ending changed": 0.9993,
+        "other alphabet": 0.226,
+        "reordered": 0.998,
+        "respelled (sounds alike)": 0.8257,
+        "typo": 0.788
+      },
+      "false_alarms_per_1000": 0.283,
+      "name_hits_per_1000_before_second_check": 5.65
+    },
+    {
+      "threshold": 0.98,
+      "caught": 0.6717,
+      "caught_by_alteration": {
+        "as listed": 0.998,
+        "dropped middle name": 0.1488,
+        "first name as initial": 0.1387,
+        "legal ending changed": 0.9993,
+        "other alphabet": 0.195,
+        "reordered": 0.998,
+        "respelled (sounds alike)": 0.7022,
+        "typo": 0.712
+      },
+      "false_alarms_per_1000": 0.15,
+      "name_hits_per_1000_before_second_check": 4.967
+    },
+    {
+      "threshold": 0.99,
+      "caught": 0.5771,
+      "caught_by_alteration": {
+        "as listed": 0.998,
+        "dropped middle name": 0.1341,
+        "first name as initial": 0.004,
+        "legal ending changed": 0.9993,
+        "other alphabet": 0.154,
+        "reordered": 0.998,
+        "respelled (sounds alike)": 0.4378,
+        "typo": 0.4896
+      },
+      "false_alarms_per_1000": 0.15,
+      "name_hits_per_1000_before_second_check": 4.283
+    },
+    {
+      "threshold": 1.0,
+      "caught": 0.428,
+      "caught_by_alteration": {
+        "as listed": 0.998,
+        "dropped middle name": 0.1244,
+        "first name as initial": 0.002,
+        "legal ending changed": 0.9993,
+        "other alphabet": 0.1157,
+        "reordered": 0.998,
+        "respelled (sounds alike)": 0.012,
+        "typo": 0.0121
+      },
+      "false_alarms_per_1000": 0.083,
+      "name_hits_per_1000_before_second_check": 3.75
+    }
+  ],
+  "seconds": 1085
+}

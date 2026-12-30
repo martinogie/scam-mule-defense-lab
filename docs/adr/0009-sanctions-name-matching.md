@@ -17,8 +17,8 @@ Petrov" (another alphabet); "محمد" (Arabic, where short vowels are usually n
 that only catches exact names misses most of these. A screen that flags everything close drowns
 analysts in false alarms: every "Mohammed" on the list would flag every customer called Mohammed.
 
-The lists hold 84,842 listed people and organisations with 321,486 names (30 Dec 2026), 92,456 of
-them in other alphabets.
+The lists hold 82,021 listed people and organisations with 316,017 names (30 Dec 2026, after
+leaving out counter-sanctions lists).
 
 ## What matters
 
@@ -56,18 +56,38 @@ them in other alphabets.
 - **Scores**, each 0 to 1, best one wins:
   - exact: the same words;
   - close spelling: each word of the shorter name against its best partner (Jaro-Winkler);
-  - sounds alike: the share of words with the same metaphone code;
+  - sounds alike: a word's close-spelling score raised halfway to 1 when the two words share a
+    metaphone code, so "MOHAMMED"/"MUHAMMAD" (0.85 -> 0.93) score high but codes that collide by
+    chance ("ZUNIGA"/"SNAKE", "YVONNE"/"FIONA") don't reach 1 (changed in step 3: a code alone
+    counting as a full match gave too many false alarms);
   - other alphabet: the share of words with the same consonant skeleton, only when one of the two
     names is written in Arabic, Hebrew, Persian or a similar script (for Latin names the skeleton
-    would make "PUTIN" equal "POTANIN").
+    would make "PUTIN" equal "POTANIN"). All vowels are dropped, W and Y included (Arabic writes
+    long u and i with them); a skeleton of only two letters counts 0.9, not 1.
+  - an initial counts 0.9 against a word it starts ("J" for "JOHN"), so "J DOE" can still reach a
+    hit (step 3).
+  - Words are paired one-to-one, best pairs first: "WILSON WILSON" can't use the single
+    "WILSON" of "BOB WILSON" twice (a bug found in step 3).
   - A longer name's extra words cost 0.08 each (a dropped middle name), or 0.25 each when the
     shorter name is a single word ("JOHN" inside "JOHN DOE" is weak evidence).
+- **Lists:** OFAC and the OpenSanctions sanctions collection, without entries listed only by
+  Russian, Iranian or Chinese counter-sanctions programs (aimed at American and allied people and
+  firms, e.g. Russia's list of Americans barred from entering Russia). A US bank doesn't screen
+  against them; on made-up US customers they were most of the exact-namesake false alarms (step 3).
 - **Kind:** customers who are people are checked against listed people, businesses against listed
   organisations; payees against both.
 - **Threshold:** chosen in step 3 on half of the listed names (altered-name test, false alarms on
   the made-up customers), written down before it is tested once on the other half.
 - Codes shorter than two letters (initials) keep the word itself, so "DOE" can't match the initial
   "D" by sound.
+- **Second check before an alert** (added in step 3, 30 Dec 2026; plan amendment in
+  `docs/experiments/phase7_screening_plan.md` section 6). Names alone could not meet the false-alarm
+  budget: exact namesakes ("William Brown" is on the lists) gave 6.2 false alarms per 1,000
+  customers even at a threshold of 1.0. As real screening teams do, a name hit is then compared
+  with the details the bank holds: a listed person is cleared when every birth year on the list is
+  more than 2 years from the customer's; a listed organisation is cleared when its listed countries
+  are known and the customer's country is not among them. A hit without these details on the list
+  is never cleared. Each cleared hit keeps its reason, so it can be audited.
 
 ## Consequences
 
@@ -77,8 +97,11 @@ them in other alphabets.
 - Transliteration is only as good as `anyascii`: Chinese names come out as run-together syllables
   ("JinZhengEn"), so Chinese-script names will mostly be caught through their Latin aliases on the
   lists, not their own script. Step 3 reports results by alteration type and script.
-- Birth dates and countries on the lists are not used for scoring; the analyst sees them when
-  reviewing a hit.
+- Birth dates and countries are not used in the name score; they are used only by the second
+  check, which can clear a hit but never create one. It is only as good as the bank's customer
+  details and the lists' details: a wrong birth year on file could clear a true match, so the
+  2-year margin is deliberately loose. People with no birth year on a list (69 of 7,603 on OFAC,
+  9,874 of 41,443 on OpenSanctions) are never cleared by it.
 - The lists change: `intel.sanctions --refresh` downloads them again; results state the list date.
 
 ## Conclusion

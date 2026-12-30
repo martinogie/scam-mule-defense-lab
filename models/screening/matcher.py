@@ -9,13 +9,20 @@ How a name is checked (ADR 0009):
 2. **Score each candidate four ways,** each from 0 to 1, words in any order:
    - **exact:** the same words;
    - **close spelling:** each word against its best partner by Jaro-Winkler similarity (high
-     when the letters mostly agree, especially at the start), so typos still score high;
-   - **sounds alike:** the share of words with the same sounds-alike code;
+     when the letters mostly agree, especially at the start), so typos still score high; a lone
+     initial against a word starting with it counts 0.9;
+   - **sounds alike:** as close spelling, but a word pair with the same sounds-alike code gets
+     its score raised halfway to 1 (the code is evidence, not proof);
    - **other alphabet:** the share of words with the same consonant skeleton.
    A missing word (a dropped middle name) costs a little, not everything.
 3. **The best of the four is the score,** and the hit records which way matched, so an analyst
    sees why a name was flagged. The threshold that turns a score into an alert is chosen in
    step 3 on half of the listed names and tested once on the other half.
+4. **A second check clears hits that can't be the same party** (`clear`), as banks do with
+   other identifying details: a listed person whose every known birth year is more than
+   `BIRTH_YEAR_GAP` years from the customer's, or a listed organisation registered only outside
+   the US when the customer is a US business. Hits without those details are never cleared.
+   This relies on the customer's details being accurate, as all such checks do.
 
 All results are about simulated names (Faker): no real private person is ever screened.
 """
@@ -23,7 +30,7 @@ All results are about simulated names (Faker): no real private person is ever sc
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -41,6 +48,9 @@ COMMON_KEY = 2_000
 MISSING_WORD_COST = 0.08
 MISSING_WORD_COST_ONE_WORD = 0.25
 MAX_CANDIDATES = 400
+# The second check: birth years further apart than this can't be the same person. Two years
+# allows for lists giving "circa" years and for a birthday around the turn of the year.
+BIRTH_YEAR_GAP = 2
 
 
 @dataclass(frozen=True)
@@ -51,6 +61,8 @@ class Listed:
     source: str
     kind: str  # "person" or "organisation"
     name: Name
+    birth_years: tuple[int, ...] = ()
+    countries: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -61,39 +73,87 @@ class Hit:
     score: float
     method: str  # which way matched best
     scores: dict[str, float]
+    birth_years: tuple[int, ...] = ()
+    countries: tuple[str, ...] = ()
 
 
-def _aligned(a: Sequence[str], b: Sequence[str], same: bool) -> float:
-    """Average over the shorter name's words of the best partner in the longer name, minus the
-    cost of the longer name's extra words. `same=True` counts only equal keys (1 or 0)."""
-    short, long_ = (a, b) if len(a) <= len(b) else (b, a)
+def clear(hit: Hit, birth_year: int | None = None, country: str | None = None) -> str | None:
+    """Why a name hit can't be the listed party, or None if it can't be cleared."""
+    if (
+        birth_year is not None
+        and hit.birth_years
+        and all(abs(birth_year - y) > BIRTH_YEAR_GAP for y in hit.birth_years)
+    ):
+        years = ", ".join(str(y) for y in hit.birth_years)
+        return f"born {birth_year}; listed person born {years}"
+    if country is not None and hit.countries and country not in hit.countries:
+        return f"registered in {country}; listed organisation only in {', '.join(hit.countries)}"
+    return None
+
+
+# A lone initial ("J") against a word starting with it ("JOHN"): likely the same, not certain.
+INITIAL_SCORE = 0.9
+# The same two-letter skeleton ("WOODS" and "DAESH" in Hebrew letters both give "DS"): weak.
+SHORT_SKELETON_SCORE = 0.9
+
+
+def _spelling(a: str, b: str) -> float:
+    if (len(a) == 1 or len(b) == 1) and a[0] == b[0]:
+        return max(INITIAL_SCORE, JaroWinkler.similarity(a, b))
+    return JaroWinkler.similarity(a, b)
+
+
+def _aligned(short: int, long_: int, score: Callable[[int, int], float]) -> float:
+    """Average over the shorter name's words of their partners in the longer name, minus the
+    cost of the longer name's extra words. Partners are one-to-one, best pairs first, so
+    "WILSON WILSON" can't use the single "WILSON" of "BOB WILSON" twice."""
     if not short:
         return 0.0
-    if same:
-        pool = Counter(long_)
-        found = 0
-        for w in short:
-            if pool[w] > 0:
-                pool[w] -= 1
-                found += 1
-        best = found / len(short)
-    else:
-        best = sum(max(JaroWinkler.similarity(w, x) for x in long_) for w in short) / len(short)
-    cost = MISSING_WORD_COST if len(short) >= 2 else MISSING_WORD_COST_ONE_WORD
-    return max(0.0, best - cost * (len(long_) - len(short)))
+    pairs = sorted(((score(i, j), i, j) for i in range(short) for j in range(long_)), reverse=True)
+    used_i: set[int] = set()
+    used_j: set[int] = set()
+    total = 0.0
+    for s, i, j in pairs:
+        if i in used_i or j in used_j:
+            continue
+        used_i.add(i)
+        used_j.add(j)
+        total += s
+    best = total / short
+    cost = MISSING_WORD_COST if short >= 2 else MISSING_WORD_COST_ONE_WORD
+    return max(0.0, best - cost * (long_ - short))
 
 
 def compare(query: Name, listed: Name) -> dict[str, float]:
-    """The four scores (0-1) of one pair of names."""
-    exact = float(sorted(query.words) == sorted(listed.words))
+    """The four scores (0-1) of one pair of names.
+
+    - close spelling: Jaro-Winkler per word (initials count as 0.9);
+    - sounds alike: a word pair with the same sounds-alike code gets its spelling score raised
+      halfway to 1, so "MOHAMMED"/"MUHAMMAD" (0.85 -> 0.93) score high but "YVONNE"/"FIONA",
+      which share a code but little else, don't (0.6 -> 0.8): the code is evidence, not proof;
+    - other alphabet: the share of words with the same consonant skeleton, only when one name is
+      written in a script without vowels ("PUTIN" is not "POTANIN").
+    """
+    a, b = (query, listed) if len(query.words) <= len(listed.words) else (listed, query)
+    n, m = len(a.words), len(b.words)
+
+    def spell(i: int, j: int) -> float:
+        return _spelling(a.words[i], b.words[j])
+
+    def sound(i: int, j: int) -> float:
+        s = spell(i, j)
+        return 0.5 + 0.5 * s if a.sounds[i] == b.sounds[j] and len(a.sounds[i]) >= 2 else s
+
+    def bones(i: int, j: int) -> float:
+        # a two-letter skeleton ("DS") is shared by chance too often to be a full match
+        same = a.skeletons[i] == b.skeletons[j]
+        return 0.0 if not same else 1.0 if len(a.skeletons[i]) >= 3 else SHORT_SKELETON_SCORE
+
     return {
-        EXACT: exact,
-        SPELLING: _aligned(query.words, listed.words, same=False),
-        SOUND: _aligned(query.sounds, listed.sounds, same=True),
-        # skeletons are only for names written in another alphabet ("PUTIN" is not "POTANIN")
-        ALPHABET: _aligned(query.skeletons, listed.skeletons, same=True)
-        if query.foreign or listed.foreign
-        else 0.0,
+        EXACT: float(sorted(query.words) == sorted(listed.words)),
+        SPELLING: _aligned(n, m, spell),
+        SOUND: _aligned(n, m, sound),
+        ALPHABET: _aligned(n, m, bones) if query.foreign or listed.foreign else 0.0,
     }
 
 
@@ -140,9 +200,36 @@ class Screener:
                 entry.entry_id not in best or score > best[entry.entry_id].score
             ):
                 best[entry.entry_id] = Hit(
-                    entry.entry_id, entry.source, entry.name.raw, round(score, 4), method, scores
+                    entry.entry_id,
+                    entry.source,
+                    entry.name.raw,
+                    round(score, 4),
+                    method,
+                    scores,
+                    entry.birth_years,
+                    entry.countries,
                 )
         return sorted(best.values(), key=lambda h: (-h.score, h.entry_id))
+
+    def screen(
+        self,
+        raw: str,
+        kind: str = ANY,
+        threshold: float = 0.0,
+        birth_year: int | None = None,
+        country: str | None = None,
+    ) -> tuple[list[Hit], list[tuple[Hit, str]]]:
+        """Name hits at or above `threshold`, split into alerts (for an analyst) and hits the
+        second check cleared, each with its reason."""
+        alerts: list[Hit] = []
+        cleared: list[tuple[Hit, str]] = []
+        for hit in self.check(raw, kind, threshold):
+            reason = clear(hit, birth_year, country if kind != PERSON else None)
+            if reason is None:
+                alerts.append(hit)
+            else:
+                cleared.append((hit, reason))
+        return alerts, cleared
 
 
 class Row(Protocol):
@@ -157,11 +244,28 @@ class Row(Protocol):
     def kind(self) -> str: ...
     @property
     def name(self) -> str: ...
+    @property
+    def birth_date(self) -> str: ...
+    @property
+    def countries(self) -> str: ...
+
+
+def _years(text: str) -> tuple[int, ...]:
+    """'1960-01-01;1961' -> (1960, 1961)."""
+    years = {int(p.strip()[:4]) for p in text.split(";") if p.strip()[:4].isdigit()}
+    return tuple(sorted(years))
 
 
 def from_rows(rows: Iterable[Row]) -> Screener:
     """A screener from listed-name rows."""
     return Screener(
-        Listed(r.entry_id, r.source, r.kind, Name.of(r.name, organisation=r.kind == ORGANISATION))
+        Listed(
+            r.entry_id,
+            r.source,
+            r.kind,
+            Name.of(r.name, organisation=r.kind == ORGANISATION),
+            _years(r.birth_date),
+            tuple(c for c in r.countries.split(";") if c),
+        )
         for r in rows
     )
