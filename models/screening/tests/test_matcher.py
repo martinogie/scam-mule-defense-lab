@@ -43,6 +43,7 @@ def test_names_are_tidied_the_same_way() -> None:
     assert names.sound("1970") == "1970"
     assert names.skeleton("MOHAMMED") == names.skeleton("MHMD") == "MHMD"
     assert names.skeleton("ABDALLAH") == "BDLH"
+    assert names.skeleton("YUSUF") == names.skeleton("YWSF") == "SF"
     assert names.skeleton("DOE") == "DOE"  # too short to have a skeleton
     assert names.no_vowels("محمد")
     assert not names.no_vowels("Иван")

@@ -35,7 +35,9 @@ LEGAL_ENDINGS = frozenset(
     }
 )  # fmt: skip
 _NOT_WORD = re.compile(r"[^A-Z0-9 ]+")
-_VOWELS = re.compile(r"[AEIOUY]")
+# W and Y count as vowels too: Arabic writes the long vowels u and i with the letters waw and ya,
+# which come out as W and Y ("يوسف" -> "ywsf" for YUSUF).
+_VOWELS = re.compile(r"[AEIOUWY]")
 _REPEATS = re.compile(r"(.)\1+")
 
 
