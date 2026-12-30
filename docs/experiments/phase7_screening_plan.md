@@ -106,3 +106,30 @@ counts as a vowel in skeletons (Arabic writes long u as W).
 
 **Limit added:** the second check is only as good as the customer's details. It assumes they are
 accurate, as a bank checks at account opening.
+
+## 7. Second amendment, 30 December 2026: counter-sanctions lists out, one matcher bug fixed
+
+*Added after the tune half was rerun with the second check, and before the test half was run at
+all. Decided under Martins' standing instruction of 30 December 2026 to follow my recommendations
+and record each decision; he can reverse it.*
+
+**What the rerun showed** (`phase7_screening_tune_with_counter_sanctions.json`): still no
+threshold within budget; the lowest is 2.42 false alarms per 1,000 at 1.00, where only 43% of
+altered names are caught. Reading the remaining false alarms showed two causes that are mistakes,
+not limits of name screening:
+
+1. **The wrong lists.** The exact namesakes ("William Brown", "William Marshall", "Timothy Perry")
+   are on Russia's foreign ministry list of Americans barred from entering Russia (program
+   `RU-MFA`). OpenSanctions' "sanctions" collection includes such **counter-sanctions**: lists
+   published by Russia, Iran and China, aimed mostly at American and allied officials, companies
+   and citizens (2,140 of Russia's 2,140 entries are linked to the US). A US bank does not screen
+   its customers against them. Entries listed **only** by Russian, Iranian or Chinese programs are
+   now left out (`intel.sanctions.counter_sanctions_only`); entries also on another list are
+   kept. This removes 2,821 of 67,106 OpenSanctions entries (2,504 people, 317 organisations).
+2. **A matcher bug.** "Wilson & Wilson" scored 1.0 against "BOB WILSON": both WILSONs were allowed
+   to partner the same listed word. Word partners are now one-to-one (best pairs first).
+
+**The rule stays the same**, applied after the second check, on the tune half: the lowest
+threshold with at most 2 false alarms per 1,000. The tune half is rerun with both changes; the
+test half is then run once at the chosen threshold. Both earlier tune results are kept as
+evidence.

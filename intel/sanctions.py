@@ -152,6 +152,18 @@ def ofac_names(sdn: Path, alt: Path, add: Path | None = None) -> Iterator[Listed
 
 
 OPENSANCTIONS_COLUMNS = ("id", "schema", "name", "aliases", "birth_date", "countries")
+# Counter-sanctions: lists published by Russia, Iran and China, aimed mostly at American and
+# allied officials, companies and citizens (e.g. RU-MFA, Russia's list of Americans barred from
+# entering Russia). A US bank does not screen its customers against them. Found in Phase 7 step 3:
+# they were most of the exact-namesake false alarms on made-up US customers. Entries that are
+# ALSO on another list are kept.
+COUNTER_SANCTIONS_ISSUERS = ("RU", "IR", "CN")
+
+
+def counter_sanctions_only(program_ids: str) -> bool:
+    """True if every program an entry is listed under is issued by Russia, Iran or China."""
+    issuers = {p.split("-")[0] for p in program_ids.split(";") if p}
+    return bool(issuers) and issuers <= set(COUNTER_SANCTIONS_ISSUERS)
 
 
 def opensanctions_names(path: Path) -> Iterator[ListedName]:
@@ -164,6 +176,8 @@ def opensanctions_names(path: Path) -> Iterator[ListedName]:
         for row in reader:
             kind = OPENSANCTIONS_KINDS.get(row["schema"])
             if kind is None:
+                continue
+            if counter_sanctions_only(row.get("program_ids", "")):
                 continue
             entry = f"os:{row['id']}"
             extra = (row["countries"], row["birth_date"], row.get("program_ids", ""))

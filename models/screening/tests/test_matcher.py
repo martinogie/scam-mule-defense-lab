@@ -71,6 +71,13 @@ def test_a_dropped_middle_name_costs_a_little(screener: Screener) -> None:
     assert hit.score == pytest.approx(1 - matcher.MISSING_WORD_COST)
 
 
+def test_each_listed_word_partners_only_one_word() -> None:
+    # "Wilson & Wilson" must not use the single WILSON of "BOB WILSON" twice (found in step 3)
+    one = from_rows([Row("os:9", "opensanctions", "organisation", "BOB WILSON")])
+    hits = one.check("Wilson & Wilson", "organisation")
+    assert hits[0].score < 0.9
+
+
 def test_one_word_inside_a_longer_name_is_a_weak_match(screener: Screener) -> None:
     hits = screener.check("Johnathan Smith", "person")
     lone = next(h for h in hits if h.entry_id == "os:5")

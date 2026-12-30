@@ -40,6 +40,8 @@ OPENSANCTIONS = (
     '"","","","","","EU-RUS","EU","","",""\n'
     '"NK-2","Company","Example Holdings","","","ae","","","","","","","OFAC","","",""\n'
     '"NK-3","Vessel","Blue Whale","","","","","","","","","","","","",""\n'
+    '"NK-4","Person","John Example","","","us","","","","","","RU-MFA","RU","","",""\n'
+    '"NK-5","Person","Jane Example","","","us","","","","","","RU-MFA;US-OFAC","RU","","",""\n'
 )
 
 
@@ -78,12 +80,31 @@ def test_people_and_organisations_kept_with_their_aliases(tmp_path: Path) -> Non
         "ofac/organisation": 1,
         "ofac/person": 1,
         "opensanctions/organisation": 1,
-        "opensanctions/person": 1,
+        "opensanctions/person": 2,  # Jane Example; John Example is on a counter-sanctions list only
     }
     assert summary["names_not_in_latin_letters"] == 1
     saved = json.loads((tmp_path / sanctions.CLEAN_DIR / "summary.json").read_text("utf-8"))
     assert len(saved["sources"]) == 4
-    assert saved["people_with_a_birth_year"] == {"ofac/yes": 1, "opensanctions/yes": 1}
+    assert saved["people_with_a_birth_year"] == {
+        "ofac/yes": 1,
+        "opensanctions/yes": 1,
+        "opensanctions/no": 1,
+    }
+
+
+def test_counter_sanctions_only_entries_are_left_out() -> None:
+    assert sanctions.counter_sanctions_only("RU-MFA")
+    assert sanctions.counter_sanctions_only("CN-ECL;IR-MFA-SANC")
+    assert not sanctions.counter_sanctions_only("RU-MFA;US-OFAC")  # also on another list: kept
+    assert not sanctions.counter_sanctions_only("")  # no program given: kept
+
+
+def test_the_loader_drops_them(tmp_path: Path) -> None:
+    path = tmp_path / "os.csv"
+    path.write_text(OPENSANCTIONS, encoding="utf-8")
+    kept = {n.name for n in sanctions.opensanctions_names(path)}
+    assert "Jane Example" in kept
+    assert "John Example" not in kept
 
 
 def test_a_second_run_reuses_the_downloaded_files(tmp_path: Path) -> None:

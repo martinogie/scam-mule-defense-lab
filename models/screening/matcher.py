@@ -104,11 +104,22 @@ def _spelling(a: str, b: str) -> float:
 
 
 def _aligned(short: int, long_: int, score: Callable[[int, int], float]) -> float:
-    """Average over the shorter name's words of the best partner in the longer name, minus the
-    cost of the longer name's extra words."""
+    """Average over the shorter name's words of their partners in the longer name, minus the
+    cost of the longer name's extra words. Partners are one-to-one, best pairs first, so
+    "WILSON WILSON" can't use the single "WILSON" of "BOB WILSON" twice."""
     if not short:
         return 0.0
-    best = sum(max(score(i, j) for j in range(long_)) for i in range(short)) / short
+    pairs = sorted(((score(i, j), i, j) for i in range(short) for j in range(long_)), reverse=True)
+    used_i: set[int] = set()
+    used_j: set[int] = set()
+    total = 0.0
+    for s, i, j in pairs:
+        if i in used_i or j in used_j:
+            continue
+        used_i.add(i)
+        used_j.add(j)
+        total += s
+    best = total / short
     cost = MISSING_WORD_COST if short >= 2 else MISSING_WORD_COST_ONE_WORD
     return max(0.0, best - cost * (long_ - short))
 
