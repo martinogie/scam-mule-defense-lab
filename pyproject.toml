@@ -42,6 +42,12 @@ dependencies = [
     # Payment-network communities for mule detection (Phase 5, approved 22 Dec 2026): fast
     # community finding on graphs of hundreds of thousands of accounts.
     "python-igraph>=0.11",
+    # Sanctions screening (Phase 7, approved 29 Dec 2026): close-spelling scores (rapidfuzz, MIT),
+    # sounds-alike codes (jellyfish, MIT), other alphabets to Latin letters (anyascii, ISC; chosen
+    # over unidecode, whose GPL licence doesn't suit this MIT repository).
+    "rapidfuzz>=4.0.1",
+    "jellyfish>=1.3.0",
+    "anyascii>=0.3.3",
 ]
 
 [dependency-groups]
@@ -166,11 +172,11 @@ testpaths = [
 [tool.coverage.run]
 branch = true
 # Only the folders with a coverage target are measured.
-source = ["common", "scamsim", "intel", "features", "models/policy", "models/uplift", "models/mule", "serving", "streaming"]
+source = ["common", "scamsim", "intel", "features", "models/policy", "models/uplift", "models/mule", "models/screening", "serving", "streaming"]
 omit = ["**/tests/**", "serving/load/locustfile.py"]  # run by Locust, not by pytest
 
 [tool.coverage.report]
-# Project rule: at least 80% for scamsim/, features/, models/policy/, models/uplift/, models/mule/, serving/ and streaming/ (plus common/
+# Project rule: at least 80% for scamsim/, features/, models/policy/, models/uplift/, models/mule/, models/screening/, serving/ and streaming/ (plus common/
 # and intel/, whose downloaders feed every real-data figure).
 # CI runs this gate on exactly those folders; see .github/workflows/ci.yml.
 fail_under = 80
