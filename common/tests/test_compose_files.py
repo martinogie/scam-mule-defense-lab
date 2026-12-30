@@ -104,6 +104,18 @@ def test_the_live_map_feed_starts_only_on_purpose_and_holds_no_secrets() -> None
     assert _megabytes(feed["mem_limit"]) <= 256
 
 
+def test_the_fraud_ops_queue_starts_only_on_purpose_and_stays_local() -> None:
+    """Phase 7: the queue page is for this machine only; it needs PostgreSQL, never Redis or
+    Kafka, and only the docs folder is writable (for the measures file)."""
+    ops = SERVICES["fraudops"]
+    assert ops["profiles"] == ["fraudops"]
+    assert ops["ports"] == ["127.0.0.1:18200:8200"]
+    assert "REDIS_PASSWORD" not in ops["environment"]
+    writable = [v for v in ops["volumes"] if not str(v).endswith(":ro")]
+    assert writable == ["./docs:/app/docs"]
+    assert _megabytes(ops["mem_limit"]) <= 512
+
+
 @pytest.mark.parametrize("name", sorted(SERVICES))
 def test_every_service_has_a_health_check(name: str) -> None:
     assert "test" in SERVICES[name]["healthcheck"]

@@ -58,3 +58,23 @@ services:
     volumes:
       - ./data/stream/load:/app/data/stream/load
       - ./serving:/app/serving:ro
+  fraudops:
+    restart: "no"
+    # PC only: the fill job builds the sanctions index (316,017 names) and reads the full-size
+    # mule features and three months of simulated events. The VM keeps the prod file's 512 MB.
+    mem_limit: 3g
+    memswap_limit: 3g
+    volumes:
+      - ./data/sim:/app/data/sim:ro
+      - ./data/stream:/app/data/stream:ro
+      - ./data/models:/app/data/models:ro
+      - ./data/features:/app/data/features:ro
+      - ./data/clean:/app/data/clean:ro
+      - ./docs:/app/docs
+      - ./common:/app/common:ro
+      - ./scamsim:/app/scamsim:ro
+      - ./intel:/app/intel:ro
+      - ./features:/app/features:ro
+      - ./models:/app/models:ro
+      - ./serving:/app/serving:ro
+      - ./casemgmt:/app/casemgmt:ro
