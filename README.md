@@ -101,6 +101,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the dev / prod set-up and how changes
 - [ADR 0007: scamsim engine: bulk customers, individual rare agents, plug-ins](docs/adr/0007-scamsim-engine-bulk-customers-and-plug-in-agents.md)
 - [ADR 0008: Real-time path: one Kafka partition, Redis live features, one scoring code](docs/adr/0008-real-time-path.md)
 - [ADR 0009: Sanctions screening: four ways to match a name, best one wins](docs/adr/0009-sanctions-name-matching.md)
+- [ADR 0010: Fraud-ops queue: append-only audit log with a fingerprint chain](docs/adr/0010-fraud-ops-queue-and-audit-trail.md)
 
 ## Licence and credits
 
