@@ -41,8 +41,9 @@ before an analyst sees them: 21.8 per 1,000 became 2.05.
 | 0.97 | 71.7% | 0.28 | 5.7 |
 | 1.00 | 42.8% | 0.08 | 3.8 |
 
-The step from 0.93 to 0.92 is where most first-name initials start to count, which is why the
-share caught jumps there.
+The jump from 0.93 to 0.92 is mostly dropped middle names: one missing word costs 0.08, so such
+a name scores exactly 0.92 (caught: 17% at 0.93, 98% at 0.92). Typos (87% to 95%) and other
+alphabets (27% to 38%) also gain there.
 
 ## By kind of alteration (test half, threshold 0.92)
 
